@@ -26,6 +26,7 @@ import {
     octstr,
     response,
     Semantics,
+    string,
     uint8,
     uint16,
     uint32,
@@ -883,6 +884,14 @@ export class AqaraOccupantLocationCluster {
     location!: AqaraLocationEvent;
 }
 
+class AqaraCustomLightingEffectStruct {
+    @field(0x0, uint8, mandatory)
+    effectId!: number;
+
+    @field(0x1, string, mandatory)
+    name!: string;
+}
+
 const enum AqaraMusicSyncEffect {
     Stretch = 1,
     Pulse = 2,
@@ -892,6 +901,24 @@ const enum AqaraMusicSyncEffect {
 
 @cluster(0x115ffc0f)
 export class AqaraLedStripCluster {
+    /** Upper dimming bound (2-100); must be higher than {@link dimmingRangeMin}. */
+    @constraint("2 to 100")
+    @attribute(0x0001, uint8, writable)
+    dimmingRangeMax?: number;
+
+    /** Lower dimming bound (1-99); must be lower than {@link dimmingRangeMax}. */
+    @constraint("1 to 99")
+    @attribute(0x0002, uint8, writable)
+    dimmingRangeMin?: number;
+
+    /** Active lighting effect (1-4 for built-in effects, or a custom effect id from {@link customEffects}); null when none. */
+    @attribute(0x0006, uint8, writable, nullable)
+    effect?: number | null;
+
+    /** Custom lighting effects configured on the device, mapping effect ids to display names. */
+    @attribute(0x0008, listOf(AqaraCustomLightingEffectStruct))
+    customEffects?: AqaraCustomLightingEffectStruct[];
+
     @attribute(0x0013, bool, writable)
     musicSyncEnabled?: boolean;
 

@@ -18928,6 +18928,34 @@ export const clusters: Record<number, ClusterDescription> = {
         "id": 291503119,
         "label": "AqaraLedStripCluster",
         "attributes": {
+            "1": {
+                "id": 1,
+                "cluster_id": 291503119,
+                "label": "DimmingRangeMax",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 291503119,
+                "label": "DimmingRangeMin",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "6": {
+                "id": 6,
+                "cluster_id": 291503119,
+                "label": "Effect",
+                "type": "Optional[Nullable[uint8]]",
+                "writable": true
+            },
+            "8": {
+                "id": 8,
+                "cluster_id": 291503119,
+                "label": "CustomEffects",
+                "type": "List[AqaraCustomLightingEffectStruct]",
+                "writable": false
+            },
             "19": {
                 "id": 19,
                 "cluster_id": 291503119,
