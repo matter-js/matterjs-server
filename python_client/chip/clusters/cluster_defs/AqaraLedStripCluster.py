@@ -22,6 +22,10 @@ class AqaraLedStripCluster(Cluster):
     def descriptor(cls) -> ClusterObjectDescriptor:
         return ClusterObjectDescriptor(
             Fields=[
+                ClusterObjectFieldDescriptor(Label="dimmingRangeMax", Tag=0x00000001, Type=typing.Optional[uint]),
+                ClusterObjectFieldDescriptor(Label="dimmingRangeMin", Tag=0x00000002, Type=typing.Optional[uint]),
+                ClusterObjectFieldDescriptor(Label="effect", Tag=0x00000006, Type=typing.Union[None, Nullable, uint]),
+                ClusterObjectFieldDescriptor(Label="customEffects", Tag=0x00000008, Type=typing.Optional[typing.List[AqaraLedStripCluster.Structs.AqaraCustomLightingEffectStruct]]),
                 ClusterObjectFieldDescriptor(Label="musicSyncEnabled", Tag=0x00000013, Type=typing.Optional[bool]),
                 ClusterObjectFieldDescriptor(Label="musicSyncEffect", Tag=0x00000015, Type=typing.Optional[uint]),
                 ClusterObjectFieldDescriptor(Label="musicSyncSensitivity", Tag=0x00000016, Type=typing.Optional[uint]),
@@ -32,6 +36,10 @@ class AqaraLedStripCluster(Cluster):
                 ClusterObjectFieldDescriptor(Label="clusterRevision", Tag=0x0000FFFD, Type=uint),
             ])
 
+    dimmingRangeMax: typing.Optional[uint] = None
+    dimmingRangeMin: typing.Optional[uint] = None
+    effect: typing.Union[None, Nullable, uint] = None
+    customEffects: typing.Optional[typing.List[AqaraLedStripCluster.Structs.AqaraCustomLightingEffectStruct]] = None
     musicSyncEnabled: typing.Optional[bool] = None
     musicSyncEffect: typing.Optional[uint] = None
     musicSyncSensitivity: typing.Optional[uint] = None
@@ -41,7 +49,85 @@ class AqaraLedStripCluster(Cluster):
     featureMap: uint = 0
     clusterRevision: uint = 0
 
+    class Structs:
+        @dataclass
+        class AqaraCustomLightingEffectStruct(ClusterObject):
+            @ChipUtility.classproperty
+            def descriptor(cls) -> ClusterObjectDescriptor:
+                return ClusterObjectDescriptor(
+                    Fields=[
+                        ClusterObjectFieldDescriptor(Label="effectID", Tag=0, Type=uint),
+                        ClusterObjectFieldDescriptor(Label="name", Tag=1, Type=str),
+                    ])
+
+            effectID: uint = 0
+            name: str = ""
+
     class Attributes:
+        @dataclass
+        class DimmingRangeMax(ClusterAttributeDescriptor):
+            @ChipUtility.classproperty
+            def cluster_id(cls) -> int:
+                return 0x115FFC0F
+
+            @ChipUtility.classproperty
+            def attribute_id(cls) -> int:
+                return 0x00000001
+
+            @ChipUtility.classproperty
+            def attribute_type(cls) -> ClusterObjectFieldDescriptor:
+                return ClusterObjectFieldDescriptor(Type=typing.Optional[uint])
+
+            value: typing.Optional[uint] = None
+
+        @dataclass
+        class DimmingRangeMin(ClusterAttributeDescriptor):
+            @ChipUtility.classproperty
+            def cluster_id(cls) -> int:
+                return 0x115FFC0F
+
+            @ChipUtility.classproperty
+            def attribute_id(cls) -> int:
+                return 0x00000002
+
+            @ChipUtility.classproperty
+            def attribute_type(cls) -> ClusterObjectFieldDescriptor:
+                return ClusterObjectFieldDescriptor(Type=typing.Optional[uint])
+
+            value: typing.Optional[uint] = None
+
+        @dataclass
+        class Effect(ClusterAttributeDescriptor):
+            @ChipUtility.classproperty
+            def cluster_id(cls) -> int:
+                return 0x115FFC0F
+
+            @ChipUtility.classproperty
+            def attribute_id(cls) -> int:
+                return 0x00000006
+
+            @ChipUtility.classproperty
+            def attribute_type(cls) -> ClusterObjectFieldDescriptor:
+                return ClusterObjectFieldDescriptor(Type=typing.Union[None, Nullable, uint])
+
+            value: typing.Union[None, Nullable, uint] = None
+
+        @dataclass
+        class CustomEffects(ClusterAttributeDescriptor):
+            @ChipUtility.classproperty
+            def cluster_id(cls) -> int:
+                return 0x115FFC0F
+
+            @ChipUtility.classproperty
+            def attribute_id(cls) -> int:
+                return 0x00000008
+
+            @ChipUtility.classproperty
+            def attribute_type(cls) -> ClusterObjectFieldDescriptor:
+                return ClusterObjectFieldDescriptor(Type=typing.Optional[typing.List[AqaraLedStripCluster.Structs.AqaraCustomLightingEffectStruct]])
+
+            value: typing.Optional[typing.List[AqaraLedStripCluster.Structs.AqaraCustomLightingEffectStruct]] = None
+
         @dataclass
         class MusicSyncEnabled(ClusterAttributeDescriptor):
             @ChipUtility.classproperty

@@ -6,6 +6,11 @@ This page shows a detailed overview of the changes between versions without the 
 	Placeholder for the next version (at the beginning of the line):
 	## **WORK IN PROGRESS**
 -->
+
+## **WORK IN PROGRESS**
+
+- Enhancement: (@lanthaler) Adds dimming range (`dimmingRangeMax`, `dimmingRangeMin`), lighting effect (`effect`), and custom effects (`customEffects`) attributes to the custom `AqaraLedStripCluster` definition
+
 ## 1.6.1 (2026-11-25)
 
 - Enhancement: Update matter.js to 0.18.1 and the bundled DCL data to 2026.11.24

@@ -168,3 +168,41 @@ describe("Aqara ambient sensing clusters", () => {
         ]);
     });
 });
+
+describe("Aqara LED strip cluster", () => {
+    it("models dimming range, effects, custom effects, and music sync attributes", () => {
+        const ledStrip = cluster(0x115ffc0f);
+        expect(ledStrip.name).to.equal("AqaraLedStripCluster");
+
+        const attr = (id: number) => [...ledStrip.attributes].find(attribute => attribute.id === id);
+
+        const dimmingRangeMax = attr(0x0001);
+        expect(dimmingRangeMax?.name).to.equal("dimmingRangeMax");
+        expect(dimmingRangeMax?.operationalBase?.name).to.equal("uint8");
+        expect(dimmingRangeMax?.effectiveAccess.writable).to.equal(true);
+        expect(dimmingRangeMax?.constraint.min).to.equal(2);
+        expect(dimmingRangeMax?.constraint.max).to.equal(100);
+
+        const dimmingRangeMin = attr(0x0002);
+        expect(dimmingRangeMin?.name).to.equal("dimmingRangeMin");
+        expect(dimmingRangeMin?.operationalBase?.name).to.equal("uint8");
+        expect(dimmingRangeMin?.effectiveAccess.writable).to.equal(true);
+        expect(dimmingRangeMin?.constraint.min).to.equal(1);
+        expect(dimmingRangeMin?.constraint.max).to.equal(99);
+
+        const effect = attr(0x0006);
+        expect(effect?.name).to.equal("effect");
+        expect(effect?.operationalBase?.name).to.equal("uint8");
+        expect(effect?.effectiveAccess.writable).to.equal(true);
+        expect(effect?.effectiveQuality.nullable).to.equal(true);
+
+        const customEffects = attr(0x0008);
+        expect(customEffects?.name).to.equal("customEffects");
+        expect(customEffects?.effectiveAccess.writable).to.equal(false);
+        const entry = customEffects?.operationalBase?.children[0];
+        expect(entry?.operationalBase?.name).to.equal("AqaraCustomLightingEffectStruct");
+        expect(names(entry?.operationalBase)).to.deep.equal(["effectId", "name"]);
+        expect(entry?.operationalBase?.children[0].operationalBase?.name).to.equal("uint8");
+        expect(entry?.operationalBase?.children[1].operationalBase?.name).to.equal("string");
+    });
+});
