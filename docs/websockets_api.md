@@ -1505,7 +1505,7 @@ What the client gets: the best video stream the camera can serve, within what th
 - After `"provide_offer"` the camera answers with an `answer` event, and the client only trickles candidates with `camera_provide_ice_candidates`.
 - After `"solicit_offer"` the camera sends an `offer` event, and the client owes the SDP answer through `camera_provide_answer`.
 
-**Signalling arrives after this response.** The camera can send its `answer`, `offer`, ICE candidates or `end` while `camera_start_stream` is still in flight. The server holds these `webrtc_callback` events of the new session, and a `camera_session_ended` for it, and sends them right after the response, in the order they arrived. So the response carrying `webrtc_session_id` reaches the connection before the first event of its session. A client library that handles several frames of one socket read without yielding (Node's `ws`, possibly others) must record the id while it handles the response, not after the caller's `await` resumes. On an error response the held events are discarded: the server sends `EndSession` for the session before it answers with the error, and the client never learned its id. Events of every other session, and events on other connections, are not held. A re-offer through `send_webrtc_provider_command` is not covered: its answer can arrive before or after that command's response.
+**Signalling arrives after this response.** The camera can send its `answer`, `offer`, ICE candidates or `end` while `camera_start_stream` is still in flight. The server holds these `webrtc_callback` events of the new session, and a `camera_session_ended` for it, and sends them right after the response, in the order they arrived. So the response carrying `webrtc_session_id` reaches the connection before the first event of its session. A client library that handles several frames of one socket read without yielding (Node's `ws`, possibly others) must record the id while it handles the response, not after the caller's `await` resumes. On an error response the held events are discarded: the server sends `EndSession` for the session before it answers with the error, and the client never learned its id. Events of every other session, and events on other connections, are not held. Commands through `send_webrtc_provider_command` are not covered: the camera's signalling of a session they open, and the answer to a re-offer, can arrive before or after that command's response.
 
 **A key of your own.** `client_session_key` is a string of 1 to 128 characters the client chooses. With it, the client never has to learn the id before it can act on the session:
 
@@ -2364,9 +2364,9 @@ cases reach that. A session opened on the raw `send_webrtc_provider_command` rou
 with the camera subsystem, so its signalling is broadcast — including to a client driving a managed
 session on the same camera. An event for a session whose record has already been dropped is broadcast
 too. So is an event that arrives in the window between the server registering a session with its local
-WebRTC requestor and recording it — the requestor answers `NOT_FOUND` for every signalling command
-naming a session it has not registered, the camera's offer included, so nothing arrives before that
-registration.
+WebRTC requestor and recording it — the requestor delivers no signalling command naming a session it has
+not registered, the camera's offer included (it holds such a command while the server asks for a new
+session, else refuses it with `NOT_FOUND`), so nothing arrives before that registration.
 
 **camera_session_ended** *(schema 14+)* - A session this connection opened ended without its own command
 

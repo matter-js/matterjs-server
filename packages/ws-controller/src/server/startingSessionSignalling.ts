@@ -79,8 +79,8 @@ export function unknownClientSessionKey(
 /**
  * Holds one connection's events (`webrtc_callback`, `camera_session_ended`) for sessions whose
  * `camera_start_stream` is not answered yet, so the client has the response naming the session before
- * any of its events. The camera can signal as soon as the local requestor stores the session, which is
- * before the command returns.
+ * any of its events. The camera's signalling is delivered as soon as the local requestor stores the
+ * session, which is before the command returns.
  *
  * Also queues `camera_provide_ice_candidates` that name a starting session by its `client_session_key`,
  * until the response is sent and the id is known.
