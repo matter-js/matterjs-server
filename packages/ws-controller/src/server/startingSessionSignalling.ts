@@ -45,7 +45,7 @@ interface HeldStart {
     queuedCandidates: number;
 }
 
-/** One `camera_start_stream` of a connection, from dispatch until its response is sent. */
+/** One `camera_start_stream`, or session-opening `send_webrtc_provider_command`, of a connection, from dispatch until its response is sent. */
 export interface StartingSession {
     /** @see StartStreamArgs.sessionEstablishing */
     established(webRtcSessionId: number): void;
@@ -55,7 +55,7 @@ export interface StartingSession {
      * queued when it starts, split only to stay within one Matter message. Candidates queued meanwhile go in
      * the next `provide`. Before each `provide`, `trackedSessionId` must still name this start's session for
      * its key; once it does not (the session ended, or its id went to another session), the rest of the
-     * queue is refused.
+     * queue is refused. A start without a key never queues candidates.
      */
     release(
         provide: (fields: Record<string, unknown>) => Promise<void>,
@@ -78,7 +78,7 @@ export function unknownClientSessionKey(
 
 /**
  * Holds one connection's events (`webrtc_callback`, `camera_session_ended`) for sessions whose
- * `camera_start_stream` is not answered yet, so the client has the response naming the session before
+ * `camera_start_stream` or session-opening `send_webrtc_provider_command` is not answered yet, so the client has the response naming the session before
  * any of its events. The camera's signalling is delivered as soon as the local requestor stores the
  * session, which is before the command returns.
  *

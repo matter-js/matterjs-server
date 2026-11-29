@@ -1012,7 +1012,7 @@ export class WebSocketControllerHandler implements WebServerHandler {
                     result = await this.#handleBatchedDeviceCommands(args);
                     break;
                 case "send_webrtc_provider_command":
-                    result = await this.#handleSendWebRtcProviderCommand(args);
+                    ({ result, afterResponse } = await this.#handleSendWebRtcProviderCommand(args, startingSessions));
                     break;
                 case "camera_get_capabilities":
                     result = await this.#handleCameraGetCapabilities(args);
@@ -1981,7 +1981,11 @@ export class WebSocketControllerHandler implements WebServerHandler {
         );
     }
 
-    async #handleSendWebRtcProviderCommand(args: unknown): Promise<ResponseOf<"send_webrtc_provider_command">> {
+    /** A new session's `webrtc_callback` events to this connection are held until the response is sent, so the client knows the id first. */
+    async #handleSendWebRtcProviderCommand(
+        args: unknown,
+        startingSessions: StartingSessionSignalling,
+    ): Promise<{ result: ResponseOf<"send_webrtc_provider_command">; afterResponse?: () => void }> {
         const argsObject = requireArgumentObject(args, "send_webrtc_provider_command");
         rejectUnknownKeys(argsObject, SEND_PROVIDER_ARG_KEYS, "send_webrtc_provider_command argument");
         const { command_name, payload } = argsObject;
@@ -2008,20 +2012,33 @@ export class WebSocketControllerHandler implements WebServerHandler {
                 commandName: command_name,
                 fields,
             });
-            return null;
+            return { result: null };
         }
-        const response = await this.#commandHandler.invokeWebRtcProviderCommand({
-            nodeId,
-            endpointId,
-            commandName: command_name,
-            fields,
-            // A managed session still holding the id is one the camera lost; its owner must stop getting the id's events.
-            sessionEstablishing: webRtcSessionId =>
-                this.#controller.cameraStreamsIfCreated?.sessionIdIssued(nodeId, endpointId, webRtcSessionId),
-        });
-        // Convert the matter.js response to WebSocket format the same way #handleDeviceCommand
-        // does for generic invokes (bytes, epochs, bitmaps, struct member filtering).
-        return this.#convertCommandDataToWebSocket(WebRtcTransportProvider.id, command_name, response);
+        const starting = startingSessions.begin(nodeId, endpointId);
+        try {
+            const response = await this.#commandHandler.invokeWebRtcProviderCommand({
+                nodeId,
+                endpointId,
+                commandName: command_name,
+                fields,
+                sessionEstablishing: webRtcSessionId => {
+                    // A managed session still holding the id is one the camera lost; its owner must stop getting the id's events.
+                    // Before the hold, which would otherwise hold that lost session's `camera_session_ended`.
+                    this.#controller.cameraStreamsIfCreated?.sessionIdIssued(nodeId, endpointId, webRtcSessionId);
+                    starting.established(webRtcSessionId);
+                },
+            });
+            // Convert the matter.js response to WebSocket format the same way #handleDeviceCommand
+            // does for generic invokes (bytes, epochs, bitmaps, struct member filtering).
+            const result = this.#convertCommandDataToWebSocket(WebRtcTransportProvider.id, command_name, response);
+            return {
+                result,
+                afterResponse: () => starting.release(this.#iceCandidatesProvider(nodeId, endpointId), () => undefined),
+            };
+        } catch (error) {
+            starting.drop();
+            throw error;
+        }
     }
 
     /** Answers `null`: the cluster defines no response payload. */
