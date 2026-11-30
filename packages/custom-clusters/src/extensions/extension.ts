@@ -88,7 +88,9 @@ export function extendCluster(
         assertVendorPrefixedId(cluster, model);
 
         const conflict = [...cluster.commands, ...commandModels].find(
-            existing => existing.id === model.id || existing.propertyName === model.propertyName,
+            existing =>
+                (existing.id === model.id && existing.isResponse === model.isResponse) ||
+                existing.propertyName === model.propertyName,
         );
         if (conflict !== undefined) {
             throw new SchemaImplementationError(
