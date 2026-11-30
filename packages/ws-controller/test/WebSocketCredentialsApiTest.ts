@@ -90,6 +90,7 @@ interface StubCommandHandlerOverrides {
     handleGroupInvoke?(data: unknown): Promise<void>;
     setFabricLabel?(label: string): Promise<{ pushed: Promise<void> }>;
     removeTrackedWebRtcSession?(webRtcSessionId: number, nodeId: bigint, endpointId: number): Promise<void>;
+    abandonWebRtcSession?(webRtcSessionId: number, nodeId: bigint, endpointId: number): Promise<void>;
     invokeWebRtcProviderCommand?(args: {
         commandName: string;
         fields: Record<string, unknown>;
@@ -207,6 +208,7 @@ function makeStubController(
                 throw new Error("no groupcast invoke stubbed");
             }),
         removeTrackedWebRtcSession: commandHandler?.removeTrackedWebRtcSession ?? (async () => {}),
+        abandonWebRtcSession: commandHandler?.abandonWebRtcSession ?? (async () => {}),
         invokeWebRtcProviderCommand:
             commandHandler?.invokeWebRtcProviderCommand ??
             (async () => {
@@ -866,6 +868,70 @@ describe("WebSocket Credentials API", () => {
             proceed();
             await h.close();
         }
+    });
+
+    /** A raw-route `ProvideOffer` whose response the server cannot convert; records the cleanup it causes. */
+    async function unconvertibleOfferHarness(opensSession: boolean, endSession: "ends" | "not-found" | "fails") {
+        const cleanup = new Array<string>();
+        const h = await createHarness(
+            { async releaseConnection() {}, sessionIdIssued() {} },
+            {
+                async invokeWebRtcProviderCommand(args) {
+                    if (opensSession) args.sessionEstablishing?.(7);
+                    return {
+                        get webRtcSessionId(): number {
+                            throw new Error("unreadable response");
+                        },
+                    };
+                },
+                async handleInvoke(request) {
+                    cleanup.push(`${request.commandName} ${toBigIntAwareJson(request.data)}`);
+                    if (endSession === "not-found") throw new StatusResponseError("no such session", Status.NotFound);
+                    if (endSession === "fails") throw new Error("camera unreachable");
+                    return null;
+                },
+                async abandonWebRtcSession(webRtcSessionId) {
+                    cleanup.push(`abandon ${webRtcSessionId}`);
+                },
+            },
+        );
+        const outcome = await h
+            .handle("send_webrtc_provider_command", {
+                node_id: 1,
+                endpoint_id: 1,
+                command_name: "ProvideOffer",
+                payload: { webRtcSessionId: opensSession ? null : 7, sdp: "v=0" },
+            })
+            .then(
+                () => "resolved",
+                (error: unknown) => (error instanceof Error ? error.message : String(error)),
+            )
+            .finally(() => h.close());
+        return { outcome, cleanup };
+    }
+
+    it("ends a new raw-route session whose response cannot be converted and answers with the conversion error", async () => {
+        const { outcome, cleanup } = await unconvertibleOfferHarness(true, "ends");
+        expect(outcome).to.match(/unreadable response/);
+        expect(cleanup).to.deep.equal(['endSession {"webRtcSessionId":7,"reason":8}']);
+    });
+
+    it("abandons that session when its EndSession fails, and still answers with the conversion error", async () => {
+        const { outcome, cleanup } = await unconvertibleOfferHarness(true, "fails");
+        expect(outcome).to.match(/unreadable response/);
+        expect(cleanup).to.deep.equal(['endSession {"webRtcSessionId":7,"reason":8}', "abandon 7"]);
+    });
+
+    it("does not abandon that session when the camera answers its EndSession with NOT_FOUND", async () => {
+        const { outcome, cleanup } = await unconvertibleOfferHarness(true, "not-found");
+        expect(outcome).to.match(/unreadable response/);
+        expect(cleanup).to.deep.equal(['endSession {"webRtcSessionId":7,"reason":8}']);
+    });
+
+    it("ends nothing when a raw-route re-offer's response cannot be converted", async () => {
+        const { outcome, cleanup } = await unconvertibleOfferHarness(false, "ends");
+        expect(outcome).to.match(/unreadable response/);
+        expect(cleanup).to.deep.equal([]);
     });
     it("hands send_webrtc_provider_command's payload down as cluster-shaped fields", async () => {
         let fields: Record<string, unknown> | undefined;
