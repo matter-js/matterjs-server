@@ -17,8 +17,9 @@ import {
     SupportedStorageTypes,
     Time,
 } from "@matter/general";
-import { Endpoint, EndpointNumber, FabricIndex, NodeId, ServerNode } from "@matter/main";
+import { Endpoint, EndpointNumber, FabricIndex, NodeId, RemoteActorContext, ServerNode } from "@matter/main";
 import { WebRtcTransportProvider } from "@matter/main/clusters/web-rtc-transport-provider";
+import { ProtocolMocks } from "@matter/main/protocol";
 import { Status, StatusResponseError, StreamUsage } from "@matter/main/types";
 import { TimeSynchronizationServer } from "@matter/node/behaviors/time-synchronization";
 import { WebRtcTransportProviderServer } from "@matter/node/behaviors/web-rtc-transport-provider";
@@ -36,8 +37,14 @@ const CAMERA_ENDPOINT = EndpointNumber(1);
 
 const deviceLog = new Array<string>();
 
-/** The simulated camera's refusals: §11.5.6.3.12 for a null UTCTime, and INVALID_IN_STATE for every offer. */
-const cameraState = { clockSet: true, refuseEveryOffer: false };
+/**
+ * The simulated camera's refusals: §11.5.6.3.12 for a null UTCTime, and INVALID_IN_STATE for every offer.
+ * `duringOffer` runs at the start of every `ProvideOffer`, before the camera sends its response.
+ */
+const cameraState: { clockSet: boolean; refuseEveryOffer: boolean; duringOffer?: () => void } = {
+    clockSet: true,
+    refuseEveryOffer: false,
+};
 
 class RecordingTimeSynchronizationServer extends TimeSynchronizationServer {
     override setUtcTime() {
@@ -48,6 +55,7 @@ class RecordingTimeSynchronizationServer extends TimeSynchronizationServer {
 
 class RecordingWebRtcProviderServer extends WebRtcTransportProviderServer {
     override provideOffer(request: WebRtcTransportProvider.ProvideOfferRequest) {
+        cameraState.duringOffer?.();
         const refused =
             cameraState.refuseEveryOffer ||
             (request.webRtcSessionId === null && !cameraState.clockSet && usesTlsIceServer(request.iceServers));
@@ -96,6 +104,7 @@ describe("WebRTC provider sessions against a simulated camera", () => {
         deviceLog.length = 0;
         cameraState.clockSet = true;
         cameraState.refuseEveryOffer = false;
+        cameraState.duringOffer = undefined;
         stop = undefined;
 
         const { env, crypto } = environment("device");
@@ -268,6 +277,71 @@ describe("WebRTC provider sessions against a simulated camera", () => {
         });
 
         expect(answers).to.deep.equal([offerSdp.replace("recvonly", "sendonly")]);
+    });
+
+    describe("camera signals before the ProvideOffer response", () => {
+        /** Invokes `signal` on this server's requestor as the camera; the result is "delivered" or the refusal. */
+        function signalFromCamera(
+            resources: ControllerNode,
+            signal: (requestor: WebRtcTransportRequestorServer) => Promise<void>,
+        ): Promise<unknown> {
+            const fabric = new ProtocolMocks.Fabric({ fabricIndex: resources.fabricIndex });
+            const session = new ProtocolMocks.NodeSession({ fabric, peerNodeId: NODE_ID });
+            const exchange = new ProtocolMocks.Exchange({ context: { session } });
+            return Promise.resolve(
+                RemoteActorContext({ node: resources.node, exchange, command: true }).act(context =>
+                    signal(resources.webRtcRequestor.agentFor(context).get(WebRtcTransportRequestorServer)),
+                ),
+            ).then(
+                () => "delivered",
+                (error: unknown) => error,
+            );
+        }
+
+        function answerDuringOffer(resources: ControllerNode): () => Promise<unknown> {
+            let sent: Promise<unknown> | undefined;
+            cameraState.duringOffer = () => {
+                sent ??= signalFromCamera(resources, requestor =>
+                    requestor.answer({ webRtcSessionId: 11, sdp: "v=0" }),
+                );
+            };
+            return () => {
+                if (sent === undefined) expect.fail("the camera got no ProvideOffer");
+                return MockTime.resolve(sent, { macrotasks: true });
+            };
+        }
+
+        it("relays the camera's answer once the session is registered", async () => {
+            const { handler, resources } = await startHandler();
+            const answers = new Array<number>();
+            handler.events.webRtcCallback.on(data => {
+                if (data.event_type === "answer") answers.push(data.webrtc_session_id);
+            });
+            const outcome = answerDuringOffer(resources);
+
+            await MockTime.resolve(handler.invokeWebRtcProviderCommand(newOffer()), { macrotasks: true });
+
+            expect(await outcome()).to.equal("delivered");
+            expect(answers).to.deep.equal([11]);
+        });
+
+        it("refuses the camera's answer with NOT_FOUND right away when the offer fails", async () => {
+            const { handler, resources } = await startHandler();
+            cameraState.refuseEveryOffer = true;
+            const outcome = answerDuringOffer(resources);
+            const started = Time.nowUs;
+
+            await MockTime.resolve(
+                handler.invokeWebRtcProviderCommand(newOffer()).catch(() => {}),
+                { macrotasks: true },
+            );
+            const refusal = await outcome();
+
+            expect(refusal).instanceOf(StatusResponseError);
+            expect(refusal instanceof StatusResponseError && refusal.code).to.equal(Status.NotFound);
+            // The requestor's own limit for a held signal is 5 s.
+            expect(Time.nowUs - started).to.be.below(5_000_000);
+        });
     });
 
     it("drops the requestor's sessions of a removed node", async () => {

@@ -6,6 +6,11 @@ This page shows a detailed overview of the changes between versions without the 
 	Placeholder for the next version (at the beginning of the line):
 	## **WORK IN PROGRESS**
 -->
+## **WORK IN PROGRESS**
+
+- Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
+- Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused
+
 ## 1.6.1 (2026-11-25)
 
 - Enhancement: Update matter.js to 0.18.1 and the bundled DCL data to 2026.11.24
