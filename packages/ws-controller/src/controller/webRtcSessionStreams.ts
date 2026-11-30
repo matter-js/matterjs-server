@@ -162,8 +162,16 @@ export interface WebRtcProviderSessionIo {
      * against it. Returns the withdraw function for a path on which the camera will not answer it.
      */
     offerSent(webRtcSessionId: number, sdp: string): () => void;
-    /** Whether the local requestor holds this provider's session now. */
+    /** Whether the local requestor tracks this provider's session now. */
     tracks(webRtcSessionId: number): boolean;
+    /**
+     * Makes the local requestor hold the camera's signalling for session ids it does not track yet, instead of
+     * refusing it with NotFound, until the returned hold is disposed. The camera may signal a new session before
+     * the response that names it arrives. A held signal is delivered once its session is tracked. It is refused
+     * when no hold for the camera is left (another request to the same camera can keep one), and at the latest
+     * 5 s after it arrived.
+     */
+    holdSignals(): Disposable;
     /** Store the session in the local requestor so its Answer/ICECandidates are accepted, not NotFound. */
     upsertSession(
         session: WebRtcTransportDefinitions.WebRtcSession,
@@ -182,8 +190,8 @@ export interface WebRtcProviderSessionArgs {
     clusterRevision: number | undefined;
     formatNode: (nodeId: NodeId) => string;
     /**
-     * Called with the provider's session id before `upsertSession`. Until then the requestor answers
-     * `NotFound` to every signalling command for the id, so no peer `End` for it can have arrived yet.
+     * Called with the provider's session id before `upsertSession`. Until then the requestor delivers no
+     * signalling command for the id (it holds or refuses them), so no peer `End` for it can have arrived yet.
      */
     sessionEstablishing?: (webRtcSessionId: number) => void;
 }
@@ -217,17 +225,20 @@ type EstablishedSession = { webRtcSessionId: number } & Record<string, unknown>;
 
 /**
  * The session must be stored in the local requestor, which answers NotFound to Answer/ICECandidates
- * otherwise. A session that cannot be tracked (no stream usage, or no video/audio stream, e.g. a
+ * otherwise. From before the request until the session is stored, or found untrackable, the requestor holds
+ * the camera's signalling for ids it does not track ({@link WebRtcProviderSessionIo.holdSignals}), because
+ * the camera can signal a new session before its response arrives. A session that cannot be tracked (no stream usage, or no video/audio stream, e.g. a
  * deferred auto-select SolicitOffer) is ended on the device and the command fails.
  *
  * A ProvideOffer naming a session id is a re-offer for a session the camera already holds (§11.5.6.3.12).
  * It never ends a session and never overwrites a local requestor entry, because a re-offer may omit
  * StreamUsage and the streams and changes neither. The entry is only added when absent and the re-offer
  * carries enough to track it. Such a session is not being established by a managed start, so
- * `sessionEstablishing` is not called. An id the camera does not hold is answered NOT_FOUND by the camera.
+ * `sessionEstablishing` is not called. An id the camera does not hold is answered NOT_FOUND by the camera. When
+ * the local requestor does not track the id yet, the camera's signalling for it is held as for a new session.
  *
  * The offer is recorded with {@link WebRtcProviderSessionIo.offerSent} only while the camera can still
- * answer it: it is withdrawn when the camera refuses it, and when the local requestor does not hold the
+ * answer it: it is withdrawn when the camera refuses it, and when the local requestor does not track the
  * session at the end, since the requestor refuses the answer of a session it does not hold.
  */
 export async function establishWebRtcProviderSession(
@@ -250,10 +261,12 @@ async function reOffer(
     webRtcSessionId: number,
     offer: string | undefined,
 ): Promise<EstablishedSession> {
-    // The requestor already holds the session, so the camera's answer can arrive before the response.
+    // The camera's answer can arrive before the response.
     const withdraw = offer === undefined ? undefined : io.offerSent(webRtcSessionId, offer);
+    let hold: Disposable | undefined;
     let accepted = false;
     try {
+        hold = io.tracks(webRtcSessionId) ? undefined : io.holdSignals();
         const established = await invokeEstablishing(io, args, fields);
         accepted = true;
         const session = trackableSession(args, fields, established);
@@ -270,9 +283,15 @@ async function reOffer(
         }
         return established;
     } finally {
+        hold?.[Symbol.dispose]();
         if (!accepted || !io.tracks(webRtcSessionId)) withdraw?.();
     }
 }
+
+/** A new session the provider allocated; ending an untracked one is up to the caller. */
+type NewSessionOutcome =
+    | { tracked: true; established: EstablishedSession }
+    | { tracked: false; webRtcSessionId: number; what: "untrackable" | "untracked"; error: unknown };
 
 async function newSession(
     io: WebRtcProviderSessionIo,
@@ -280,6 +299,25 @@ async function newSession(
     fields: Record<string, unknown>,
     offer: string | undefined,
 ): Promise<EstablishedSession> {
+    const hold = io.holdSignals();
+    let outcome: NewSessionOutcome;
+    try {
+        outcome = await registerNewSession(io, args, fields, offer);
+    } finally {
+        // Before any EndSession (holdUnknownSignals contract): a held signal of a failed session stops waiting for it.
+        hold[Symbol.dispose]();
+    }
+    if (outcome.tracked) return outcome.established;
+    await endSessionWithinBudget(io, outcome.webRtcSessionId, outcome.what);
+    throw outcome.error;
+}
+
+async function registerNewSession(
+    io: WebRtcProviderSessionIo,
+    args: WebRtcProviderSessionArgs,
+    fields: Record<string, unknown>,
+    offer: string | undefined,
+): Promise<NewSessionOutcome> {
     const { commandName, nodeId, formatNode } = args;
     const established = await invokeEstablishing(io, args, fields);
     const { webRtcSessionId } = established;
@@ -292,11 +330,15 @@ async function newSession(
                 nodeId,
             )}: request lacks a stream usage or any video/audio stream, so signaling cannot be routed for it`,
         );
-        await endSessionWithinBudget(io, webRtcSessionId, "untrackable");
-        throw ServerError.sdkStackError(
-            `${commandName} for node ${formatNode(nodeId)} produced a session with no stream usage or ` +
-                `video/audio stream; deferred/auto-select streaming is not supported`,
-        );
+        return {
+            tracked: false,
+            webRtcSessionId,
+            what: "untrackable",
+            error: ServerError.sdkStackError(
+                `${commandName} for node ${formatNode(nodeId)} produced a session with no stream usage or ` +
+                    `video/audio stream; deferred/auto-select streaming is not supported`,
+            ),
+        };
     }
 
     logger.info(
@@ -314,10 +356,9 @@ async function newSession(
                 nodeId,
             )}: the local requestor did not take it, so signaling cannot be routed for it`,
         );
-        await endSessionWithinBudget(io, webRtcSessionId, "untracked");
-        throw error;
+        return { tracked: false, webRtcSessionId, what: "untracked", error };
     }
-    return established;
+    return { tracked: true, established };
 }
 
 async function invokeEstablishing(

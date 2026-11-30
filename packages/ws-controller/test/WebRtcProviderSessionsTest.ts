@@ -67,6 +67,8 @@ interface Fixture {
     /** `command:node/endpoint:fields` per invoke, plus `sync:node`. */
     calls: string[];
     reports: string[];
+    /** `hold:fabric/node` per signal hold taken, `release` per hold disposed. */
+    holds: string[];
     callbacks: WebRtcCallbackData[];
     invoke: (command: string) => Promise<unknown>;
 }
@@ -79,6 +81,7 @@ function fixture(): Fixture {
         requestor: new Array<WebRtcSession>(),
         calls: new Array<string>(),
         reports: new Array<string>(),
+        holds: new Array<string>(),
         callbacks: new Array<WebRtcCallbackData>(),
         invoke: async () => ({ webRtcSessionId: 9 }),
     };
@@ -119,6 +122,10 @@ function fixture(): Fixture {
         requestor: {
             endpointId: () => REQUESTOR_ENDPOINT,
             sessions: () => f.requestor,
+            holdSignals: ({ fabricIndex, nodeId }) => {
+                f.holds.push(`hold:${fabricIndex}/${nodeId}`);
+                return { [Symbol.dispose]: () => f.holds.push("release") };
+            },
             act: async work => work(requestorView),
         },
         fabricIndex: FABRIC,
@@ -306,6 +313,19 @@ describe("WebRtcProviderSessions", () => {
             expect(f.requestor.map(session => [session.id, session.peerEndpointId, session.fabricIndex])).to.deep.equal(
                 [[9, ENDPOINT, FABRIC]],
             );
+        });
+
+        it("holds the camera's signals for this server's fabric and the camera node while it sends the offer", async () => {
+            const f = fixture();
+            f.invoke = async () => {
+                f.calls.push(`holds during invoke: ${f.holds.join(",")}`);
+                return { webRtcSessionId: 9 };
+            };
+
+            await f.sessions.establish(offer());
+
+            expect(f.calls.at(-1)).to.equal(`holds during invoke: hold:${FABRIC}/${CAMERA}`);
+            expect(f.holds).to.deep.equal([`hold:${FABRIC}/${CAMERA}`, "release"]);
         });
 
         it("narrows the camera's answer to the offer it sent", async () => {

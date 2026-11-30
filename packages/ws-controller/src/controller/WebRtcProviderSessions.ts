@@ -10,6 +10,7 @@ import type { EndpointNumber, FabricIndex, NodeId } from "@matter/main";
 import { BasicInformation } from "@matter/main/clusters";
 import { WebRtcTransportDefinitions } from "@matter/main/clusters/web-rtc-transport-definitions";
 import { WebRtcTransportProvider } from "@matter/main/clusters/web-rtc-transport-provider";
+import type { PeerAddress } from "@matter/main/protocol";
 import type { AttributeId, ClusterId, EventId } from "@matter/main/types";
 import type { WebRtcTransportRequestorServer } from "@matter/node/behaviors/web-rtc-transport-requestor";
 import { offerWithClockRetry } from "./iceServerClock.js";
@@ -64,6 +65,8 @@ export interface WebRtcRequestor {
     endpointId(): EndpointNumber;
     /** The requestor's `CurrentSessions`, read without a transaction. */
     sessions(): readonly Readonly<WebRtcProviderSessionKey>[];
+    /** Holds the peer's signalling for untracked session ids; see `WebRtcTransportRequestorServer.holdUnknownSignals`. */
+    holdSignals(peer: PeerAddress): Disposable;
     /** Runs `work` in one transaction of the requestor endpoint; `work` must await every session write it starts. */
     act(work: (requestor: WebRtcRequestorSessions) => Promise<void>): Promise<void>;
 }
@@ -209,6 +212,7 @@ export class WebRtcProviderSessions {
                           node: this.#nodes.formatNode(nodeId),
                       }),
             offerSent: (webRtcSessionId, sdp) => this.#callbacks?.offerSent(key(webRtcSessionId), sdp) ?? (() => {}),
+            holdSignals: () => this.#requestor.holdSignals({ fabricIndex: this.#fabricIndex, nodeId }),
             tracks: webRtcSessionId =>
                 trackedSessionOf(this.#requestor.sessions(), key(webRtcSessionId), endpointId) !== undefined,
             upsertSession: (session, options) =>

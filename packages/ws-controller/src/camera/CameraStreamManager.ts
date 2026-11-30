@@ -549,7 +549,7 @@ export interface StartStreamArgs {
     allowEviction?: boolean;
     /** Defaults to false, which rewrites the offer's sending audio sections so they do not send. */
     talkback?: boolean;
-    /** Called with the camera's session id before the camera can send signalling for it. */
+    /** Called with the camera's session id before any signalling for it is delivered. */
     sessionEstablishing?: (webRtcSessionId: number) => void;
     /**
      * The owner's own name for the session, unique among its starting and tracked sessions. It names the
