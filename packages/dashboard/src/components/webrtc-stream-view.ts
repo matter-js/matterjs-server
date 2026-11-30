@@ -71,6 +71,8 @@ class StreamAttempt {
     releasable = new Array<CameraStreamRef>();
     /** Found before `camera_start_stream` was sent; the key names no session until then. */
     readonly localCandidates = new Array<WebRtcIceCandidate>();
+    /** The camera's candidates that arrived before its answer; the browser refuses them until then. */
+    readonly remoteCandidates = new Array<WebRtcIceCandidate>();
     stopSignalling: (() => void) | null = null;
     starting: Promise<unknown> | null = null;
     /** Resolves once the streams known at teardown are ended and released. */
@@ -574,7 +576,7 @@ export class WebRtcStreamView extends LitElement {
             case "answer":
                 return this._handleAnswer(attempt, event.data);
             case "ice_candidates":
-                return this._handleRemoteIceCandidates(attempt.pc, event.data);
+                return this._handleRemoteIceCandidates(attempt, event.data);
             case "offer":
                 return this._handleOffer(attempt, event.webrtc_session_id, event.data);
         }
@@ -587,6 +589,7 @@ export class WebRtcStreamView extends LitElement {
         } catch (err) {
             return this._fail(attempt, "applying the answer failed", err);
         }
+        await this._addRemoteIceCandidates(attempt.pc, attempt.remoteCandidates.splice(0));
         if (this._attempt === attempt) this._fireStateChange("streaming", null);
     }
 
@@ -631,10 +634,19 @@ export class WebRtcStreamView extends LitElement {
     }
 
     private async _handleRemoteIceCandidates(
-        pc: RTCPeerConnection,
+        attempt: StreamAttempt,
         data: WebRtcIceCandidatesData | null,
     ): Promise<void> {
-        for (const candidate of data?.ice_candidates ?? []) {
+        const candidates = data?.ice_candidates ?? [];
+        if (attempt.pc.remoteDescription === null) {
+            attempt.remoteCandidates.push(...candidates);
+            return;
+        }
+        await this._addRemoteIceCandidates(attempt.pc, candidates);
+    }
+
+    private async _addRemoteIceCandidates(pc: RTCPeerConnection, candidates: WebRtcIceCandidate[]): Promise<void> {
+        for (const candidate of candidates) {
             try {
                 await pc.addIceCandidate(candidate);
             } catch (err) {

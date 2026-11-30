@@ -10,6 +10,7 @@ This page shows a detailed overview of the changes between versions without the 
 
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused
+- Fix: Dashboard: the camera view no longer loses ICE candidates the camera sends before its answer
 
 ## 1.6.1 (2026-11-25)
 
