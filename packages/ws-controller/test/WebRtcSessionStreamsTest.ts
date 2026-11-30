@@ -6,7 +6,7 @@
 
 import { EndpointNumber, FabricIndex, NodeId } from "@matter/main";
 import { WebRtcTransportDefinitions } from "@matter/main/clusters/web-rtc-transport-definitions";
-import { StreamUsage } from "@matter/main/types";
+import { Status, StatusResponseError, StreamUsage } from "@matter/main/types";
 import {
     establishWebRtcProviderSession,
     isTrackableWebRtcSession,
@@ -17,6 +17,10 @@ import {
 import type { WebRtcProviderSessionArgs, WebRtcProviderSessionIo } from "../src/controller/webRtcSessionStreams.js";
 import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
 import { DEVICE_CLEANUP_BUDGET_MS } from "../src/util/deviceCleanupBudget.js";
+
+function noHold(): Disposable {
+    return { [Symbol.dispose]() {} };
+}
 
 describe("resolveWebRtcSessionStreams", () => {
     it("uses the requested rev-2 list verbatim", () => {
@@ -248,6 +252,7 @@ describe("establishWebRtcProviderSession", () => {
             invoke: async () => ({}),
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {},
         };
 
@@ -270,6 +275,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {},
         };
 
@@ -287,6 +293,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {},
         };
 
@@ -315,6 +322,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {},
         };
 
@@ -336,6 +344,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {},
         };
 
@@ -360,6 +369,7 @@ describe("establishWebRtcProviderSession", () => {
             invoke: async () => ({ webRtcSessionId: 9 }),
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {
                 steps.push("upsert");
             },
@@ -388,6 +398,7 @@ describe("establishWebRtcProviderSession", () => {
                 return () => steps.push(`withdraw:${webRtcSessionId}`);
             },
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {
                 steps.push("upsert");
             },
@@ -413,6 +424,7 @@ describe("establishWebRtcProviderSession", () => {
                 return () => steps.push(`withdraw:${webRtcSessionId}`);
             },
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {
                 steps.push("upsert");
             },
@@ -432,6 +444,7 @@ describe("establishWebRtcProviderSession", () => {
             invoke: async () => ({ webRtcSessionId: 9 }),
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async session => {
                 upserted.push(session);
             },
@@ -463,6 +476,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async session => {
                 upserted.push(session);
             },
@@ -494,6 +508,7 @@ describe("establishWebRtcProviderSession", () => {
             invoke: async () => ({ webRtcSessionId: 9 }),
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async session => {
                 upserted.push(session);
             },
@@ -517,6 +532,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {
                 steps.push("upsert");
             },
@@ -546,6 +562,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async (session, options) => {
                 upserts.push({ session, onlyIfAbsent: options?.onlyIfAbsent });
             },
@@ -577,6 +594,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {
                 throw new Error("requestor unavailable");
             },
@@ -600,6 +618,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {},
         };
 
@@ -624,6 +643,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {
                 upserted = true;
             },
@@ -652,6 +672,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {
                 throw new Error("requestor endpoint is gone");
             },
@@ -678,6 +699,7 @@ describe("establishWebRtcProviderSession", () => {
             },
             offerSent: () => () => {},
             tracks: () => false,
+            holdSignals: noHold,
             upsertSession: async () => {},
         };
 
@@ -709,6 +731,7 @@ describe("establishWebRtcProviderSession", () => {
                 },
                 offerSent: () => () => {},
                 tracks: () => false,
+                holdSignals: noHold,
                 upsertSession: async () => {},
             };
 
@@ -742,6 +765,7 @@ describe("establishWebRtcProviderSession", () => {
                 },
                 offerSent: () => () => {},
                 tracks: () => false,
+                holdSignals: noHold,
                 upsertSession: async () => {
                     throw new Error("requestor endpoint is gone");
                 },
@@ -782,6 +806,7 @@ describe("establishWebRtcProviderSession", () => {
                     return () => steps.push(`withdraw:${webRtcSessionId}`);
                 },
                 tracks: () => behaviour.tracked ?? false,
+                holdSignals: noHold,
                 upsertSession: async () => {
                     steps.push("upsert");
                     await behaviour.upsert?.();
@@ -872,6 +897,134 @@ describe("establishWebRtcProviderSession", () => {
             );
 
             expect(steps).to.deep.equal(["offer:9:v=0", "provideOffer", "upsert", "withdraw:9"]);
+        });
+    });
+
+    describe("signal hold", () => {
+        function recordingIo(
+            steps: string[],
+            overrides: Partial<WebRtcProviderSessionIo> = {},
+        ): WebRtcProviderSessionIo {
+            return {
+                invoke: async command => {
+                    steps.push(command);
+                    return command === "endSession" ? {} : { webRtcSessionId: 9 };
+                },
+                offerSent: () => () => {},
+                tracks: () => false,
+                holdSignals: () => {
+                    steps.push("hold");
+                    return { [Symbol.dispose]: () => steps.push("release") };
+                },
+                upsertSession: async () => {
+                    steps.push("upsert");
+                },
+                ...overrides,
+            };
+        }
+
+        async function failureOf(work: Promise<unknown>): Promise<unknown> {
+            try {
+                await work;
+            } catch (error) {
+                return error;
+            }
+            expect.fail("expected a failure");
+        }
+
+        it("holds the camera's signals from before a new session's request until the requestor took the session", async () => {
+            const steps = new Array<string>();
+
+            await establishWebRtcProviderSession(recordingIo(steps), baseArgs());
+
+            expect(steps).to.deep.equal(["hold", "provideOffer", "upsert", "release"]);
+        });
+
+        it("holds the camera's signals the same way for a SolicitOffer", async () => {
+            const steps = new Array<string>();
+
+            await establishWebRtcProviderSession(recordingIo(steps), baseArgs({ commandName: "SolicitOffer" }));
+
+            expect(steps).to.deep.equal(["hold", "solicitOffer", "upsert", "release"]);
+        });
+
+        it("releases the hold before ending a session it cannot track", async () => {
+            const steps = new Array<string>();
+
+            await failureOf(
+                establishWebRtcProviderSession(recordingIo(steps), baseArgs({ fields: { videoStreams: [1] } })),
+            );
+
+            expect(steps).to.deep.equal(["hold", "provideOffer", "release", "endSession"]);
+        });
+
+        it("releases the hold before ending a session the requestor did not take", async () => {
+            const steps = new Array<string>();
+            const refused = new StatusResponseError("requestor refused", Status.Failure);
+            const io = recordingIo(steps, {
+                upsertSession: async () => {
+                    steps.push("upsert");
+                    throw refused;
+                },
+            });
+
+            expect(await failureOf(establishWebRtcProviderSession(io, baseArgs()))).to.equal(refused);
+            expect(steps).to.deep.equal(["hold", "provideOffer", "upsert", "release", "endSession"]);
+        });
+
+        it("releases the hold when the camera refuses the request", async () => {
+            const steps = new Array<string>();
+            const io = recordingIo(steps, {
+                invoke: async command => {
+                    steps.push(command);
+                    throw new StatusResponseError("refused", Status.InvalidInState);
+                },
+            });
+
+            await failureOf(establishWebRtcProviderSession(io, baseArgs()));
+
+            expect(steps).to.deep.equal(["hold", "provideOffer", "release"]);
+        });
+
+        it("holds the camera's signals for a re-offer of a session the requestor does not track", async () => {
+            const steps = new Array<string>();
+
+            await establishWebRtcProviderSession(
+                recordingIo(steps),
+                baseArgs({ fields: { webRtcSessionId: 9, streamUsage: 3, videoStreams: [1] } }),
+            );
+
+            expect(steps).to.deep.equal(["hold", "provideOffer", "upsert", "release"]);
+        });
+
+        it("releases the hold when the camera refuses a re-offer of a session the requestor does not track", async () => {
+            const steps = new Array<string>();
+            const io = recordingIo(steps, {
+                invoke: async command => {
+                    steps.push(command);
+                    throw new StatusResponseError("refused", Status.NotFound);
+                },
+            });
+
+            await failureOf(
+                establishWebRtcProviderSession(
+                    io,
+                    baseArgs({ fields: { webRtcSessionId: 9, streamUsage: 3, videoStreams: [1] } }),
+                ),
+            );
+
+            expect(steps).to.deep.equal(["hold", "provideOffer", "release"]);
+        });
+
+        it("takes no hold for a re-offer of a session the requestor tracks", async () => {
+            const steps = new Array<string>();
+
+            await establishWebRtcProviderSession(
+                recordingIo(steps, { tracks: () => true }),
+                baseArgs({ fields: { webRtcSessionId: 9, streamUsage: 3, videoStreams: [1] } }),
+            );
+
+            expect(steps).to.deep.equal(["provideOffer", "upsert"]);
         });
     });
 });
