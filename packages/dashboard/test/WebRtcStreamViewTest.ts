@@ -146,13 +146,20 @@ class FakePeerConnection {
         }
     }
 
-    /** When set, setRemoteDescription stays pending until close(), which rejects it like a browser does. */
+    /**
+     * When set, setRemoteDescription stays pending until {@link applyHeldRemoteDescriptions}, or until close(),
+     * which rejects it like a browser does.
+     */
     holdRemoteDescription = false;
-    #pendingRemote = new Array<(err: Error) => void>();
+    #pendingRemote = new Array<{ resolve: () => void; reject: (err: Error) => void }>();
+
+    applyHeldRemoteDescriptions() {
+        for (const { resolve } of this.#pendingRemote.splice(0)) resolve();
+    }
 
     async setRemoteDescription(description: FakeDescription) {
         if (this.holdRemoteDescription) {
-            await new Promise<void>((_resolve, reject) => this.#pendingRemote.push(reject));
+            await new Promise<void>((resolve, reject) => this.#pendingRemote.push({ resolve, reject }));
         }
         this.remoteDescription = description;
         this.signalingState = description.type === "offer" ? "have-remote-offer" : "stable";
@@ -166,7 +173,7 @@ class FakePeerConnection {
 
     close() {
         this.closed = true;
-        for (const reject of this.#pendingRemote.splice(0)) reject(new Error("InvalidStateError: closed"));
+        for (const { reject } of this.#pendingRemote.splice(0)) reject(new Error("InvalidStateError: closed"));
     }
 }
 
@@ -652,6 +659,25 @@ describe("WebRtcStreamView", () => {
 
             expect(lastPeer().addedCandidates).to.deep.equal([early, late]);
             expect(view.state).to.equal("streaming");
+        });
+
+        it("adds a camera ICE candidate that arrives while its answer is being applied", async () => {
+            const fake = fakeClient({ camera_start_stream: () => startResult() });
+            const view = createView(fake.client);
+            await view.start();
+            const pc = lastPeer();
+            pc.holdRemoteDescription = true;
+            const candidate = { candidate: "candidate:3", sdpMid: "0", sdpMLineIndex: 0 };
+
+            fake.emitWebRtc(answerEvent());
+            await settle();
+            fake.emitWebRtc(iceEvent(candidate));
+            await settle();
+            expect(pc.addedCandidates).to.deep.equal([]);
+
+            pc.applyHeldRemoteDescriptions();
+            await settle();
+            expect(pc.addedCandidates).to.deep.equal([candidate]);
         });
 
         it("answers a camera offer on an established session with camera_provide_answer", async () => {

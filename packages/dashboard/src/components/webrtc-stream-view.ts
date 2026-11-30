@@ -71,7 +71,7 @@ class StreamAttempt {
     releasable = new Array<CameraStreamRef>();
     /** Found before `camera_start_stream` was sent; the key names no session until then. */
     readonly localCandidates = new Array<WebRtcIceCandidate>();
-    /** The camera's candidates that arrived before its answer; the browser refuses them until then. */
+    /** The camera's candidates received before its answer was applied. */
     readonly remoteCandidates = new Array<WebRtcIceCandidate>();
     stopSignalling: (() => void) | null = null;
     starting: Promise<unknown> | null = null;
@@ -589,6 +589,7 @@ export class WebRtcStreamView extends LitElement {
         } catch (err) {
             return this._fail(attempt, "applying the answer failed", err);
         }
+        if (this._attempt !== attempt) return;
         await this._addRemoteIceCandidates(attempt.pc, attempt.remoteCandidates.splice(0));
         if (this._attempt === attempt) this._fireStateChange("streaming", null);
     }
