@@ -90,6 +90,7 @@ interface StubCommandHandlerOverrides {
     handleGroupInvoke?(data: unknown): Promise<void>;
     setFabricLabel?(label: string): Promise<{ pushed: Promise<void> }>;
     removeTrackedWebRtcSession?(webRtcSessionId: number, nodeId: bigint, endpointId: number): Promise<void>;
+    abandonWebRtcSession?(webRtcSessionId: number, nodeId: bigint, endpointId: number): Promise<void>;
     invokeWebRtcProviderCommand?(args: {
         commandName: string;
         fields: Record<string, unknown>;
@@ -146,8 +147,6 @@ async function answerTo(h: TestHarness, frame: Record<string, unknown>): Promise
         ws.close();
     }
 }
-
-type AnswerOutcome = { ok: true; frame: WireFrame } | { ok: false; error: Error };
 
 interface WireFrame {
     event?: string;
@@ -209,6 +208,7 @@ function makeStubController(
                 throw new Error("no groupcast invoke stubbed");
             }),
         removeTrackedWebRtcSession: commandHandler?.removeTrackedWebRtcSession ?? (async () => {}),
+        abandonWebRtcSession: commandHandler?.abandonWebRtcSession ?? (async () => {}),
         invokeWebRtcProviderCommand:
             commandHandler?.invokeWebRtcProviderCommand ??
             (async () => {
@@ -659,88 +659,283 @@ describe("WebSocket Credentials API", () => {
     });
 
     /**
-     * Drive a command that reaches the camera, hold it there, and emit the answer the camera sends
-     * while it is still in flight. Returns the order the client saw the frames in and the response.
+     * A raw-route `ProvideOffer` whose camera stops after the session got its id, until `proceed`. Issuing the id
+     * ends a lost managed session that had it (`camera_restarted`), as the camera manager does after a reboot.
      */
-    async function webRtcAnswerDuring(
-        command: string,
-        args: unknown,
-        harnessFor: (reached: () => void, answered: Promise<void>) => Promise<TestHarness>,
-    ): Promise<{ order: string[]; response: WireFrame }> {
-        let reachedDevice: () => void = () => {};
-        const atDevice = new Promise<void>(resolve => {
-            reachedDevice = resolve;
+    async function rawRouteHarness(outcome: "succeeds" | "fails" | "re-offer") {
+        let reached = () => {};
+        const atCamera = new Promise<void>(resolve => {
+            reached = resolve;
         });
-        let releaseDevice: () => void = () => {};
-        const deviceAnswered = new Promise<void>(resolve => {
-            releaseDevice = resolve;
+        let proceed = () => {};
+        const proceeding = new Promise<void>(resolve => {
+            proceed = resolve;
         });
-        const h = await harnessFor(() => reachedDevice(), deviceAnswered);
+        const sessionEnded = new Observable<[CameraSessionEnded]>();
+        const h = await createHarness(
+            {
+                async releaseConnection() {},
+                events: { sessionEnded, streamEvicted: new Observable<[CameraStreamEvicted]>() },
+                sessionIdIssued(nodeId, endpointId, webRtcSessionId) {
+                    sessionEnded.emit({
+                        nodeId: NodeId(nodeId),
+                        endpointId: EndpointNumber(endpointId),
+                        webRtcSessionId,
+                        cause: "camera_restarted",
+                    });
+                },
+            },
+            {
+                async invokeWebRtcProviderCommand(args) {
+                    if (outcome !== "re-offer") args.sessionEstablishing?.(1);
+                    reached();
+                    await proceeding;
+                    if (outcome === "fails") throw new Error("the camera's session could not be tracked");
+                    return { webRtcSessionId: 1 };
+                },
+            },
+        );
+        return { h, atCamera, proceed };
+    }
+
+    function eventTypeOf(data: unknown): string {
+        return typeof data === "object" && data !== null && "event_type" in data ? String(data.event_type) : "";
+    }
+
+    function rawRouteOrder(ws: WebSocket): string[] {
+        const order = new Array<string>();
+        ws.on("message", raw => {
+            const msg: WireFrame = JSON.parse(raw.toString());
+            if (msg.event === "webrtc_callback") order.push(eventTypeOf(msg.data));
+            else if (msg.event === "camera_session_ended") order.push("camera_session_ended");
+            else if (msg.message_id === "raw-offer") order.push(msg.error_code === undefined ? "response" : "error");
+        });
+        return order;
+    }
+
+    /** Any `camera_*` command opts the connection in to `camera_session_ended`; the stub's refusal does not matter. */
+    async function optInToCameraEvents(h: TestHarness, ws: WebSocket): Promise<void> {
+        await h.sendOn(ws, "camera_get_capabilities", { node_id: 1, endpoint_id: 1 }).catch(() => undefined);
+    }
+
+    function sendRawOffer(ws: WebSocket): void {
+        ws.send(
+            JSON.stringify({
+                message_id: "raw-offer",
+                command: "send_webrtc_provider_command",
+                args: {
+                    node_id: 1,
+                    endpoint_id: 1,
+                    command_name: "ProvideOffer",
+                    payload: { webRtcSessionId: null, sdp: "v=0" },
+                },
+            }),
+        );
+    }
+
+    function rawCallback(eventType: string) {
+        return { webrtc_session_id: 1, node_id: 1, endpoint_id: 1, event_type: eventType, data: null };
+    }
+
+    async function settleFrames(): Promise<void> {
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+
+    it("sends a new raw-route session's webrtc_callback after the send_webrtc_provider_command response", async () => {
+        const { h, atCamera, proceed } = await rawRouteHarness("succeeds");
         try {
             const ws = await h.openClient();
-            const order = new Array<string>();
-            const callback = nextFrame(ws, "webrtc_callback", msg => msg.event === "webrtc_callback").then(msg => {
-                order.push("webrtc_callback");
-                return msg;
-            });
-            // Settled, not awaited: the callback assertion below can throw first and orphan this rejection.
-            const answer = nextFrame(ws, "response", msg => msg.message_id === "req-in-flight")
-                .then(msg => {
-                    order.push("response");
-                    return msg;
-                })
-                .then<AnswerOutcome, AnswerOutcome>(
-                    frame => ({ ok: true, frame }),
-                    error => ({ ok: false, error: error as Error }),
-                );
+            try {
+                const order = rawRouteOrder(ws);
+                sendRawOffer(ws);
+                await atCamera;
+                h.emitWebRtcCallback(rawCallback("answer"));
+                await settleFrames();
+                expect(order).to.deep.equal([]);
 
-            ws.send(JSON.stringify({ message_id: "req-in-flight", command, args }));
-            await atDevice;
-            h.emitWebRtcCallback({
-                webrtc_session_id: 1,
-                node_id: 1,
-                endpoint_id: 1,
-                event_type: "answer",
-                data: null,
-            });
-            await callback;
-
-            releaseDevice();
-            const outcome = await answer;
-            if (!outcome.ok) throw outcome.error;
-            ws.close();
-            return { order, response: outcome.frame };
+                proceed();
+                await settleFrames();
+                expect(order).to.deep.equal(["response", "answer"]);
+            } finally {
+                ws.close();
+            }
         } finally {
-            // Also released here, or a missing callback leaves the command parked and the harness unable to close.
-            releaseDevice();
+            proceed();
+            await h.close();
+        }
+    });
+
+    it("drops a raw-route session's held webrtc_callback with an error response and holds nothing afterwards", async () => {
+        const { h, atCamera, proceed } = await rawRouteHarness("fails");
+        try {
+            const ws = await h.openClient();
+            try {
+                const order = rawRouteOrder(ws);
+                sendRawOffer(ws);
+                await atCamera;
+                h.emitWebRtcCallback(rawCallback("end"));
+                proceed();
+                await settleFrames();
+                expect(order).to.deep.equal(["error"]);
+
+                h.emitWebRtcCallback(rawCallback("answer"));
+                await settleFrames();
+                expect(order).to.deep.equal(["error", "answer"]);
+            } finally {
+                ws.close();
+            }
+        } finally {
+            proceed();
+            await h.close();
+        }
+    });
+
+    it("holds a raw-route session's webrtc_callback only on the connection that sent the offer", async () => {
+        const { h, atCamera, proceed } = await rawRouteHarness("succeeds");
+        try {
+            const sender = await h.openClient();
+            const other = await h.openClient();
+            try {
+                const senderOrder = rawRouteOrder(sender);
+                const otherOrder = rawRouteOrder(other);
+                await h
+                    .sendOn(other, "send_webrtc_provider_command", {
+                        node_id: 1,
+                        endpoint_id: 1,
+                        command_name: "ProvideIceCandidates",
+                        payload: { webRtcSessionId: 9, iceCandidates: [] },
+                    })
+                    .catch(() => undefined);
+                sendRawOffer(sender);
+                await atCamera;
+                h.emitWebRtcCallback(rawCallback("answer"));
+                await settleFrames();
+                expect(senderOrder).to.deep.equal([]);
+                expect(otherOrder).to.deep.equal(["answer"]);
+
+                proceed();
+                await settleFrames();
+                expect(senderOrder).to.deep.equal(["response", "answer"]);
+            } finally {
+                sender.close();
+                other.close();
+            }
+        } finally {
+            proceed();
+            await h.close();
+        }
+    });
+
+    it("holds nothing for a raw-route re-offer", async () => {
+        const { h, atCamera, proceed } = await rawRouteHarness("re-offer");
+        try {
+            const ws = await h.openClient();
+            try {
+                const order = rawRouteOrder(ws);
+                sendRawOffer(ws);
+                await atCamera;
+                h.emitWebRtcCallback(rawCallback("answer"));
+                await settleFrames();
+                expect(order).to.deep.equal(["answer"]);
+            } finally {
+                ws.close();
+            }
+        } finally {
+            proceed();
+            await h.close();
+        }
+    });
+
+    it("does not hold the end of a lost managed session whose id a raw-route offer got", async () => {
+        const { h, atCamera, proceed } = await rawRouteHarness("fails");
+        try {
+            const ws = await h.openClient();
+            try {
+                await optInToCameraEvents(h, ws);
+                const order = rawRouteOrder(ws);
+                sendRawOffer(ws);
+                await atCamera;
+                await settleFrames();
+                expect(order).to.deep.equal(["camera_session_ended"]);
+
+                proceed();
+                await settleFrames();
+                expect(order).to.deep.equal(["camera_session_ended", "error"]);
+            } finally {
+                ws.close();
+            }
+        } finally {
+            proceed();
+            await h.close();
+        }
+    });
+
+    /** A raw-route `ProvideOffer` whose response the server cannot convert; records the cleanup it causes. */
+    async function unconvertibleOfferHarness(opensSession: boolean, endSession: "ends" | "not-found" | "fails") {
+        const cleanup = new Array<string>();
+        const h = await createHarness(
+            { async releaseConnection() {}, sessionIdIssued() {} },
+            {
+                async invokeWebRtcProviderCommand(args) {
+                    if (opensSession) args.sessionEstablishing?.(7);
+                    return {
+                        get webRtcSessionId(): number {
+                            throw new Error("unreadable response");
+                        },
+                    };
+                },
+                async handleInvoke(request) {
+                    cleanup.push(`${request.commandName} ${toBigIntAwareJson(request.data)}`);
+                    if (endSession === "not-found") throw new StatusResponseError("no such session", Status.NotFound);
+                    if (endSession === "fails") throw new Error("camera unreachable");
+                    return null;
+                },
+                async abandonWebRtcSession(webRtcSessionId) {
+                    cleanup.push(`abandon ${webRtcSessionId}`);
+                },
+            },
+        );
+        try {
+            const outcome = await h
+                .handle("send_webrtc_provider_command", {
+                    node_id: 1,
+                    endpoint_id: 1,
+                    command_name: "ProvideOffer",
+                    payload: { webRtcSessionId: opensSession ? null : 7, sdp: "v=0" },
+                })
+                .then(
+                    () => "resolved",
+                    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+                );
+            return { outcome, cleanup };
+        } finally {
             await h.close();
         }
     }
 
-    it("delivers a webrtc_callback emitted while send_webrtc_provider_command is still in flight", async () => {
-        // On the raw provider route the session is tracked before ProvideOffer returns.
-        const { order, response } = await webRtcAnswerDuring(
-            "send_webrtc_provider_command",
-            {
-                node_id: 1,
-                endpoint_id: 1,
-                command_name: "ProvideOffer",
-                payload: { webRtcSessionId: null, sdp: "v=0" },
-            },
-            (reached, answered) =>
-                createHarness(undefined, {
-                    async invokeWebRtcProviderCommand() {
-                        reached();
-                        await answered;
-                        return { webRtcSessionId: 1 };
-                    },
-                }),
-        );
-
-        expect(order).to.deep.equal(["webrtc_callback", "response"]);
-        expect(response.error_code).to.equal(undefined);
+    it("ends a new raw-route session whose response cannot be converted and answers with the conversion error", async () => {
+        const { outcome, cleanup } = await unconvertibleOfferHarness(true, "ends");
+        expect(outcome).to.match(/unreadable response/);
+        expect(cleanup).to.deep.equal(['endSession {"webRtcSessionId":7,"reason":8}']);
     });
 
+    it("abandons that session when its EndSession fails, and still answers with the conversion error", async () => {
+        const { outcome, cleanup } = await unconvertibleOfferHarness(true, "fails");
+        expect(outcome).to.match(/unreadable response/);
+        expect(cleanup).to.deep.equal(['endSession {"webRtcSessionId":7,"reason":8}', "abandon 7"]);
+    });
+
+    it("does not abandon that session when the camera answers its EndSession with NOT_FOUND", async () => {
+        const { outcome, cleanup } = await unconvertibleOfferHarness(true, "not-found");
+        expect(outcome).to.match(/unreadable response/);
+        expect(cleanup).to.deep.equal(['endSession {"webRtcSessionId":7,"reason":8}']);
+    });
+
+    it("ends nothing when a raw-route re-offer's response cannot be converted", async () => {
+        const { outcome, cleanup } = await unconvertibleOfferHarness(false, "ends");
+        expect(outcome).to.match(/unreadable response/);
+        expect(cleanup).to.deep.equal([]);
+    });
     it("hands send_webrtc_provider_command's payload down as cluster-shaped fields", async () => {
         let fields: Record<string, unknown> | undefined;
         await h.close();

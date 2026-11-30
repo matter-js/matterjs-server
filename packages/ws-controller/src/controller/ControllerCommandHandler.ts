@@ -568,6 +568,7 @@ export class ControllerCommandHandler {
             requestor: {
                 endpointId: () => EndpointNumber(requestor.number),
                 sessions: () => requestor.stateOf(WebRtcTransportRequestorServer).currentSessions,
+                holdSignals: peer => WebRtcTransportRequestorServer.holdUnknownSignals(requestor, peer),
                 act: async work => {
                     await requestor.act(agent => work(agent.get(WebRtcTransportRequestorServer)));
                 },
