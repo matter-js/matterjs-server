@@ -895,19 +895,22 @@ describe("WebSocket Credentials API", () => {
                 },
             },
         );
-        const outcome = await h
-            .handle("send_webrtc_provider_command", {
-                node_id: 1,
-                endpoint_id: 1,
-                command_name: "ProvideOffer",
-                payload: { webRtcSessionId: opensSession ? null : 7, sdp: "v=0" },
-            })
-            .then(
-                () => "resolved",
-                (error: unknown) => (error instanceof Error ? error.message : String(error)),
-            )
-            .finally(() => h.close());
-        return { outcome, cleanup };
+        try {
+            const outcome = await h
+                .handle("send_webrtc_provider_command", {
+                    node_id: 1,
+                    endpoint_id: 1,
+                    command_name: "ProvideOffer",
+                    payload: { webRtcSessionId: opensSession ? null : 7, sdp: "v=0" },
+                })
+                .then(
+                    () => "resolved",
+                    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+                );
+            return { outcome, cleanup };
+        } finally {
+            await h.close();
+        }
     }
 
     it("ends a new raw-route session whose response cannot be converted and answers with the conversion error", async () => {
