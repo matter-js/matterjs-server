@@ -8,6 +8,7 @@ import "@material/web/button/filled-button";
 import "@material/web/button/outlined-button";
 import "@material/web/iconbutton/outlined-icon-button";
 import "@material/web/textfield/outlined-text-field";
+import { toBigIntAwareJson } from "@matter-server/ws-client";
 import { mdiPlus, mdiTrashCanOutline } from "@mdi/js";
 import { css, html, nothing, type CSSResultGroup, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
@@ -28,7 +29,7 @@ import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
 
 function snapshotOf(rows: LabelListItem[], rawEntries: unknown[]): string {
-    return JSON.stringify({ rows, rawEntries });
+    return toBigIntAwareJson({ rows, rawEntries });
 }
 
 @customElement("user-label-cluster-commands")
@@ -63,13 +64,15 @@ class UserLabelClusterCommands extends BaseClusterCommands {
         const decoded = decodeUserLabelRows(this.node, this.endpoint);
         if (decoded === undefined) return;
         if (this._initialized && snapshotOf(this._rows, this._rawEntries) !== this._pristineSnapshot) return;
-        this._applyDecoded(decoded);
+        const decodedSnapshot = snapshotOf(decoded.rows, decoded.rawEntries);
+        if (this._initialized && decodedSnapshot === this._pristineSnapshot) return;
+        this._applyDecoded(decoded, decodedSnapshot);
     }
 
-    private _applyDecoded(decoded: UserLabelRows) {
+    private _applyDecoded(decoded: UserLabelRows, snapshot: string) {
         this._rows = decoded.rows.map(item => ({ ...item }));
         this._rawEntries = decoded.rawEntries;
-        this._pristineSnapshot = snapshotOf(this._rows, this._rawEntries);
+        this._pristineSnapshot = snapshot;
         this._initialized = true;
     }
 
