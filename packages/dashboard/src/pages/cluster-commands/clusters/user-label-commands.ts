@@ -38,6 +38,12 @@ class UserLabelClusterCommands extends BaseClusterCommands {
     private _rawEntries: unknown[] = [];
     /** Snapshot of `_rows`/`_rawEntries` as last loaded from the device; used to detect unsaved edits. */
     private _pristineSnapshot = "";
+    /**
+     * True right after a successful save, until a LabelList report matching `_pristineSnapshot` arrives.
+     * The write response can resolve before that report - the attribute cache still holds the pre-save
+     * list - so `_ensureLoaded` must not treat that stale cache as new data and clobber the saved draft.
+     */
+    private _awaitingSaveReport = false;
 
     @state() private _rows: LabelListItem[] = [];
     @state() private _saving = false;
@@ -60,12 +66,17 @@ class UserLabelClusterCommands extends BaseClusterCommands {
             this._loadedKey = key;
             this._initialized = false;
             this._pristineSnapshot = "";
+            this._awaitingSaveReport = false;
         }
         const decoded = decodeUserLabelRows(this.node, this.endpoint);
         if (decoded === undefined) return;
         if (this._initialized && snapshotOf(this._rows, this._rawEntries) !== this._pristineSnapshot) return;
         const decodedSnapshot = snapshotOf(decoded.rows, decoded.rawEntries);
-        if (this._initialized && decodedSnapshot === this._pristineSnapshot) return;
+        if (this._initialized && decodedSnapshot === this._pristineSnapshot) {
+            this._awaitingSaveReport = false;
+            return;
+        }
+        if (this._initialized && this._awaitingSaveReport) return;
         this._applyDecoded(decoded, decodedSnapshot);
     }
 
@@ -166,7 +177,10 @@ class UserLabelClusterCommands extends BaseClusterCommands {
         this._saving = true;
         try {
             await writeUserLabelRows(this.client, node, endpoint, rows, rawEntries);
-            if (this.isSameContext(node, endpoint)) this._pristineSnapshot = snapshotOf(rows, rawEntries);
+            if (this.isSameContext(node, endpoint)) {
+                this._pristineSnapshot = snapshotOf(rows, rawEntries);
+                this._awaitingSaveReport = true;
+            }
         } catch (error) {
             if (this.isSameContext(node, endpoint)) {
                 await showAlertDialog({ title: "Failed to save user labels", text: errorText(error) });
