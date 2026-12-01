@@ -96,6 +96,7 @@ devices and the server find each other over mDNS on that interface.
 
     export MATTER_MDNS_NETWORKINTERFACE=eth0   # the interface the test devices are on
     export MATTER_CERT_TH_SERVER_APP_PATH=/official-chip-bins/chip-all-clusters-app-nlfaultinject   # TC-SC-3.5, TC-DA-1.9
+    export MATTER_CERT_CAMERA_APP_PATH=/official-chip-bins/chip-camera-app   # TC-WEBRTCR
     export MATTER_CERT_OTA_FAST_RETRY=1
     npm run cert -- --device chip-local
     ```
