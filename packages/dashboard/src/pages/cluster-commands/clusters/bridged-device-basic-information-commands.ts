@@ -1,0 +1,166 @@
+/**
+ * @license
+ * Copyright 2026 Open Home Foundation
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import "@material/web/button/filled-button";
+import "@material/web/textfield/outlined-text-field";
+import { css, html, nothing, type CSSResultGroup } from "lit";
+import { customElement, state } from "lit/decorators.js";
+import { showAlertDialog } from "../../../components/dialog-box/show-dialog-box.js";
+import { nodeIdKey } from "../../../util/access-control.js";
+import { handleAsync } from "../../../util/async-handler.js";
+import {
+    BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID,
+    readBridgedDeviceNodeLabel,
+    writeBridgedDeviceNodeLabel,
+} from "../../../util/bridged-device-node-label.js";
+import { errorText } from "../../../util/error-text.js";
+import { NODE_LABEL_MAX_BYTES } from "../../../util/node-label.js";
+import { onEnter } from "../../../util/on-enter.js";
+import { BaseClusterCommands } from "../base-cluster-commands.js";
+import { registerClusterCommands } from "../registry.js";
+
+/**
+ * Command panel for BridgedDeviceBasicInformation cluster (ID: 0x39 / 57).
+ * Provides ability to edit the NodeLabel attribute of a bridged device's own endpoint.
+ */
+@customElement("bridged-device-basic-information-cluster-commands")
+export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCommands {
+    private _loadedKey = "";
+    /** Value of `_nodeLabel` as last loaded from the device; used to detect an unsaved edit. */
+    private _pristineValue = "";
+
+    @state()
+    private _nodeLabel = "";
+
+    @state()
+    private _initialized = false;
+
+    @state()
+    private _saving = false;
+
+    override updated(changedProperties: Map<string, unknown>) {
+        super.updated(changedProperties);
+        this._ensureLoaded();
+    }
+
+    /**
+     * Loads on node/endpoint change, then keeps refreshing from later reports as long as the field
+     * hasn't been edited since - the panel is reused across endpoint navigation (one BridgedDeviceBasicInformation
+     * instance per bridged device, all sharing this tag name), unlike BasicInformation's NodeLabel which is
+     * always on endpoint 0.
+     */
+    private _ensureLoaded() {
+        if (!this.node || this.endpoint === undefined) return;
+        const key = `${nodeIdKey(this.node.node_id)}/${this.endpoint}`;
+        if (this._loadedKey !== key) {
+            this._loadedKey = key;
+            this._initialized = false;
+        }
+        if (this._initialized && this._nodeLabel !== this._pristineValue) return;
+        const current = readBridgedDeviceNodeLabel(this.node, this.endpoint);
+        this._nodeLabel = current;
+        this._pristineValue = current;
+        this._initialized = true;
+    }
+
+    private get _isNodeAvailable(): boolean {
+        return this.node.available;
+    }
+
+    override render() {
+        if (!this.node || this.cluster !== BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID) return nothing;
+        const disabled = !this._isNodeAvailable || this._saving || !this._initialized;
+
+        return html`
+            <details class="command-panel">
+                <summary>Node Label</summary>
+                <div class="command-content">
+                    ${
+                        !this._isNodeAvailable
+                            ? html`<div class="offline-warning">Node is offline - cannot edit label</div>`
+                            : nothing
+                    }
+                    <div class="command-row">
+                        <md-outlined-text-field
+                            label="Node Label"
+                            .value=${this._nodeLabel}
+                            @input=${this._handleInput}
+                            @keydown=${onEnter(handleAsync(() => this._handleSave()))}
+                            ?disabled=${disabled}
+                            supporting-text="Max ${NODE_LABEL_MAX_BYTES} bytes"
+                        ></md-outlined-text-field>
+                        <md-filled-button @click=${handleAsync(() => this._handleSave())} ?disabled=${disabled}>
+                            ${this._saving ? "Saving..." : "Save"}
+                        </md-filled-button>
+                    </div>
+                </div>
+            </details>
+        `;
+    }
+
+    private _handleInput(e: Event) {
+        this._nodeLabel = (e.target as HTMLInputElement).value;
+    }
+
+    private async _handleSave() {
+        if (this._saving) return;
+        const node = this.node;
+        const endpoint = this.endpoint;
+        const label = this._nodeLabel.trim();
+        this._saving = true;
+        try {
+            await writeBridgedDeviceNodeLabel(this.client, node, endpoint, label);
+            if (this.isSameContext(node, endpoint)) {
+                this._nodeLabel = label;
+                this._pristineValue = label;
+                showAlertDialog({ title: "Success", text: `Node label set to "${label}"` });
+            }
+        } catch (error) {
+            if (this.isSameContext(node, endpoint)) {
+                showAlertDialog({ title: "Failed to set node label", text: errorText(error) });
+            }
+        } finally {
+            this._saving = false;
+        }
+    }
+
+    static override styles: CSSResultGroup = [
+        BaseClusterCommands.styles,
+        css`
+            .command-row {
+                align-items: flex-start;
+            }
+
+            md-outlined-text-field {
+                width: 36ch; /* 32 chars + some padding for field chrome */
+            }
+
+            md-filled-button {
+                margin-top: 8px; /* Align with text field input area, accounting for label */
+            }
+
+            .offline-warning {
+                color: var(--danger-color, #d32f2f);
+                font-size: 14px;
+                margin-bottom: 12px;
+                padding: 8px 12px;
+                background-color: var(--md-sys-color-error-container, #fdecea);
+                border-radius: 4px;
+            }
+        `,
+    ];
+}
+
+registerClusterCommands(
+    BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID,
+    "bridged-device-basic-information-cluster-commands",
+);
+
+declare global {
+    interface HTMLElementTagNameMap {
+        "bridged-device-basic-information-cluster-commands": BridgedDeviceBasicInformationClusterCommands;
+    }
+}

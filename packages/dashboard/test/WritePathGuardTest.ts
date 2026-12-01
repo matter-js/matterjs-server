@@ -8,6 +8,7 @@ import { MatterNode, type MatterClient, type MatterNodeData } from "@matter-serv
 import { deleteAclEntry } from "../src/components/dialogs/acl/acl-actions.js";
 import { addBinding, deleteBinding } from "../src/components/dialogs/binding/binding-actions.js";
 import type { BindingEntryStruct } from "../src/components/dialogs/binding/model.js";
+import { writeBridgedDeviceNodeLabel } from "../src/util/bridged-device-node-label.js";
 import { writeNodeLabel } from "../src/util/node-label.js";
 
 function node(attributes: Record<string, unknown>, node_id: number | bigint = 1): MatterNode {
@@ -134,6 +135,41 @@ describe("fabric-scoped write paths", () => {
             writeAttribute: async () => [{ Path: { EndpointId: 0, ClusterId: 40, AttributeId: 5 }, Status: 0 }],
         } as unknown as MatterClient;
         await writeNodeLabel(client, node({}, 1), "Kitchen");
+    });
+
+    it("writeBridgedDeviceNodeLabel writes to the bridged device's own endpoint, not endpoint 0", async () => {
+        const writes: string[] = [];
+        const client = {
+            writeAttribute: async (_nodeId: unknown, path: string) => {
+                writes.push(path);
+                return [{ Path: { EndpointId: 4, ClusterId: 57, AttributeId: 5 }, Status: 0 }];
+            },
+        } as unknown as MatterClient;
+        await writeBridgedDeviceNodeLabel(client, node({}, 1), 4, "Door Sensor");
+        expect(writes).to.deep.equal(["4/57/5"]);
+    });
+
+    it("writeBridgedDeviceNodeLabel reports a device-rejected attribute write", async () => {
+        const client = {
+            writeAttribute: async () => [{ Path: { EndpointId: 4, ClusterId: 57, AttributeId: 5 }, Status: 135 }],
+        } as unknown as MatterClient;
+        await expect(writeBridgedDeviceNodeLabel(client, node({}, 1), 4, "Door Sensor")).to.be.rejectedWith(
+            /ConstraintError/,
+        );
+    });
+
+    it("writeBridgedDeviceNodeLabel refuses a label of 32 characters but more than 32 bytes without writing", async () => {
+        const writes = new Array<string>();
+        const client = {
+            writeAttribute: async (_nodeId: unknown, path: string) => {
+                writes.push(path);
+                return [{ Path: { EndpointId: 4, ClusterId: 57, AttributeId: 5 }, Status: 0 }];
+            },
+        } as unknown as MatterClient;
+        await expect(
+            writeBridgedDeviceNodeLabel(client, node({}, 1), 4, "Küchenlicht Erdgeschoss West Süd"),
+        ).to.be.rejectedWith(/34 bytes long, the maximum is 32/);
+        expect(writes).to.deep.equal([]);
     });
 
     it("deleteBinding refuses to write when the binding read returned no list", async () => {
