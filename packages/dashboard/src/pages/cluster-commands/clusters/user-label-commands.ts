@@ -18,37 +18,65 @@ import { handleAsync } from "../../../util/async-handler.js";
 import { errorText } from "../../../util/error-text.js";
 import type { LabelListItem } from "../../../util/label-list.js";
 import { USER_LABEL_CLUSTER_ID } from "../../../util/label-list.js";
-import { decodeUserLabelRows, USER_LABEL_MAX_BYTES, writeUserLabelRows } from "../../../util/user-label.js";
+import {
+    decodeUserLabelRows,
+    USER_LABEL_MAX_BYTES,
+    writeUserLabelRows,
+    type UserLabelRows,
+} from "../../../util/user-label.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
+
+function snapshotOf(rows: LabelListItem[], rawEntries: unknown[]): string {
+    return JSON.stringify({ rows, rawEntries });
+}
 
 @customElement("user-label-cluster-commands")
 class UserLabelClusterCommands extends BaseClusterCommands {
     private _loadedKey = "";
     private _rawEntries: unknown[] = [];
+    /** Snapshot of `_rows`/`_rawEntries` as last loaded from the device; used to detect unsaved edits. */
+    private _pristineSnapshot = "";
 
     @state() private _rows: LabelListItem[] = [];
     @state() private _saving = false;
+    @state() private _initialized = false;
 
     override updated(changed: Map<string, unknown>) {
         super.updated(changed);
         this._ensureLoaded();
     }
 
-    /** Reloads the edit state only when node or endpoint changes, so a reused panel keeps in-progress edits. */
+    /**
+     * Loads on node/endpoint change, then keeps refreshing from later LabelList reports as long as the
+     * draft hasn't been edited since the last load - so external changes aren't lost under a stale
+     * "not yet loaded" empty state, but in-progress edits are never clobbered.
+     */
     private _ensureLoaded() {
         if (!this.node || this.endpoint === undefined) return;
         const key = `${nodeIdKey(this.node.node_id)}/${this.endpoint}`;
-        if (this._loadedKey === key) return;
-        this._loadedKey = key;
+        if (this._loadedKey !== key) {
+            this._loadedKey = key;
+            this._initialized = false;
+            this._pristineSnapshot = "";
+        }
         const decoded = decodeUserLabelRows(this.node, this.endpoint);
-        this._rows = decoded?.rows.map(item => ({ ...item })) ?? [];
-        this._rawEntries = decoded?.rawEntries ?? [];
+        if (decoded === undefined) return;
+        if (this._initialized && snapshotOf(this._rows, this._rawEntries) !== this._pristineSnapshot) return;
+        this._applyDecoded(decoded);
+    }
+
+    private _applyDecoded(decoded: UserLabelRows) {
+        this._rows = decoded.rows.map(item => ({ ...item }));
+        this._rawEntries = decoded.rawEntries;
+        this._pristineSnapshot = snapshotOf(this._rows, this._rawEntries);
+        this._initialized = true;
     }
 
     override render() {
         if (!this.node || this.cluster !== USER_LABEL_CLUSTER_ID) return nothing;
         const online = this.node.available;
+        const disabled = !online || this._saving || !this._initialized;
 
         return html`
             <details class="command-panel">
@@ -64,19 +92,18 @@ class UserLabelClusterCommands extends BaseClusterCommands {
                             : nothing
                     }
                     ${
-                        this._rows.length === 0
-                            ? html`<div class="empty">No user labels on this endpoint.</div>`
-                            : this._rows.map((row, index) => this._renderRow(row, index, online))
+                        !this._initialized
+                            ? html`<div class="empty">Loading user labels…</div>`
+                            : this._rows.length === 0
+                              ? html`<div class="empty">No user labels on this endpoint.</div>`
+                              : this._rows.map((row, index) => this._renderRow(row, index, online))
                     }
                     <div class="row-actions">
-                        <md-outlined-button ?disabled=${!online || this._saving} @click=${() => this._addRow()}>
+                        <md-outlined-button ?disabled=${disabled} @click=${() => this._addRow()}>
                             <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
                             Add label
                         </md-outlined-button>
-                        <md-filled-button
-                            ?disabled=${!online || this._saving}
-                            @click=${handleAsync(() => this._save())}
-                        >
+                        <md-filled-button ?disabled=${disabled} @click=${handleAsync(() => this._save())}>
                             ${this._saving ? "Saving..." : "Save"}
                         </md-filled-button>
                     </div>
@@ -136,6 +163,7 @@ class UserLabelClusterCommands extends BaseClusterCommands {
         this._saving = true;
         try {
             await writeUserLabelRows(this.client, node, endpoint, rows, rawEntries);
+            if (this.isSameContext(node, endpoint)) this._pristineSnapshot = snapshotOf(rows, rawEntries);
         } catch (error) {
             if (this.isSameContext(node, endpoint)) {
                 await showAlertDialog({ title: "Failed to save user labels", text: errorText(error) });
