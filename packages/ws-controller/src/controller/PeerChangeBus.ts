@@ -176,7 +176,12 @@ export class PeerChangeBus {
                 }
                 break;
             case "event":
-                if (this.#reporting.has(peer)) {
+                if (
+                    this.#reporting.has(peer) &&
+                    (!ClusterBehavior.is(change.behavior) ||
+                        change.behavior.cluster.id !== 0x3b ||
+                        peer.lifecycle.connectionState === NodeConnectionState.Connected)
+                ) {
                     this.#emitEvent(nodeId, change);
                 }
                 break;

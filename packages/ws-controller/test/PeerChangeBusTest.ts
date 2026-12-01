@@ -6,12 +6,13 @@
 
 import { Seconds } from "@matter/general";
 import { ClientNode, ClusterBehavior, NetworkClient, NodeId, ObserverGroup, ServerNode, Timestamp } from "@matter/main";
-import { BooleanState, OnOff } from "@matter/main/clusters";
+import { BooleanState, OnOff, Switch } from "@matter/main/clusters";
 import { FeatureMap, Matter } from "@matter/main/model";
 import { EndpointNumber, EventNumber } from "@matter/main/types";
 import { ChangeNotificationService } from "@matter/node";
 import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
 import { OnOffServer } from "@matter/node/behaviors/on-off";
+import { SwitchClient } from "@matter/node/behaviors/switch";
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
 import { SustainedSubscription } from "@matter/protocol";
 import { AttributeChange, EventChange, PeerChangeBus } from "../src/controller/PeerChangeBus.js";
@@ -175,6 +176,36 @@ describe("PeerChangeBus", () => {
         expect(change.events[0].eventNumber).not.undefined;
         expect(change.events[0].epochTimestamp).not.undefined;
         expect(change.events[0].data).deep.equals({ stateValue: true });
+    });
+
+    it("drops buffered switch presses until a subscription is established", async () => {
+        await site.commission(controller, device);
+        await awaitSubscribed();
+        const endpoint = peer().endpoints.for(EndpointNumber(light.number));
+        const notifications = controller.env.get(ChangeNotificationService);
+        const event = Matter.clusters(Switch.id)?.events(Switch.events.initialPress.id);
+        if (event === undefined) throw new Error("Missing switch event model");
+        const press = (number: number) =>
+            notifications.broadcastEvent(endpoint, SwitchClient, event, {
+                number: EventNumber(number),
+                timestamp: Timestamp(1_000),
+                timestampKind: "system",
+                resolvedTimestamp: 1_000,
+                priority: 1,
+                payload: { newPosition: 1 },
+            });
+        events.length = 0;
+        press(100);
+        expect(events.length).equals(1);
+        await MockTime.resolve(peer().set({ network: { autoSubscribe: false } }), { macrotasks: true });
+        press(101);
+        press(102);
+        expect(events.length).equals(1);
+        await light.set({ booleanState: { stateValue: true } });
+        await MockTime.resolve(peer().set({ network: { autoSubscribe: true } }), { macrotasks: true });
+        await awaitSubscribed();
+        press(103);
+        expect(events.filter(([, change]) => change.path.clusterId === Switch.id).length).equals(2);
     });
 
     it("forwards the timestamp matter.js resolved, on the clock the device used", async () => {
