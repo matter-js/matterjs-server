@@ -39,11 +39,13 @@ class UserLabelClusterCommands extends BaseClusterCommands {
     /** Snapshot of `_rows`/`_rawEntries` as last loaded from the device; used to detect unsaved edits. */
     private _pristineSnapshot = "";
     /**
-     * True right after a successful save, until a LabelList report matching `_pristineSnapshot` arrives.
-     * The write response can resolve before that report - the attribute cache still holds the pre-save
-     * list - so `_ensureLoaded` must not treat that stale cache as new data and clobber the saved draft.
+     * Snapshot the cache held right before the last save, captured until the cache moves away from it.
+     * The write response can resolve before the device's updated LabelList report does, so the cache can
+     * still read back the pre-save list for a bit; `_ensureLoaded` must not treat that known-stale read as
+     * new data and clobber the saved draft. Any cache value other than this one means the report caught up
+     * (ours or a newer external one), so the wait is never unbounded on a missed or coalesced report.
      */
-    private _awaitingSaveReport = false;
+    private _awaitingReportSnapshot: string | undefined = undefined;
 
     @state() private _rows: LabelListItem[] = [];
     @state() private _saving = false;
@@ -66,17 +68,17 @@ class UserLabelClusterCommands extends BaseClusterCommands {
             this._loadedKey = key;
             this._initialized = false;
             this._pristineSnapshot = "";
-            this._awaitingSaveReport = false;
+            this._awaitingReportSnapshot = undefined;
         }
         const decoded = decodeUserLabelRows(this.node, this.endpoint);
         if (decoded === undefined) return;
-        if (this._initialized && snapshotOf(this._rows, this._rawEntries) !== this._pristineSnapshot) return;
         const decodedSnapshot = snapshotOf(decoded.rows, decoded.rawEntries);
-        if (this._initialized && decodedSnapshot === this._pristineSnapshot) {
-            this._awaitingSaveReport = false;
-            return;
+        if (this._awaitingReportSnapshot !== undefined) {
+            if (decodedSnapshot === this._awaitingReportSnapshot) return;
+            this._awaitingReportSnapshot = undefined;
         }
-        if (this._initialized && this._awaitingSaveReport) return;
+        if (this._initialized && decodedSnapshot === this._pristineSnapshot) return;
+        if (this._initialized && snapshotOf(this._rows, this._rawEntries) !== this._pristineSnapshot) return;
         this._applyDecoded(decoded, decodedSnapshot);
     }
 
@@ -178,8 +180,8 @@ class UserLabelClusterCommands extends BaseClusterCommands {
         try {
             await writeUserLabelRows(this.client, node, endpoint, rows, rawEntries);
             if (this.isSameContext(node, endpoint)) {
+                this._awaitingReportSnapshot = this._pristineSnapshot;
                 this._pristineSnapshot = snapshotOf(rows, rawEntries);
-                this._awaitingSaveReport = true;
             }
         } catch (error) {
             if (this.isSameContext(node, endpoint)) {
