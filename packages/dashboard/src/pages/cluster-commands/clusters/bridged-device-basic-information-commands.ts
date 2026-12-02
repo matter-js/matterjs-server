@@ -23,6 +23,10 @@ import { onEnter } from "../../../util/on-enter.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
 
+// How long to protect a just-written label from being reverted by a device report that hasn't caught up
+// yet (see `_pendingWrite`) before giving up and trusting the device's report regardless.
+const PENDING_WRITE_TIMEOUT_MS = 5000;
+
 /**
  * Command panel for BridgedDeviceBasicInformation cluster (ID: 0x39 / 57).
  * Provides ability to edit the NodeLabel attribute of a bridged device's own endpoint.
@@ -39,6 +43,7 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
      * make a successful save revert the field.
      */
     private _pendingWrite: string | undefined;
+    private _pendingWriteSince = 0;
 
     @state()
     private _nodeLabel = "";
@@ -46,8 +51,13 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
     @state()
     private _initialized = false;
 
+    /**
+     * Node/endpoint key of the save currently in flight, or undefined when none is. Scoped by key (not
+     * a plain flag) because this panel is reused across endpoint navigation: a save started on one
+     * bridged device must not show as "Saving..." on another's panel after the user navigates away.
+     */
     @state()
-    private _saving = false;
+    private _savingKey: string | undefined = undefined;
 
     override updated(changedProperties: Map<string, unknown>) {
         super.updated(changedProperties);
@@ -71,7 +81,9 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
         const current = readBridgedDeviceNodeLabel(this.node, this.endpoint);
 
         if (this._pendingWrite !== undefined) {
-            if (current !== this._pendingWrite) return; // the device hasn't caught up to the write yet
+            const confirmed = current === this._pendingWrite;
+            const expired = Date.now() - this._pendingWriteSince > PENDING_WRITE_TIMEOUT_MS;
+            if (!confirmed && !expired) return; // the device hasn't caught up to the write yet
             if (this._nodeLabel === this._pendingWrite) this._nodeLabel = current;
             this._pendingWrite = undefined;
             this._pristineValue = current;
@@ -94,7 +106,9 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
         // AttributeList is read during interview; an unread list isn't proof NodeLabel is unsupported,
         // so only hide once it positively says so.
         if (bridgedDeviceNodeLabelSupported(this.node, this.endpoint) === false) return nothing;
-        const disabled = !this._isNodeAvailable || this._saving || !this._initialized;
+        const key = `${nodeIdKey(this.node.node_id)}/${this.endpoint}`;
+        const saving = this._savingKey === key;
+        const disabled = !this._isNodeAvailable || saving || !this._initialized;
 
         return html`
             <details class="command-panel">
@@ -115,7 +129,7 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
                             supporting-text="Max ${NODE_LABEL_MAX_BYTES} bytes"
                         ></md-outlined-text-field>
                         <md-filled-button @click=${handleAsync(() => this._handleSave())} ?disabled=${disabled}>
-                            ${this._saving ? "Saving..." : "Save"}
+                            ${saving ? "Saving..." : "Save"}
                         </md-filled-button>
                     </div>
                 </div>
@@ -128,15 +142,17 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
     }
 
     private async _handleSave() {
-        if (this._saving) return;
         const node = this.node;
         const endpoint = this.endpoint;
+        const key = `${nodeIdKey(node.node_id)}/${endpoint}`;
+        if (this._savingKey === key) return;
         const label = this._nodeLabel.trim();
-        this._saving = true;
+        this._savingKey = key;
         try {
             await writeBridgedDeviceNodeLabel(this.client, node, endpoint, label);
             if (this.isSameContext(node, endpoint)) {
                 this._pendingWrite = label;
+                this._pendingWriteSince = Date.now();
                 showAlertDialog({ title: "Success", text: `Node label set to "${label}"` });
             }
         } catch (error) {
@@ -144,7 +160,7 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
                 showAlertDialog({ title: "Failed to set node label", text: errorText(error) });
             }
         } finally {
-            this._saving = false;
+            if (this._savingKey === key) this._savingKey = undefined;
         }
     }
 
