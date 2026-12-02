@@ -72,6 +72,10 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
 
     override render() {
         if (!this.node || this.cluster !== BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID) return nothing;
+        const attributeList = this.node.attributes[
+            `${this.endpoint}/${BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID}/65531`
+        ];
+        if (Array.isArray(attributeList) && !attributeList.includes(5)) return nothing;
         const disabled = !this._isNodeAvailable || this._saving || !this._initialized;
 
         return html`
