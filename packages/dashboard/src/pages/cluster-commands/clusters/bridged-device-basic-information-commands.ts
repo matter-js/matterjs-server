@@ -13,6 +13,7 @@ import { nodeIdKey } from "../../../util/access-control.js";
 import { handleAsync } from "../../../util/async-handler.js";
 import {
     BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID,
+    bridgedDeviceNodeLabelSupported,
     readBridgedDeviceNodeLabel,
     writeBridgedDeviceNodeLabel,
 } from "../../../util/bridged-device-node-label.js";
@@ -31,6 +32,13 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
     private _loadedKey = "";
     /** Value of `_nodeLabel` as last loaded from the device; used to detect an unsaved edit. */
     private _pristineValue = "";
+    /**
+     * Label just written but not yet confirmed by a device attribute report. The write response and the
+     * cache update that reflects it arrive on separate paths, so a report carrying the still-stale value
+     * can land in between; held here instead of folding straight into `_pristineValue` so that race can't
+     * make a successful save revert the field.
+     */
+    private _pendingWrite: string | undefined;
 
     @state()
     private _nodeLabel = "";
@@ -58,9 +66,20 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
         if (this._loadedKey !== key) {
             this._loadedKey = key;
             this._initialized = false;
+            this._pendingWrite = undefined;
         }
-        if (this._initialized && this._nodeLabel !== this._pristineValue) return;
         const current = readBridgedDeviceNodeLabel(this.node, this.endpoint);
+
+        if (this._pendingWrite !== undefined) {
+            if (current !== this._pendingWrite) return; // the device hasn't caught up to the write yet
+            if (this._nodeLabel === this._pendingWrite) this._nodeLabel = current;
+            this._pendingWrite = undefined;
+            this._pristineValue = current;
+            this._initialized = true;
+            return;
+        }
+
+        if (this._initialized && this._nodeLabel !== this._pristineValue) return; // unsaved edit in progress
         this._nodeLabel = current;
         this._pristineValue = current;
         this._initialized = true;
@@ -72,6 +91,9 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
 
     override render() {
         if (!this.node || this.cluster !== BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID) return nothing;
+        // AttributeList is read during interview; an unread list isn't proof NodeLabel is unsupported,
+        // so only hide once it positively says so.
+        if (bridgedDeviceNodeLabelSupported(this.node, this.endpoint) === false) return nothing;
         const disabled = !this._isNodeAvailable || this._saving || !this._initialized;
 
         return html`
@@ -114,8 +136,7 @@ export class BridgedDeviceBasicInformationClusterCommands extends BaseClusterCom
         try {
             await writeBridgedDeviceNodeLabel(this.client, node, endpoint, label);
             if (this.isSameContext(node, endpoint)) {
-                this._nodeLabel = label;
-                this._pristineValue = label;
+                this._pendingWrite = label;
                 showAlertDialog({ title: "Success", text: `Node label set to "${label}"` });
             }
         } catch (error) {
