@@ -5,7 +5,7 @@
  */
 
 import { Logger } from "@matter-server/ws-controller";
-import { Bytes } from "@matter/main";
+import { Bytes, errorOf } from "@matter/main";
 import { DclCertificateService, Paa } from "@matter/main/protocol";
 import { readdir, readFile, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -86,7 +86,7 @@ export async function importCertificates(store: PaaTrustStore, directory: string
             result.failedFiles++;
             const position = index > 0 ? ` at certificate ${index}` : "";
             logger.error(
-                `Failed to import PAA certificate file ${name}${position}, file kept: ${error instanceof Error ? error.message : String(error)}`,
+                `Failed to import PAA certificate file ${name}${position}, file kept: ${errorOf(error).message}`,
             );
             continue;
         }

@@ -38,6 +38,7 @@ import {
     type CameraSwitch,
     type CameraSwitchSetting,
 } from "../../../util/camera-av-stream-management.js";
+import { errorText } from "../../../util/error-text.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
 
@@ -61,13 +62,13 @@ export class CameraAvStreamManagementClusterCommands extends BaseClusterCommands
      * values captured when the write started: the cluster view reuses this panel across same-cluster navigation, so a
      * late rejection must not show its dialog on another camera's panel.
      */
-    private _reportWriteFailure(err: Error, node: MatterNode, endpoint: number) {
+    private _reportWriteFailure(err: unknown, node: MatterNode, endpoint: number) {
         this.requestUpdate();
         if (!this.isSameContext(node, endpoint)) {
             console.error("Camera write failed (panel moved on)", err);
             return;
         }
-        showAlertDialog({ title: "Camera write failed", text: err.message }).catch(dialogErr =>
+        showAlertDialog({ title: "Camera write failed", text: errorText(err) }).catch(dialogErr =>
             console.error("Failed to show the camera write error", dialogErr),
         );
     }
@@ -75,7 +76,7 @@ export class CameraAvStreamManagementClusterCommands extends BaseClusterCommands
     private _write<K extends CameraSetting>(setting: K, value: CameraSettingValues[K]) {
         const { node, endpoint, client } = this;
         if (!node) return;
-        writeCameraSetting(client, node.node_id, endpoint, setting, value).catch((err: Error) =>
+        writeCameraSetting(client, node.node_id, endpoint, setting, value).catch(err =>
             this._reportWriteFailure(err, node, endpoint),
         );
     }

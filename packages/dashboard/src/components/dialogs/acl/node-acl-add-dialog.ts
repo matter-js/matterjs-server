@@ -21,6 +21,7 @@ import { clusters } from "../../../client/models/descriptions.js";
 import { AuthMode, Privilege, PRIVILEGE_NAMES, aclCapacity, nodeIdKey } from "../../../util/access-control.js";
 import { handleAsync } from "../../../util/async-handler.js";
 import { targetServerClusters } from "../../../util/binding.js";
+import { errorText } from "../../../util/error-text.js";
 import { getDeviceName } from "../../../util/node-name.js";
 import { onEnter } from "../../../util/on-enter.js";
 import { preventDefault } from "../../../util/prevent_default.js";
@@ -139,7 +140,7 @@ export class NodeAclAddDialog extends LitElement {
         } catch (err) {
             await showAlertDialog({
                 title: "Failed to add entry",
-                text: err instanceof Error ? err.message : String(err),
+                text: errorText(err),
             });
         } finally {
             this._busy = false;

@@ -22,9 +22,9 @@
  * @param onError - Optional error callback
  * @returns Event handler function
  */
-export function handleAsync<T>(fn: () => Promise<T>, onError?: (error: Error) => void): () => void {
+export function handleAsync<T>(fn: () => Promise<T>, onError?: (error: unknown) => void): () => void {
     return () => {
-        fn().catch((error: Error) => {
+        fn().catch((error: unknown) => {
             console.error("Async operation failed:", error);
             onError?.(error);
         });
@@ -41,10 +41,10 @@ export function handleAsync<T>(fn: () => Promise<T>, onError?: (error: Error) =>
  */
 export function handleAsyncEvent<E extends Event, T>(
     fn: (event: E) => Promise<T>,
-    onError?: (error: Error) => void,
+    onError?: (error: unknown) => void,
 ): (event: E) => void {
     return (event: E) => {
-        fn(event).catch((error: Error) => {
+        fn(event).catch((error: unknown) => {
             console.error("Async operation failed:", error);
             onError?.(error);
         });
@@ -66,8 +66,8 @@ export function handleAsyncEvent<E extends Event, T>(
  * @param promise - Promise to execute
  * @param onError - Optional error callback
  */
-export function fireAndForget<T>(promise: Promise<T>, onError?: (error: Error) => void): void {
-    promise.catch((error: Error) => {
+export function fireAndForget<T>(promise: Promise<T>, onError?: (error: unknown) => void): void {
+    promise.catch((error: unknown) => {
         console.error("Async operation failed:", error);
         onError?.(error);
     });

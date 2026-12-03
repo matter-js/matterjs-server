@@ -7,7 +7,7 @@
 // Certification runs only, not an end-user feature: pre-provisions the controller fabric with the group keys a test
 // case expects, so the controller can send groupcast. Will be removed again.
 
-import { Bytes, Environment, Filesystem, GroupId, Logger, ServerNode } from "@matter/main";
+import { Bytes, Environment, errorOf, Filesystem, GroupId, Logger, ServerNode } from "@matter/main";
 import { GroupKeyManagement } from "@matter/main/clusters/group-key-management";
 import { Fabric, FabricManager, GroupMulticastPolicy } from "@matter/main/protocol";
 import { FabricIndex, MATTER_EPOCH_OFFSET_US } from "@matter/main/types";
@@ -71,10 +71,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isUint(value: unknown, max: number): value is number {
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= max;
-}
-
-function errorText(error: unknown) {
-    return error instanceof Error ? error.message : String(error);
 }
 
 class Parser {
@@ -245,7 +241,7 @@ export function parseCertContext(text: string, source: string): CertContext {
     try {
         value = JSON.parse(text);
     } catch (error) {
-        parser.fail("file", `is not valid JSON: ${errorText(error)}`);
+        parser.fail("file", `is not valid JSON: ${errorOf(error).message}`);
     }
     return parser.context(value);
 }
@@ -276,7 +272,7 @@ export async function loadCertContext(
     try {
         text = await file.readAllText();
     } catch (error) {
-        throw new CertContextError(`Cannot read group key configuration ${path}: ${errorText(error)}`);
+        throw new CertContextError(`Cannot read group key configuration ${path}: ${errorOf(error).message}`);
     }
 
     const context = parseCertContext(text, path);
@@ -297,7 +293,7 @@ export async function applyCertContext(node: ServerNode, fabricIndex: FabricInde
     try {
         await installInto(node.env.get(FabricManager).for(fabricIndex), context);
     } catch (error) {
-        throw new CertContextError(`Cannot install group key configuration: ${errorText(error)}`);
+        throw new CertContextError(`Cannot install group key configuration: ${errorOf(error).message}`);
     }
 }
 

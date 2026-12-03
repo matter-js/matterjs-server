@@ -5,7 +5,7 @@
  */
 
 import type { CameraStreamProvenance } from "@matter-server/ws-client";
-import { Logger, MaybePromise, Observable, Time } from "@matter/main";
+import { errorOf, Logger, MaybePromise, Observable, Time } from "@matter/main";
 import type { EndpointNumber, NodeId } from "@matter/main";
 import { CameraAvStreamManagement } from "@matter/main/clusters/camera-av-stream-management";
 import { WebRtcTransportDefinitions } from "@matter/main/clusters/web-rtc-transport-definitions";
@@ -129,7 +129,7 @@ function givenUpSessionError(refusal: SessionTrackRefusal, webRtcSessionId: numb
         const failure =
             end === undefined
                 ? `the camera did not answer EndSession within ${DEVICE_CLEANUP_BUDGET_MS} ms`
-                : `EndSession failed (${end.error instanceof Error ? end.error.message : String(end.error)})`;
+                : `EndSession failed (${errorOf(end.error).message})`;
         return ServerError.sdkStackError(
             `WebRTC session ${webRtcSessionId} was given up (${reason ?? "it ended before this server could track it"}), but ${failure}; the server ends it at the camera's next report if the camera still lists it`,
         );
@@ -1050,7 +1050,7 @@ export class CameraStreamManager {
         if (unexpected) {
             logger.warn(`No ${track} stream for node ${nodeId}; continuing without it:`, reason);
         } else {
-            const text = reason instanceof Error ? reason.message : String(reason);
+            const text = errorOf(reason).message;
             logger.info(`No ${track} stream for node ${nodeId}; continuing without it: ${text}`);
         }
         return undefined;

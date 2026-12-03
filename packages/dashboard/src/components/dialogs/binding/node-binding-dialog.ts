@@ -20,6 +20,7 @@ import { nodeIdKey } from "../../../util/access-control.js";
 import { handleAsync } from "../../../util/async-handler.js";
 import { bindableClusters, targetAclCapacityForBinding } from "../../../util/binding.js";
 import { getEndpointDeviceTypes } from "../../../util/endpoints.js";
+import { errorText } from "../../../util/error-text.js";
 import { getDeviceName } from "../../../util/node-name.js";
 import { preventDefault } from "../../../util/prevent_default.js";
 import { showAlertDialog } from "../../dialog-box/show-dialog-box.js";
@@ -125,7 +126,7 @@ export class NodeBindingDialog extends LitElement {
         } catch (err) {
             await showAlertDialog({
                 title: "Failed to add binding",
-                text: err instanceof Error ? err.message : String(err),
+                text: errorText(err),
             });
         } finally {
             this._busy = false;

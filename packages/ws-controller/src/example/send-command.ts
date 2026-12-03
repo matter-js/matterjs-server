@@ -14,6 +14,7 @@
  *   npx ts-node send-command.ts ws://localhost:5580/ws get_node '{"node_id": 1}'
  */
 
+import { errorOf } from "@matter/main";
 import WebSocket from "ws";
 
 const [, , url, command, argsJson] = process.argv;
@@ -33,7 +34,7 @@ if (argsJson) {
     try {
         args = JSON.parse(argsJson);
     } catch (e) {
-        console.error("Error parsing args JSON:", (e as Error).message);
+        console.error("Error parsing args JSON:", errorOf(e).message);
         process.exit(1);
     }
 }

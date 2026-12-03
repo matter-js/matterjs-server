@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Logger } from "@matter/main";
+import { errorOf, Logger } from "@matter/main";
 import type { EndpointNumber, FabricIndex, NodeId } from "@matter/main";
 import { WebRtcTransportDefinitions } from "@matter/main/clusters/web-rtc-transport-definitions";
 import { ServerError } from "../types/WebSocketMessageTypes.js";
@@ -213,9 +213,7 @@ async function endSessionWithinBudget(
             });
         } catch (err) {
             logger.warn(
-                `EndSession cleanup for ${what} WebRTC session id=${webRtcSessionId} failed: ${
-                    err instanceof Error ? err.message : String(err)
-                }`,
+                `EndSession cleanup for ${what} WebRTC session id=${webRtcSessionId} failed: ${errorOf(err).message}`,
             );
         }
     });
@@ -276,7 +274,7 @@ async function reOffer(
             } catch (error) {
                 logger.warn(
                     `Could not track re-offered WebRTC session id=${webRtcSessionId} for node ${args.formatNode(args.nodeId)}: ${
-                        error instanceof Error ? error.message : String(error)
+                        errorOf(error).message
                     }`,
                 );
             }

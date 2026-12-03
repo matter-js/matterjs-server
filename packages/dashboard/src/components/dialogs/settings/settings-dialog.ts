@@ -22,6 +22,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { clientContext, tickContext } from "../../../client/client-context.js";
 import { handleAsync } from "../../../util/async-handler.js";
 import { DevModeService } from "../../../util/dev-mode-service.js";
+import { errorText } from "../../../util/error-text.js";
 import { onEnter } from "../../../util/on-enter.js";
 import { preventDefault } from "../../../util/prevent_default.js";
 import "../../../components/copy-button.js";
@@ -224,7 +225,7 @@ export class SettingsDialog extends LitElement {
             this._cancelWifiForm();
             await this._loadCredentials();
         } catch (err) {
-            showAlertDialog({ title: "Error saving WiFi credentials", text: (err as Error).message });
+            showAlertDialog({ title: "Error saving WiFi credentials", text: errorText(err) });
         } finally {
             this._credLoading = false;
         }
@@ -237,7 +238,7 @@ export class SettingsDialog extends LitElement {
             this._cancelWifiForm();
             await this._loadCredentials();
         } catch (err) {
-            showAlertDialog({ title: "Error removing WiFi credentials", text: (err as Error).message });
+            showAlertDialog({ title: "Error removing WiFi credentials", text: errorText(err) });
         } finally {
             this._credLoading = false;
         }
@@ -269,7 +270,7 @@ export class SettingsDialog extends LitElement {
             this._cancelThreadForm();
             await this._loadCredentials();
         } catch (err) {
-            showAlertDialog({ title: "Error saving Thread dataset", text: (err as Error).message });
+            showAlertDialog({ title: "Error saving Thread dataset", text: errorText(err) });
         } finally {
             this._credLoading = false;
         }
@@ -282,7 +283,7 @@ export class SettingsDialog extends LitElement {
             this._cancelThreadForm();
             await this._loadCredentials();
         } catch (err) {
-            showAlertDialog({ title: "Error removing Thread dataset", text: (err as Error).message });
+            showAlertDialog({ title: "Error removing Thread dataset", text: errorText(err) });
         } finally {
             this._credLoading = false;
         }

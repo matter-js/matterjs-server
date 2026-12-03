@@ -16,6 +16,7 @@ import {
     subjectsInclude,
 } from "../../../util/access-control.js";
 import { BINDING_CLUSTER_ID, sameBindingTarget } from "../../../util/binding.js";
+import { errorText } from "../../../util/error-text.js";
 import { requireWriteSuccess } from "../../../util/matter-status.js";
 import { AccessControlEntryDataTransformer, type AccessControlEntryStruct } from "../acl/model.js";
 import { BindingEntryDataTransformer, type BindingEntryStruct } from "./model.js";
@@ -187,7 +188,7 @@ export async function addBinding(
             "Writing the binding table failed",
         );
     } catch (err) {
-        const detail = err instanceof Error ? err.message : String(err);
+        const detail = errorText(err);
         throw new Error(
             `${detail}. An access grant for this node was already added on the target and may need cleanup.`,
         );
@@ -240,7 +241,7 @@ export async function deleteBinding(
             "Writing the access control list failed",
         );
     } catch (err) {
-        const detail = err instanceof Error ? err.message : String(err);
+        const detail = errorText(err);
         throw new Error(
             `Binding removed, but cleaning up the access control entry on the target node failed: ${detail}. ` +
                 "The target may retain a stale access grant.",

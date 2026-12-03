@@ -11,6 +11,7 @@ import { MatterClient, toBigIntAwareJson } from "@matter-server/ws-client";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { handleAsync } from "../../../util/async-handler.js";
+import { errorText } from "../../../util/error-text.js";
 import { formatHex } from "../../../util/format_hex.js";
 import { preventDefault } from "../../../util/prevent_default.js";
 import { isPlainObject, parseJsonPayload } from "./parse-json-payload.js";
@@ -82,7 +83,7 @@ export class CommandInvokeDialog extends LitElement {
             }
             this._error = null;
         } catch (err) {
-            this._error = err instanceof Error ? err.message : String(err);
+            this._error = errorText(err);
             this._response = null;
             this._success = false;
         } finally {

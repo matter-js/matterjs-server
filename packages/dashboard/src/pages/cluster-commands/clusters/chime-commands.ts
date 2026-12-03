@@ -25,6 +25,7 @@ import {
     setEnabled,
     setSelected,
 } from "../../../util/chime.js";
+import { errorText } from "../../../util/error-text.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
 
@@ -39,9 +40,9 @@ class ChimeClusterCommands extends BaseClusterCommands {
      * The control has already moved itself to the value the device refused, and no report will arrive
      * to correct it — re-render to snap it back to the cached state.
      */
-    private _reportWriteFailure(err: Error) {
+    private _reportWriteFailure(err: unknown) {
         this.requestUpdate();
-        showAlertDialog({ title: "Chime write failed", text: err.message }).catch(dialogErr =>
+        showAlertDialog({ title: "Chime write failed", text: errorText(err) }).catch(dialogErr =>
             console.error("Failed to show the chime write error", dialogErr),
         );
     }

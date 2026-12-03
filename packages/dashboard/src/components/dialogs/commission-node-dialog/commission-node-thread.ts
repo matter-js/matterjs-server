@@ -16,6 +16,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { clientContext } from "../../../client/client-context.js";
 import { handleAsync } from "../../../util/async-handler.js";
+import { errorText } from "../../../util/error-text.js";
 import { fireEvent } from "../../../util/fire_event.js";
 import { onEnter } from "../../../util/on-enter.js";
 import { showAlertDialog } from "../../dialog-box/show-dialog-box.js";
@@ -197,7 +198,7 @@ export class CommissionNodeThread extends LitElement {
         try {
             await this.client.setThreadOperationalDataset(dataset);
         } catch (err) {
-            showAlertDialog({ title: "Error setting Thread dataset", text: (err as Error).message });
+            showAlertDialog({ title: "Error setting Thread dataset", text: errorText(err) });
         } finally {
             this._loading = false;
         }
@@ -217,7 +218,7 @@ export class CommissionNodeThread extends LitElement {
             const node = await this.client.commissionWithCode(this._pairingCodeField.value, false, opts);
             fireEvent(this, "node-commissioned", node);
         } catch (err) {
-            showAlertDialog({ title: "Error commissioning node", text: (err as Error).message });
+            showAlertDialog({ title: "Error commissioning node", text: errorText(err) });
         } finally {
             this._loading = false;
         }

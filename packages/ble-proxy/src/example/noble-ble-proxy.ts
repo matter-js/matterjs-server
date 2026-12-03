@@ -14,6 +14,7 @@
  *   npm run noble-ble-proxy -- --server ws://localhost:5580/ble --hci-id 0
  */
 
+import { errorOf } from "@matter/main";
 import { NobleBleProxyClient } from "./NobleBleProxyClient.js";
 
 const args = process.argv.slice(2);
@@ -46,7 +47,7 @@ try {
     await client.connect();
     console.log("Connected. BLE proxy active. Press Ctrl+C to stop.");
 } catch (err) {
-    console.error(`Failed to connect: ${(err as Error).message}`);
+    console.error(`Failed to connect: ${errorOf(err).message}`);
     process.exit(1);
 }
 

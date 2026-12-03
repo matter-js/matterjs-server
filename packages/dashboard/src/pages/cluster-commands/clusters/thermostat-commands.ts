@@ -26,6 +26,7 @@ import { live } from "lit/directives/live.js";
 import "../../../components/ha-svg-icon.js";
 import { showAlertDialog, showPromptDialog } from "../../../components/dialog-box/show-dialog-box.js";
 import { handleAsync } from "../../../util/async-handler.js";
+import { errorText } from "../../../util/error-text.js";
 import {
     applyPresetEdit,
     formatSetpointInput,
@@ -1055,7 +1056,7 @@ class ThermostatClusterCommands extends BaseClusterCommands {
         }
         showAlertDialog({
             title,
-            text: err instanceof Error ? err.message : String(err),
+            text: errorText(err),
         }).catch(alertErr => console.error(`Failed to show the "${title}" dialog`, alertErr));
     }
 
