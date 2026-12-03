@@ -8,6 +8,7 @@ import { AttributeId, ClusterId, Endpoint, FabricIndex, GroupId, NodeId, ServerN
 import { Binding } from "@matter/main/clusters/binding";
 import { EnergyEvse } from "@matter/main/clusters/energy-evse";
 import { GroupKeyManagement } from "@matter/main/clusters/group-key-management";
+import { Groups } from "@matter/main/clusters/groups";
 import { OnOff } from "@matter/main/clusters/on-off";
 import { FabricManager, PeerAddress } from "@matter/main/protocol";
 import { CameraControllerEndpoint, ControllerCommandHandler } from "../src/controller/ControllerCommandHandler.js";
@@ -201,6 +202,22 @@ describe("groupcast", () => {
             expect(error).to.be.instanceOf(ServerError);
             expect((error as ServerError).code).to.equal(ServerErrorCode.InvalidArguments);
             expect((error as ServerError).message).to.contain("notACommand");
+            expect(capture.addresses.length).to.equal(0);
+        });
+
+        it("refuses a response command before building an address", async () => {
+            const { handler, capture } = stubHandler(freshCapture());
+
+            const error = await rejection(
+                handler.handleGroupInvoke({
+                    nodeId: GROUP_NODE_ID,
+                    clusterId: ClusterId(Groups.id),
+                    commandName: "addGroupResponse",
+                    data: {},
+                }),
+            );
+            expect(error).to.be.instanceOf(ServerError).with.property("code", ServerErrorCode.InvalidArguments);
+            expect(error).to.have.property("message").that.contains("addGroupResponse");
             expect(capture.addresses.length).to.equal(0);
         });
 
