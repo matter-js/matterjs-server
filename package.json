@@ -60,9 +60,9 @@
         "@types/mocha": "^10.0.10",
         "glob": "^14.0.4",
         "globals": "^17.14.0",
-        "oxfmt": "^0.79.0",
+        "oxfmt": "^0.80.0",
         "oxlint": "^1.92.0",
-        "oxlint-tsgolint": "^7.0.2006",
+        "oxlint-tsgolint": "^7.0.2009",
         "tsx": "^4.23.15",
         "typescript": "~7.0.2"
     },
