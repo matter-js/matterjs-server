@@ -14,7 +14,7 @@ import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
 import { OnOffServer } from "@matter/node/behaviors/on-off";
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
 import { SustainedSubscription } from "@matter/protocol";
-import { AttributeChange, EventChange, PeerChangeBus } from "../src/controller/PeerChangeBus.js";
+import { AttributeChange, attributeIdOf, EventChange, PeerChangeBus } from "../src/controller/PeerChangeBus.js";
 import { applyAutoSubscribe, PeerSettingsRepairMarker, repairRestoredPeers } from "../src/controller/restoredPeers.js";
 import { TestSite } from "./support/ControllerSite.js";
 
@@ -291,6 +291,34 @@ describe("PeerChangeBus", () => {
         await MockTime.resolve(peer().close(), { macrotasks: true });
 
         expect(removedEndpoints).deep.equals([]);
+    });
+});
+
+describe("attributeIdOf", () => {
+    const attributes = OnOff.Cluster.attributes;
+
+    it("maps a schema property name to its attribute id", () => {
+        expect(attributeIdOf(attributes, "onOff")).equals(OnOff.attributes.onOff.id);
+    });
+
+    it("maps a global attribute name, which the cluster's attribute map leaves out", () => {
+        expect(attributeIdOf(attributes, "featureMap")).equals(FeatureMap.id);
+    });
+
+    it("maps the decimal key of an attribute the schema does not know", () => {
+        expect(attributeIdOf(attributes, "4660")).equals(4660);
+    });
+
+    it("maps nothing for a name that only starts with digits", () => {
+        expect(attributeIdOf(attributes, "2foo")).undefined;
+    });
+
+    it("maps nothing for digits with a leading zero, which matter.js never writes as an id key", () => {
+        expect(attributeIdOf(attributes, "007")).undefined;
+    });
+
+    it("maps nothing for a name the schema does not know", () => {
+        expect(attributeIdOf(attributes, "__version__")).undefined;
     });
 });
 
