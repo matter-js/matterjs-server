@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { redactSensitiveCommandFields, type WebRtcCallbackData } from "@matter-server/ws-client";
+import { redactCommandResult, redactSensitiveCommandFields, type WebRtcCallbackData } from "@matter-server/ws-client";
 import {
     MatterError,
     Diagnostic,
@@ -184,8 +184,8 @@ const SEND_PROVIDER_ARG_KEY_SET: Record<keyof Required<ArgsOf<"send_webrtc_provi
 
 const SEND_PROVIDER_ARG_KEYS: readonly string[] = Object.keys(SEND_PROVIDER_ARG_KEY_SET);
 
-// Responses the debug log omits: large ones, and open_commissioning_window, whose setup passcode
-// nothing else redacts (redactSensitiveCommandFields covers request args only).
+// Responses the debug log omits: large ones, and open_commissioning_window, which answers with the
+// setup passcode and the pairing codes built from it.
 const skipMessageContentInLogFor = [
     "start_listening",
     "get_network_topology",
@@ -1136,7 +1136,9 @@ export class WebSocketControllerHandler implements WebServerHandler {
             if (skipMessageContentInLogFor.includes(command)) {
                 logger.debug(`[${connId}] WebSocket response (${command})`, messageId);
             } else {
-                logger.debug(`[${connId}] WebSocket response (${command})`, messageId, result);
+                logger.debug(`[${connId}] WebSocket response (${command})`, messageId, () =>
+                    redactCommandResult(result),
+                );
             }
             return {
                 response: {
@@ -2595,19 +2597,16 @@ export class WebSocketControllerHandler implements WebServerHandler {
             clusterData = ClusterMap[clusterId];
         }
 
-        if (clusterData === undefined || clusterData.commands[commandName.toLowerCase()] === undefined) {
+        // Looked up the way the invoke resolved the command, so a snake_case name finds its response model.
+        const command = clusterData?.commands[camelize(commandName).toLowerCase()];
+        if (clusterData === undefined || command === undefined) {
             logger.warn(
                 `Cluster ${clusterId} does not have command ${commandName}. Do not convert data to WebSocket format`,
-                value,
             );
             return {};
         }
 
-        return convertMatterToWebSocketNameBased(
-            value,
-            clusterData.commands[commandName.toLowerCase()]!.responseModel,
-            clusterData.model,
-        );
+        return convertMatterToWebSocketNameBased(value, command.responseModel, clusterData.model);
     }
 
     /**
