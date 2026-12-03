@@ -32,11 +32,20 @@ export interface UserLabelClient {
     ): Promise<Array<{ Status: number }> | null>;
 }
 
-/** One change to the UserLabel list. `original` names the entry to change by its content, as the list has no ids. */
+/**
+ * Names one label of the list. LabelStruct has no id, so a label is named by its content and, when the list holds equal
+ * labels, by which of them it is (`occurrence`, counted from 0 in list order).
+ */
+export interface UserLabelRef {
+    item: LabelListItem;
+    occurrence: number;
+}
+
+/** One change to the UserLabel list. */
 export type UserLabelEdit =
     | { kind: "add"; item: LabelListItem }
-    | { kind: "replace"; original: LabelListItem; item: LabelListItem }
-    | { kind: "remove"; original: LabelListItem };
+    | { kind: "replace"; target: UserLabelRef; item: LabelListItem }
+    | { kind: "remove"; target: UserLabelRef };
 
 export function userLabelListPath(endpoint: number): string {
     return `${endpoint}/${USER_LABEL_CLUSTER_ID}/${LABEL_LIST_ATTR}`;
@@ -55,19 +64,40 @@ export function userLabelItemError(item: LabelListItem): string | undefined {
     );
 }
 
-export function sameUserLabelItem(a: LabelListItem, b: LabelListItem): boolean {
+function sameUserLabelItem(a: LabelListItem, b: LabelListItem): boolean {
     return a.label === b.label && a.value === b.value;
 }
 
+/** The reference to the label at `index` of `items`, the decoded labels in list order without the raw entries. */
+export function userLabelRefAt(items: LabelListItem[], index: number): UserLabelRef {
+    const item = items[index];
+    const occurrence = items.slice(0, index).filter(other => sameUserLabelItem(other, item)).length;
+    return { item, occurrence };
+}
+
+/** The index of the label `ref` names, or -1 when `items` no longer holds it. `undefined` items never match. */
+export function userLabelIndexOf(items: ReadonlyArray<LabelListItem | undefined>, ref: UserLabelRef): number {
+    let seen = 0;
+    for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item === undefined || !sameUserLabelItem(item, ref.item)) continue;
+        if (seen === ref.occurrence) return i;
+        seen++;
+    }
+    return -1;
+}
+
 /**
- * Applies `edit` to `entries`. Every other entry, raw ones included, keeps its order. Of two equal labels, the first one
- * is changed; the result is the same for either.
+ * Applies `edit` to `entries`. Every other entry, raw ones included, keeps its order.
  *
  * @throws Error when the entry to replace or remove is no longer in `entries`
  */
 export function applyUserLabelEdit(entries: LabelListEntry[], edit: UserLabelEdit): LabelListEntry[] {
     if (edit.kind === "add") return [...entries, { kind: "label", item: edit.item }];
-    const index = entries.findIndex(entry => entry.kind === "label" && sameUserLabelItem(entry.item, edit.original));
+    const index = userLabelIndexOf(
+        entries.map(entry => (entry.kind === "label" ? entry.item : undefined)),
+        edit.target,
+    );
     if (index === -1) throw new Error("The label was changed or removed on the device, check the list and try again");
     return edit.kind === "replace"
         ? entries.map((entry, i) => (i === index ? { kind: "label", item: edit.item } : entry))

@@ -17,32 +17,24 @@ import { showAlertDialog, showPromptDialog } from "../../../components/dialog-bo
 import { handleAsync } from "../../../util/async-handler.js";
 import { errorText } from "../../../util/error-text.js";
 import { labelLengthError } from "../../../util/label-length.js";
-import { USER_LABEL_CLUSTER_ID, type LabelListItem } from "../../../util/label-list.js";
+import { USER_LABEL_CLUSTER_ID } from "../../../util/label-list.js";
 import {
     readUserLabelEntries,
-    sameUserLabelItem,
     USER_LABEL_MAX_BYTES,
+    userLabelIndexOf,
+    userLabelRefAt,
     writeUserLabelEdit,
     type UserLabelEdit,
+    type UserLabelRef,
 } from "../../../util/user-label.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
 
-/** The row being edited (`original` at row `index` when the form opened), or a new row when `original` is undefined. */
+/** The label being edited, or a new label when `target` is undefined. */
 interface LabelForm {
-    original?: LabelListItem;
-    index?: number;
+    target?: UserLabelRef;
     label: string;
     value: string;
-}
-
-/** Where the edited row is now: at its old index if it is still there, else the first equal row, else -1. */
-function formRowIndex(rows: LabelListItem[], form: LabelForm): number {
-    const original = form.original;
-    if (original === undefined) return -1;
-    const atIndex = form.index === undefined ? undefined : rows[form.index];
-    if (atIndex !== undefined && sameUserLabelItem(atIndex, original)) return form.index ?? -1;
-    return rows.findIndex(row => sameUserLabelItem(row, original));
 }
 
 /**
@@ -76,7 +68,7 @@ class UserLabelClusterCommands extends BaseClusterCommands {
         const editable = this.node.available && entries !== undefined;
         const busy = this._writeOperation !== null;
         const form = this._form;
-        const editIndex = form === undefined ? -1 : formRowIndex(rows, form);
+        const editIndex = form?.target === undefined ? -1 : userLabelIndexOf(rows, form.target);
 
         return html`
             <details class="command-panel">
@@ -100,14 +92,17 @@ class UserLabelClusterCommands extends BaseClusterCommands {
                             ? html`<div class="empty">The device has not reported its user labels.</div>`
                             : entries.length === 0
                               ? html`<div class="empty">No user labels on this endpoint.</div>`
-                              : rows.map((row, index) =>
+                              : rows.map((_, index) =>
                                     form !== undefined && index === editIndex
                                         ? this._renderForm(form, busy, false)
-                                        : this._renderRow(row, index, editable && form === undefined && !busy),
+                                        : this._renderRow(
+                                              userLabelRefAt(rows, index),
+                                              editable && form === undefined && !busy,
+                                          ),
                                 )
                     }
                     ${
-                        form !== undefined && form.original !== undefined && editIndex === -1
+                        form !== undefined && form.target !== undefined && editIndex === -1
                             ? html`<div class="empty">
                                       This label changed on the device while you edited it. Cancel and edit it again.
                                   </div>
@@ -115,7 +110,7 @@ class UserLabelClusterCommands extends BaseClusterCommands {
                             : nothing
                     }
                     ${
-                        form !== undefined && form.original === undefined
+                        form !== undefined && form.target === undefined
                             ? this._renderForm(form, busy, false)
                             : html`<div class="row-actions">
                                   <md-outlined-button
@@ -132,7 +127,8 @@ class UserLabelClusterCommands extends BaseClusterCommands {
         `;
     }
 
-    private _renderRow(row: LabelListItem, index: number, actionsEnabled: boolean): TemplateResult {
+    private _renderRow(target: UserLabelRef, actionsEnabled: boolean): TemplateResult {
+        const row = target.item;
         return html`
             <div class="row">
                 <span class="label" title=${row.label}>${row.label || "(empty)"}</span>
@@ -141,7 +137,7 @@ class UserLabelClusterCommands extends BaseClusterCommands {
                     title="Edit label"
                     aria-label="Edit label"
                     ?disabled=${!actionsEnabled}
-                    @click=${() => (this._form = { original: row, index, label: row.label, value: row.value })}
+                    @click=${() => (this._form = { target, label: row.label, value: row.value })}
                 >
                     <ha-svg-icon .path=${mdiPencil}></ha-svg-icon>
                 </md-icon-button>
@@ -149,7 +145,7 @@ class UserLabelClusterCommands extends BaseClusterCommands {
                     title="Remove label"
                     aria-label="Remove label"
                     ?disabled=${!actionsEnabled}
-                    @click=${handleAsync(() => this._remove(row))}
+                    @click=${handleAsync(() => this._remove(target))}
                 >
                     <ha-svg-icon .path=${mdiTrashCanOutline}></ha-svg-icon>
                 </md-icon-button>
@@ -202,13 +198,14 @@ class UserLabelClusterCommands extends BaseClusterCommands {
     private async _saveForm(form: LabelForm) {
         const item = { label: form.label, value: form.value };
         const edit: UserLabelEdit =
-            form.original === undefined ? { kind: "add", item } : { kind: "replace", original: form.original, item };
+            form.target === undefined ? { kind: "add", item } : { kind: "replace", target: form.target, item };
         await this._write(edit, "Saving user label failed", () => {
             if (this._form === form) this._form = undefined;
         });
     }
 
-    private async _remove(row: LabelListItem) {
+    private async _remove(target: UserLabelRef) {
+        const row = target.item;
         const node = this.node;
         const endpoint = this.endpoint;
         const confirmed = await showPromptDialog({
@@ -217,7 +214,7 @@ class UserLabelClusterCommands extends BaseClusterCommands {
             confirmText: "Remove",
         });
         if (!confirmed || !this.isSameContext(node, endpoint)) return;
-        await this._write({ kind: "remove", original: row }, "Removing user label failed");
+        await this._write({ kind: "remove", target }, "Removing user label failed");
     }
 
     private async _write(edit: UserLabelEdit, failureTitle: string, onSuccess?: () => void) {

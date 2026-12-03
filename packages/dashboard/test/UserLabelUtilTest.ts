@@ -6,7 +6,12 @@
 
 import type { InteractionReadArgs, InteractionReportData } from "@matter-server/ws-client";
 import type { LabelListEntry } from "../src/util/label-list.js";
-import { applyUserLabelEdit, writeUserLabelEdit, type UserLabelClient } from "../src/util/user-label.js";
+import {
+    applyUserLabelEdit,
+    userLabelRefAt,
+    writeUserLabelEdit,
+    type UserLabelClient,
+} from "../src/util/user-label.js";
 
 const PATH = "2/65/0";
 
@@ -46,23 +51,50 @@ describe("user-label util", () => {
             const entries = [label("a", "1"), raw, label("b", "2")];
             const next = applyUserLabelEdit(entries, {
                 kind: "replace",
-                original: { label: "b", value: "2" },
+                target: { item: { label: "b", value: "2" }, occurrence: 0 },
                 item: { label: "b", value: "3" },
             });
             expect(next).to.deep.equal([label("a", "1"), raw, label("b", "3")]);
         });
 
-        it("removes only one of two equal labels", () => {
-            const next = applyUserLabelEdit([label("a", "1"), label("a", "1")], {
-                kind: "remove",
-                original: { label: "a", value: "1" },
+        it("replaces the equal label the reference names, not the first one", () => {
+            const items = [
+                { label: "room", value: "Kitchen" },
+                { label: "floor", value: "2" },
+                { label: "room", value: "Kitchen" },
+            ];
+            const entries = items.map(item => label(item.label, item.value));
+            const next = applyUserLabelEdit(entries, {
+                kind: "replace",
+                target: userLabelRefAt(items, 2),
+                item: { label: "room", value: "Hall" },
             });
-            expect(next).to.deep.equal([label("a", "1")]);
+            expect(next).to.deep.equal([label("room", "Kitchen"), label("floor", "2"), label("room", "Hall")]);
+        });
+
+        it("counts equal labels past raw entries", () => {
+            const next = applyUserLabelEdit([label("a", "1"), raw, label("a", "1"), label("b", "2")], {
+                kind: "remove",
+                target: { item: { label: "a", value: "1" }, occurrence: 1 },
+            });
+            expect(next).to.deep.equal([label("a", "1"), raw, label("b", "2")]);
+        });
+
+        it("throws when the list holds fewer equal labels than the reference counts", () => {
+            expect(() =>
+                applyUserLabelEdit([label("a", "1")], {
+                    kind: "remove",
+                    target: { item: { label: "a", value: "1" }, occurrence: 1 },
+                }),
+            ).to.throw("The label was changed or removed on the device");
         });
 
         it("throws when the label to change is no longer in the list", () => {
             expect(() =>
-                applyUserLabelEdit([label("a", "1")], { kind: "remove", original: { label: "a", value: "2" } }),
+                applyUserLabelEdit([label("a", "1")], {
+                    kind: "remove",
+                    target: { item: { label: "a", value: "2" }, occurrence: 0 },
+                }),
             ).to.throw("The label was changed or removed on the device");
         });
     });
@@ -76,7 +108,7 @@ describe("user-label util", () => {
             ]);
             await writeUserLabelEdit(client, 5, 2, {
                 kind: "replace",
-                original: { label: "room", value: "Kitchen" },
+                target: { item: { label: "room", value: "Kitchen" }, occurrence: 0 },
                 item: { label: "room", value: "Hall" },
             });
             expect(steps).to.deep.equal(["read", "write"]);
@@ -134,7 +166,7 @@ describe("user-label util", () => {
             try {
                 await writeUserLabelEdit(client, 5, 2, {
                     kind: "replace",
-                    original: { label: "a", value: "b" },
+                    target: { item: { label: "a", value: "b" }, occurrence: 0 },
                     item: { label: "a", value: "c" },
                 });
             } catch (err) {
