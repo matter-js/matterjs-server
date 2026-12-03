@@ -5,6 +5,7 @@
  */
 
 import { Logger } from "@matter-server/ws-controller";
+import { errorOf } from "@matter/main";
 import { DclCertificateService } from "@matter/main/protocol";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -53,7 +54,7 @@ export async function loadRevocationSets(target: RevocationInstaller, directory:
             files++;
             entries += set.length;
         } catch (error) {
-            logger.error(`Skipped revocation set ${name}: ${error instanceof Error ? error.message : String(error)}`);
+            logger.error(`Skipped revocation set ${name}: ${errorOf(error).message}`);
         }
     }
 

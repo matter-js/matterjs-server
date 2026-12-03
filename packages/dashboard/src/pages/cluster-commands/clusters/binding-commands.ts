@@ -23,6 +23,7 @@ import { nodeIdKey } from "../../../util/access-control.js";
 import { handleAsync } from "../../../util/async-handler.js";
 import { BINDING_CLUSTER_ID, readOurBindings, reverseAclState, type ReverseAclState } from "../../../util/binding.js";
 import { getEndpointDeviceTypes } from "../../../util/endpoints.js";
+import { errorText } from "../../../util/error-text.js";
 import { getDeviceName } from "../../../util/node-name.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
@@ -107,7 +108,7 @@ class BindingClusterCommands extends BaseClusterCommands {
             await action();
         } catch (err) {
             if (this.isSameContext(node, endpoint)) {
-                await showAlertDialog({ title: failTitle, text: err instanceof Error ? err.message : String(err) });
+                await showAlertDialog({ title: failTitle, text: errorText(err) });
             } else {
                 console.error(failTitle, err);
             }

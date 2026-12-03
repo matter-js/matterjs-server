@@ -8,6 +8,7 @@ import type { MatterClient, MatterNode } from "@matter-server/ws-client";
 import { clusters } from "../client/models/descriptions.js";
 import { asObject, pickArray, pickNumber, pickString } from "./attribute-shapes.js";
 import { computeActiveClusterFeatures } from "./cluster-features.js";
+import { errorText } from "./error-text.js";
 import { getMatterStatusName, requireAttributeWriteSuccess } from "./matter-status.js";
 import { MATTER_EPOCH_MAX_SECONDS, MATTER_EPOCH_OFFSET_SECONDS } from "./time.js";
 
@@ -1029,18 +1030,14 @@ export async function createExpiringPinUser(
         await attachPinCredential(client, nodeId, endpoint, userIndex, pin, pinCapacity);
         return null;
     } catch (credentialError) {
-        const reason = errorMessage(credentialError);
+        const reason = errorText(credentialError);
         try {
             await removeUser(client, nodeId, endpoint, userIndex);
             return { outcome: "rolled-back", reason };
         } catch (rollbackError) {
-            return { outcome: "orphaned", reason, rollbackReason: errorMessage(rollbackError) };
+            return { outcome: "orphaned", reason, rollbackReason: errorText(rollbackError) };
         }
     }
-}
-
-function errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
 }
 
 export async function lockDoor(

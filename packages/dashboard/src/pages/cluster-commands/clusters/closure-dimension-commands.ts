@@ -44,6 +44,7 @@ import {
     setTarget,
     step as sendStep,
 } from "../../../util/closure-dimension.js";
+import { errorText } from "../../../util/error-text.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
 
@@ -407,12 +408,12 @@ class ClosureDimensionClusterCommands extends BaseClusterCommands {
     private _failureReporter(command: string) {
         const node = this.node;
         const endpoint = this.endpoint;
-        return (err: Error) => {
+        return (err: unknown) => {
             if (!this.isSameContext(node, endpoint)) {
                 console.error(`${command} failed (panel moved on)`, err);
                 return;
             }
-            showAlertDialog({ title: `${command} failed`, text: err.message }).catch(dialogErr =>
+            showAlertDialog({ title: `${command} failed`, text: errorText(err) }).catch(dialogErr =>
                 console.error("Failed to show the ClosureDimension command error", dialogErr),
             );
         };

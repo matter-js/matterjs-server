@@ -12,6 +12,7 @@ import {
     camelize,
     ClusterId,
     Duration,
+    errorOf,
     FabricIndex,
     InternalError,
     isObject,
@@ -1153,7 +1154,7 @@ export class WebSocketControllerHandler implements WebServerHandler {
                 response: {
                     message_id: messageId ?? "",
                     error_code: errorCode,
-                    details: (err as Error).message,
+                    details: errorOf(err).message,
                     ...(status !== undefined && { status: status.code }),
                     ...(status?.clusterCode !== undefined && { cluster_status: status.clusterCode }),
                     ...(err instanceof ServerError && err.reason !== undefined && { reason: err.reason }),
@@ -2311,7 +2312,7 @@ export class WebSocketControllerHandler implements WebServerHandler {
         try {
             await this.#config.setWifiCredentials(id ?? ConfigStorage.DEFAULT_CREDENTIAL_ID, ssid, credentials);
         } catch (e) {
-            throw ServerError.invalidArguments(e instanceof Error ? e.message : String(e));
+            throw ServerError.invalidArguments(errorOf(e).message);
         }
         await this.#safeBroadcastServerInfo();
         return {};
@@ -2328,7 +2329,7 @@ export class WebSocketControllerHandler implements WebServerHandler {
         try {
             await this.#config.setThreadCredentials(credId, dataset);
         } catch (e) {
-            throw ServerError.invalidArguments(e instanceof Error ? e.message : String(e));
+            throw ServerError.invalidArguments(errorOf(e).message);
         }
         if (this.#controller.threadDiagnosticsEnabled) {
             registerThreadCredentialsFromHex(this.#controller.credentials, dataset, `set_thread_dataset:${credId}`);

@@ -37,6 +37,7 @@ import "../camera-overlay.js";
 import { supportsAudioOnlyLiveView, supportsCameraOverlay, supportsLiveView } from "../../util/camera.js";
 import { getDeviceIcon } from "../../util/device-icons.js";
 import { getEndpointDeviceTypes } from "../../util/endpoints.js";
+import { errorText } from "../../util/error-text.js";
 import { ICD_CLUSTER_ID, icdBadge } from "../../util/icd.js";
 import { formatManualPairingCode, renderPairingQrCodeDataUri } from "../../util/pairing-code.js";
 import { bindingContext } from "./context.js";
@@ -269,10 +270,10 @@ export class NodeDetails extends LitElement {
                 title: "Reinterview node",
                 text: "Success!",
             });
-        } catch (err: any) {
+        } catch (err) {
             showAlertDialog({
                 title: "Failed to reinterview node",
-                text: err.message,
+                text: errorText(err),
             });
         }
     }
@@ -291,10 +292,10 @@ export class NodeDetails extends LitElement {
             await this.client.removeNode(this.node!.node_id);
             // make sure to navigate back to the root if node details was opened
             location.replace("#");
-        } catch (err: any) {
+        } catch (err) {
             showAlertDialog({
                 title: "Failed to remove node",
-                text: err.message,
+                text: errorText(err),
             });
         }
     }
@@ -373,10 +374,10 @@ export class NodeDetails extends LitElement {
         try {
             this._updateInitiated = true;
             await this.client.updateNode(this.node!.node_id, nodeUpdate.software_version);
-        } catch (err: any) {
+        } catch (err) {
             showAlertDialog({
                 title: "Failed to update node",
-                text: err.message,
+                text: errorText(err),
             });
         } finally {
             this._updateInitiated = false;
@@ -407,10 +408,10 @@ export class NodeDetails extends LitElement {
         try {
             this._otaUploadInProgress = true;
             info = await this.client.uploadOtaFile(selectedFile);
-        } catch (err: any) {
+        } catch (err) {
             showAlertDialog({
                 title: "Failed to upload firmware",
-                text: err.message,
+                text: errorText(err),
             });
             return;
         } finally {
@@ -465,10 +466,10 @@ export class NodeDetails extends LitElement {
                     </div>
                 `,
             });
-        } catch (err: any) {
+        } catch (err) {
             showAlertDialog({
                 title: "Failed to open commissioning window on node",
-                text: err.message,
+                text: errorText(err),
             });
         }
     }

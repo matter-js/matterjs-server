@@ -11,6 +11,7 @@ import { MatterClient, toBigIntAwareJson } from "@matter-server/ws-client";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { handleAsync } from "../../../util/async-handler.js";
+import { errorText } from "../../../util/error-text.js";
 import { formatHex } from "../../../util/format_hex.js";
 import { requireAttributeWriteSuccess } from "../../../util/matter-status.js";
 import { preventDefault } from "../../../util/prevent_default.js";
@@ -68,7 +69,7 @@ export class AttributeWriteDialog extends LitElement {
             );
             this._close();
         } catch (err) {
-            this._error = err instanceof Error ? err.message : String(err);
+            this._error = errorText(err);
         } finally {
             this._busy = false;
         }

@@ -30,6 +30,7 @@ import { toNumber } from "../util/attribute-shapes.js";
 import { computeActiveClusterFeatures } from "../util/cluster-features.js";
 import { DevModeService } from "../util/dev-mode-service.js";
 import { getEndpointLabel } from "../util/endpoint-label.js";
+import { errorText } from "../util/error-text.js";
 import { formatHex, formatNodeAddress, getEffectiveFabricIndex } from "../util/format_hex.js";
 import {
     decodeLabelList,
@@ -301,7 +302,7 @@ class MatterClusterView extends LitElement {
         } catch (err) {
             if (!isSameContext()) return;
             this._refreshState = { ...this._refreshState, [attributeId]: "idle" };
-            const message = err instanceof Error ? err.message : String(err);
+            const message = errorText(err);
             showAlertDialog({ title: "Read failed", text: message }).catch(alertErr =>
                 console.error("Failed to show the read error", alertErr),
             );
@@ -337,7 +338,7 @@ class MatterClusterView extends LitElement {
             if (!isSameContext()) return;
             showAlertDialog({
                 title: "Read failed",
-                text: err instanceof Error ? err.message : String(err),
+                text: errorText(err),
             }).catch(alertErr => console.error("Failed to show the read error", alertErr));
         } finally {
             if (isSameView()) this._unfilteredBusy = { ...this._unfilteredBusy, [attributeId]: false };

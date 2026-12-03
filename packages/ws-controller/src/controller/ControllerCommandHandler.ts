@@ -13,6 +13,7 @@ import {
     causedBy,
     DiscoveryError,
     DiscoveryIncompleteError,
+    errorOf,
     NoDiscoveryTransportError,
     ClientNode,
     CommissioningClient,
@@ -445,10 +446,8 @@ export function ourFabricEntriesOf(value: unknown, fabricIndexOnPeer: FabricInde
  */
 export function commissionFailureOf(error: unknown, attestationRejected: boolean): ServerError {
     const cause = error instanceof Error ? error : undefined;
-    const failed = (
-        reason: CommissionFailureReason,
-        message = `Commission failed: ${cause?.message ?? String(error)}`,
-    ) => ServerError.nodeCommissionFailed(message, reason, cause);
+    const failed = (reason: CommissionFailureReason, message = `Commission failed: ${errorOf(error).message}`) =>
+        ServerError.nodeCommissionFailed(message, reason, cause);
     if (attestationRejected) {
         return failed("attestation-rejected");
     }

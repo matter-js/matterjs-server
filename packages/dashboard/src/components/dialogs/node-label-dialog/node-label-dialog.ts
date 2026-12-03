@@ -12,6 +12,7 @@ import type { MatterClient, MatterNode } from "@matter-server/ws-client";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { handleAsync } from "../../../util/async-handler.js";
+import { errorText } from "../../../util/error-text.js";
 import { NODE_LABEL_MAX_BYTES, writeNodeLabel } from "../../../util/node-label.js";
 import { onEnter } from "../../../util/on-enter.js";
 import { preventDefault } from "../../../util/prevent_default.js";
@@ -82,7 +83,7 @@ export class NodeLabelDialog extends LitElement {
             await writeNodeLabel(this.client, this.node, this._nodeLabel);
         } catch (error) {
             this._saving = false;
-            const errorMessage = error instanceof Error ? error.message : String(error);
+            const errorMessage = errorText(error);
             showAlertDialog({
                 title: "Failed to set node label",
                 text: errorMessage,
