@@ -242,6 +242,7 @@ What a logged line may contain is decided by the shape of the value wherever pos
 Secrets are masked:
 
 - **Outgoing arguments, by field name.** Setup codes and passcodes, Wi-Fi passphrases, Thread operational datasets, symmetric key material and PINs are masked at any depth under `args`, with case and separators in the field name ignored. This name list applies to outgoing arguments only, because several of its names mean something harmless in a response. Structure nested more than eight levels deep under `args` is masked as a whole.
+- **Incoming responses, by field name.** The response fields the Matter model marks secret are masked: Thread operational datasets, the Wi-Fi Network Management passphrase, PINs, group epoch keys and the passcode verifier of Commissioner Control. A null value is logged as null. This is a separate list, so a Door Lock user's `credentials` list and an Aliro public key stay readable.
 - **Both directions, by shape.**
     - An ICE server's `username` and `credential` are masked wherever they sit under a member that names a list of ICE servers: `ice_servers` on `camera_start_stream` and on a `webrtc_callback` offer, or `ICEServers` in a `send_webrtc_provider_command` or `device_command` payload. The member name is matched with case and all separators removed, the widest rule the server uses to match a payload key to a field. An entry that names no URL is masked too.
     - The `a=ice-ufrag` and `a=ice-pwd` values inside an `sdp` are masked wherever the SDP appears. A `webrtc_callback` offer carries the camera's own. The rest of the SDP is logged unchanged: the DTLS fingerprint, the codecs and the directions are what a failed session is diagnosed from.
@@ -251,7 +252,7 @@ Bulk content in incoming messages is logged as its length. A string longer than 
 - Outgoing arguments, whatever their length: they are the record of what the caller asked for.
 - A string nested more than eight levels deep in an incoming message, which the walk does not reach.
 
-`redactSensitiveCommandFields` (outgoing commands) and `redactIncomingMessage` (incoming frames) are exported for a consumer that does its own logging.
+`redactSensitiveCommandFields` (outgoing commands), `redactIncomingMessage` (incoming frames) and `redactCommandResult` (a command's result, as the server logs it) are exported for a consumer that does its own logging.
 
 ### Other Exports
 

@@ -6,7 +6,7 @@
 
 /** Asserts on the text a log destination receives for a request and its response, not on the redactor. */
 
-import { Environment, FabricId, LogLevel, Logger, MockStorageService, NodeId, Observable } from "@matter/main";
+import { Bytes, Environment, FabricId, LogLevel, Logger, MockStorageService, NodeId, Observable } from "@matter/main";
 import { createServer } from "node:http";
 import { WebSocket } from "ws";
 import type { CameraStreamManager } from "../src/camera/CameraStreamManager.js";
@@ -39,6 +39,11 @@ const SNAPSHOT_BYTES = Uint8Array.from({ length: 512 }, (_, index) => (index * 7
 /** Encodes passcode 20202021, which is what `open_commissioning_window` answers with. */
 const QR_CODE = "MT:Y.K90-Q000KA0648G00";
 const MANUAL_CODE = "34970112332";
+/** A Thread operational dataset as a Border Router answers it; its network key must not reach the log. */
+const DATASET_HEX =
+    "0e080000000000010000000300000f35060004001fffe00708fd8f3d6ac70e1f9a0510c0ffee15c0ffee15c0ffee15c0ffee15";
+/** The form the dataset takes on the wire, and so in an unmasked log line. */
+const DATASET_BASE64 = Bytes.toBase64(Bytes.fromHex(DATASET_HEX));
 
 function createFakeCameraStreams() {
     return {
@@ -90,6 +95,7 @@ function createFakeCommandHandler() {
         bleProxyEnabled: false,
         getCommissionerNodeId: () => NodeId(112233),
         openCommissioningWindow: async () => ({ manualCode: MANUAL_CODE, qrCode: QR_CODE }),
+        handleInvoke: async () => ({ dataset: Bytes.fromHex(DATASET_HEX) }),
         start: async () => {},
         getCommissionerFabricData: async () => ({ fabricId: FabricId(1), compressedFabricId: 1n, fabricIndex: 1 }),
         initializeNodes: async () => {},
@@ -261,6 +267,37 @@ describe("WebSocketControllerHandler request logging", () => {
             expect(line).to.not.contain("20202021");
             expect(line).to.not.contain(QR_CODE);
             expect(line).to.not.contain(MANUAL_CODE);
+        }
+    });
+
+    it("keeps the Thread dataset out of a device_command response line", async () => {
+        const lines = await harness.loggedFor("device_command", {
+            node_id: 5,
+            endpoint_id: 1,
+            cluster_id: 0x0452,
+            command_name: "GetActiveDatasetRequest",
+            payload: {},
+        });
+
+        const response = lines.find(line => line.includes("WebSocket response (device_command)"));
+        expect(response).to.contain("[redacted]");
+        for (const line of lines) expect(line).to.not.contain(DATASET_BASE64);
+    });
+
+    it("converts and masks the response of a command named in snake_case", async () => {
+        const lines = await harness.loggedFor("device_command", {
+            node_id: 5,
+            endpoint_id: 1,
+            cluster_id: 0x0452,
+            command_name: "get_active_dataset_request",
+            payload: {},
+        });
+
+        const response = lines.find(line => line.includes("WebSocket response (device_command)"));
+        expect(response).to.contain("[redacted]");
+        for (const line of lines) {
+            expect(line).to.not.contain("does not have command");
+            expect(line).to.not.contain(DATASET_BASE64);
         }
     });
 
