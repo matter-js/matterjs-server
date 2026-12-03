@@ -8,8 +8,12 @@ import { MatterNode, type MatterClient, type MatterNodeData } from "@matter-serv
 import { deleteAclEntry } from "../src/components/dialogs/acl/acl-actions.js";
 import { addBinding, deleteBinding } from "../src/components/dialogs/binding/binding-actions.js";
 import type { BindingEntryStruct } from "../src/components/dialogs/binding/model.js";
-import { writeBridgedDeviceNodeLabel } from "../src/util/bridged-device-node-label.js";
-import { writeNodeLabel } from "../src/util/node-label.js";
+import {
+    BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID,
+    nodeLabelPath,
+    writeNodeLabel,
+    type NodeLabelClient,
+} from "../src/util/node-label.js";
 
 function node(attributes: Record<string, unknown>, node_id: number | bigint = 1): MatterNode {
     const data: MatterNodeData = {
@@ -61,6 +65,8 @@ function clientReading(res: Record<string, unknown>, writeStatus = 0): { client:
     return { client, writes };
 }
 
+const BRIDGED_PATH = nodeLabelPath(4, BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID);
+
 describe("fabric-scoped write paths", () => {
     it("deleteAclEntry refuses to write when the ACL read returned no list", async () => {
         const { client, writes } = clientReading({ "0/62/5": 1 });
@@ -103,25 +109,25 @@ describe("fabric-scoped write paths", () => {
     });
 
     it("writeNodeLabel reports a device-rejected attribute write", async () => {
-        const writes: string[] = [];
-        const client = {
+        const writes = new Array<string>();
+        const client: NodeLabelClient = {
             writeAttribute: async (_nodeId: unknown, path: string) => {
                 writes.push(path);
                 return [{ Path: { EndpointId: 0, ClusterId: 40, AttributeId: 5 }, Status: 135 }];
             },
-        } as unknown as MatterClient;
+        };
         await expect(writeNodeLabel(client, node({}, 1), "Kitchen")).to.be.rejectedWith(/ConstraintError/);
         expect(writes).to.deep.equal(["0/40/5"]);
     });
 
     it("writeNodeLabel refuses a label of 32 characters but more than 32 bytes without writing", async () => {
         const writes = new Array<string>();
-        const client = {
+        const client: NodeLabelClient = {
             writeAttribute: async (_nodeId: unknown, path: string) => {
                 writes.push(path);
                 return [{ Path: { EndpointId: 0, ClusterId: 40, AttributeId: 5 }, Status: 0 }];
             },
-        } as unknown as MatterClient;
+        };
         await expect(writeNodeLabel(client, node({}, 1), "Küchenlicht Erdgeschoss West Süd")).to.be.rejectedWith(
             /34 bytes long, the maximum is 32/,
         );
@@ -131,43 +137,56 @@ describe("fabric-scoped write paths", () => {
     // Guards the result-shape wiring: reading `status` off a `Status`-keyed result yields undefined,
     // which would make every accepted write throw.
     it("writeNodeLabel resolves when the device accepted the write", async () => {
-        const client = {
+        const client: NodeLabelClient = {
             writeAttribute: async () => [{ Path: { EndpointId: 0, ClusterId: 40, AttributeId: 5 }, Status: 0 }],
-        } as unknown as MatterClient;
+        };
         await writeNodeLabel(client, node({}, 1), "Kitchen");
     });
 
-    it("writeBridgedDeviceNodeLabel writes to the bridged device's own endpoint, not endpoint 0", async () => {
-        const writes: string[] = [];
-        const client = {
+    it("writeNodeLabel writes the trimmed label, and checks the length of the trimmed label", async () => {
+        const writes = new Array<unknown>();
+        const client: NodeLabelClient = {
+            writeAttribute: async (_nodeId: unknown, _path: string, value: unknown) => {
+                writes.push(value);
+                return [{ Status: 0 }];
+            },
+        };
+        await writeNodeLabel(client, node({}, 1), "  Kitchen  ");
+        await writeNodeLabel(client, node({}, 1), ` ${"x".repeat(32)} `);
+        expect(writes).to.deep.equal(["Kitchen", "x".repeat(32)]);
+    });
+
+    it("writeNodeLabel writes a bridged device's label to the given path, not endpoint 0", async () => {
+        const writes = new Array<string>();
+        const client: NodeLabelClient = {
             writeAttribute: async (_nodeId: unknown, path: string) => {
                 writes.push(path);
                 return [{ Path: { EndpointId: 4, ClusterId: 57, AttributeId: 5 }, Status: 0 }];
             },
-        } as unknown as MatterClient;
-        await writeBridgedDeviceNodeLabel(client, node({}, 1), 4, "Door Sensor");
+        };
+        await writeNodeLabel(client, node({}, 1), "Door Sensor", BRIDGED_PATH);
         expect(writes).to.deep.equal(["4/57/5"]);
     });
 
-    it("writeBridgedDeviceNodeLabel reports a device-rejected attribute write", async () => {
-        const client = {
+    it("writeNodeLabel on a bridged path reports a device-rejected attribute write", async () => {
+        const client: NodeLabelClient = {
             writeAttribute: async () => [{ Path: { EndpointId: 4, ClusterId: 57, AttributeId: 5 }, Status: 135 }],
-        } as unknown as MatterClient;
-        await expect(writeBridgedDeviceNodeLabel(client, node({}, 1), 4, "Door Sensor")).to.be.rejectedWith(
+        };
+        await expect(writeNodeLabel(client, node({}, 1), "Door Sensor", BRIDGED_PATH)).to.be.rejectedWith(
             /ConstraintError/,
         );
     });
 
-    it("writeBridgedDeviceNodeLabel refuses a label of 32 characters but more than 32 bytes without writing", async () => {
+    it("writeNodeLabel on a bridged path refuses a label of 32 characters but more than 32 bytes without writing", async () => {
         const writes = new Array<string>();
-        const client = {
+        const client: NodeLabelClient = {
             writeAttribute: async (_nodeId: unknown, path: string) => {
                 writes.push(path);
                 return [{ Path: { EndpointId: 4, ClusterId: 57, AttributeId: 5 }, Status: 0 }];
             },
-        } as unknown as MatterClient;
+        };
         await expect(
-            writeBridgedDeviceNodeLabel(client, node({}, 1), 4, "Küchenlicht Erdgeschoss West Süd"),
+            writeNodeLabel(client, node({}, 1), "Küchenlicht Erdgeschoss West Süd", BRIDGED_PATH),
         ).to.be.rejectedWith(/34 bytes long, the maximum is 32/);
         expect(writes).to.deep.equal([]);
     });

@@ -13,11 +13,7 @@ import {
     LABEL_STRUCT_VALUE_TAG,
     USER_LABEL_CLUSTER_ID,
 } from "./label-list.js";
-
-// BridgedDeviceBasicInformation cluster (0x39 / 57): carries its own NodeLabel per bridged
-// endpoint, distinct from the whole-node BasicInformation NodeLabel on endpoint 0.
-const BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID = 57;
-const BRIDGED_NODE_LABEL_ATTRIBUTE_ID = 5;
+import { BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID, nodeLabelPath } from "./node-label.js";
 
 /** The label shares a single-line header with the endpoint number and the cluster name. */
 const MAX_LABEL_ENTRIES = 3;
@@ -50,9 +46,7 @@ function joinLabels(values: string[]): string | undefined {
  */
 export function getEndpointLabel(node: MatterNode, endpoint: number): string | undefined {
     const bridgedNodeLabel = labelText(
-        node.attributes[
-            `${endpoint}/${BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID}/${BRIDGED_NODE_LABEL_ATTRIBUTE_ID}`
-        ],
+        node.attributes[nodeLabelPath(endpoint, BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID)],
     );
     if (bridgedNodeLabel !== undefined) return joinLabels([bridgedNodeLabel]);
 
