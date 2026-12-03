@@ -9,11 +9,13 @@ This page shows a detailed overview of the changes between versions without the 
 ## **WORK IN PROGRESS**
 
 - Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
+- Enhancement: (@lboue) Dashboard: The node label of a bridged device can be edited in its Bridged Device Basic Information panel
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
 - Adjustment: `@matter-server/ws-controller` library: `ClusterMap` lists only the commands a client can invoke; responses are reached through the request's `responseModel`
 - Fix: A group command with the name of a response command, such as `addGroupResponse`, is refused as an invalid argument instead of failing with an unknown error
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused
 - Fix: Dashboard: the camera live view now uses the connection candidates a camera sends before its answer
+- Fix: Dashboard: the Node Label field no longer jumps back to the stored label while you type it, and the panel stays visible (read only) while the node is offline
 
 ## 1.6.1 (2026-11-25)
 
