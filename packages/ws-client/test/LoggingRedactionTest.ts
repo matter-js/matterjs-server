@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { redactIncomingMessage, redactSensitiveCommandFields } from "../src/logging-redaction.js";
+import { redactCommandResult, redactIncomingMessage, redactSensitiveCommandFields } from "../src/logging-redaction.js";
 
 /** The redacted message's `args.payload`, which is what every masking case asserts against. */
 function redactedPayload(message: unknown): Record<string, unknown> {
@@ -380,7 +380,87 @@ describe("redactSensitiveCommandFields", () => {
     });
 });
 
+describe("redactCommandResult", () => {
+    for (const [what, result, expected] of [
+        ["a Thread Border Router dataset", { dataset: SECRET }, { dataset: "[redacted]" }],
+        ["a Thread Network Directory dataset", { operationalDataset: SECRET }, { operationalDataset: "[redacted]" }],
+        ["a Wi-Fi Network Management passphrase", { passphrase: SECRET }, { passphrase: "[redacted]" }],
+        ["a Content Control PIN", { pinCode: SECRET }, { pinCode: "[redacted]" }],
+        ["an Account Login setup PIN", { setupPin: SECRET }, { setupPin: "[redacted]" }],
+        [
+            "a group epoch key a device should not have sent",
+            { groupKeySet: { groupKeySetId: 1, epochKey1: SECRET } },
+            { groupKeySet: { groupKeySetId: 1, epochKey1: "[redacted]" } },
+        ],
+        [
+            "a passcode verifier",
+            { commissioningTimeout: 180, pakePasscodeVerifier: SECRET },
+            { commissioningTimeout: 180, pakePasscodeVerifier: "[redacted]" },
+        ],
+    ] as const) {
+        it(`masks ${what} and keeps the fields beside it`, () => {
+            expect(redactCommandResult(result)).to.deep.equal(expected);
+            expect(JSON.stringify(result)).to.contain(SECRET);
+        });
+    }
+
+    it("masks a dataset under the snake_case spelling", () => {
+        expect(redactCommandResult({ operational_dataset: SECRET })).to.deep.equal({
+            operational_dataset: "[redacted]",
+        });
+    });
+
+    it("masks the dataset in the response of a batched command", () => {
+        const results = [
+            { status: 0, response: { dataset: SECRET } },
+            { status: 0, response: { status: 0 } },
+        ];
+        expect(redactCommandResult(results)).to.deep.equal([
+            { status: 0, response: { dataset: "[redacted]" } },
+            { status: 0, response: { status: 0 } },
+        ]);
+    });
+
+    it("logs the null epoch keys the specification requires as null", () => {
+        const result = { groupKeySet: { groupKeySetId: 1, epochKey0: null, epochKey1: null, epochKey2: null } };
+        expect(redactCommandResult(result)).to.equal(result);
+    });
+
+    it("keeps a Door Lock user's credential list and an Aliro public key, which are no secrets", () => {
+        const result = {
+            userIndex: 1,
+            credentials: [{ credentialType: 1, credentialIndex: 3 }],
+            credentialExists: true,
+            credentialData: "BIlZcxWfDXk=",
+        };
+        expect(redactCommandResult(result)).to.equal(result);
+    });
+
+    it("logs a long value in full", () => {
+        const result = { data: BULK_STRING };
+        expect(redactCommandResult(result)).to.equal(result);
+    });
+
+    it("masks the ICE credentials of an sdp in a result", () => {
+        const logged = JSON.stringify(redactCommandResult({ sdp: OFFER }));
+        expect(logged).to.not.contain(ICE_PWD);
+        expect(logged).to.not.contain(ICE_UFRAG);
+        expect(logged).to.contain(`a=fingerprint:sha-256 ${FINGERPRINT}`);
+    });
+
+    it("returns a result that is not an object unchanged", () => {
+        expect(redactCommandResult(null)).to.equal(null);
+        expect(redactCommandResult("ok")).to.equal("ok");
+    });
+});
+
 describe("redactIncomingMessage", () => {
+    it("masks the dataset of a device_command response", () => {
+        const message = { message_id: "1", result: { dataset: SECRET } };
+        expect(redactIncomingMessage(message)).to.deep.equal({ message_id: "1", result: { dataset: "[redacted]" } });
+        expect(message.result.dataset).to.equal(SECRET);
+    });
+
     it("masks the ICE credentials in a webrtc_callback offer and keeps the rest of the event", () => {
         const event = {
             event: "webrtc_callback",

@@ -16,6 +16,8 @@ This page shows a detailed overview of the changes between versions without the 
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused
 - Fix: Dashboard: the camera live view now uses the connection candidates a camera sends before its answer
 - Fix: Dashboard: the Node Label field no longer jumps back to the stored label while you type it, and the panel stays visible (read only) while the node is offline
+- Fix: `device_command` and `batched_device_commands` with a `command_name` in snake_case return the command's response instead of an empty object, and no longer write the raw response to the warning log
+- Fix: The debug logs of the server and the TypeScript client mask secrets in command responses: Thread datasets, Wi-Fi passphrases, PINs, group keys and passcode verifiers
 
 ## 1.6.1 (2026-11-25)
 
