@@ -41,6 +41,10 @@ export const GlobalAttributes: AttributeDetails = Object.freeze({
 export type ClusterMapEntry = {
     readonly clusterId: ClusterId;
     readonly model: ClusterModel;
+    /**
+     * The commands a client can invoke (requests), by lowercase name and by ID. Responses are not listed, because a
+     * response can share its request's ID; a request's response is its `responseModel`.
+     */
     readonly commands: { readonly [key: string]: CommandModel | undefined };
     readonly attributes: AttributeDetails;
     readonly events: { readonly [key: string]: EventModel | undefined };
@@ -65,8 +69,10 @@ Matter.clusters.forEach(cluster => {
     aces.forEach(ace => {
         const name = ace.name.toLowerCase();
         if (ace instanceof CommandModel) {
-            commands[name] = ace;
-            commands[ace.id] = ace;
+            if (ace.isRequest) {
+                commands[name] = ace;
+                commands[ace.id] = ace;
+            }
         } else if (ace instanceof AttributeModel) {
             attributes[name] = ace;
             attributes[ace.id] = ace;
