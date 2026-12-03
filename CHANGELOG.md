@@ -8,6 +8,7 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
+- Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused
 - Fix: Dashboard: the camera live view now uses the connection candidates a camera sends before its answer

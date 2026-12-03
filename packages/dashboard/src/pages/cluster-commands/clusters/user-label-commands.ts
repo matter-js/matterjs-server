@@ -6,189 +6,237 @@
 
 import "@material/web/button/filled-button";
 import "@material/web/button/outlined-button";
-import "@material/web/iconbutton/outlined-icon-button";
-import "@material/web/textfield/outlined-text-field";
-import { toBigIntAwareJson } from "@matter-server/ws-client";
-import { mdiPlus, mdiTrashCanOutline } from "@mdi/js";
+import "@material/web/button/text-button";
+import "@material/web/iconbutton/icon-button";
+import { MdOutlinedTextField } from "@material/web/textfield/outlined-text-field.js";
+import { mdiPencil, mdiPlus, mdiTrashCanOutline } from "@mdi/js";
 import { css, html, nothing, type CSSResultGroup, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import "../../../components/ha-svg-icon.js";
-import { showAlertDialog } from "../../../components/dialog-box/show-dialog-box.js";
-import { nodeIdKey } from "../../../util/access-control.js";
+import { showAlertDialog, showPromptDialog } from "../../../components/dialog-box/show-dialog-box.js";
 import { handleAsync } from "../../../util/async-handler.js";
 import { errorText } from "../../../util/error-text.js";
-import type { LabelListItem } from "../../../util/label-list.js";
-import { USER_LABEL_CLUSTER_ID } from "../../../util/label-list.js";
+import { labelLengthError } from "../../../util/label-length.js";
+import { USER_LABEL_CLUSTER_ID, type LabelListItem } from "../../../util/label-list.js";
 import {
-    decodeUserLabelRows,
+    readUserLabelEntries,
+    sameUserLabelItem,
     USER_LABEL_MAX_BYTES,
-    writeUserLabelRows,
-    type UserLabelRows,
+    writeUserLabelEdit,
+    type UserLabelEdit,
 } from "../../../util/user-label.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
 
-function snapshotOf(rows: LabelListItem[], rawEntries: unknown[]): string {
-    return toBigIntAwareJson({ rows, rawEntries });
+/** The row being edited (`original` at row `index` when the form opened), or a new row when `original` is undefined. */
+interface LabelForm {
+    original?: LabelListItem;
+    index?: number;
+    label: string;
+    value: string;
 }
 
+/** Where the edited row is now: at its old index if it is still there, else the first equal row, else -1. */
+function formRowIndex(rows: LabelListItem[], form: LabelForm): number {
+    const original = form.original;
+    if (original === undefined) return -1;
+    const atIndex = form.index === undefined ? undefined : rows[form.index];
+    if (atIndex !== undefined && sameUserLabelItem(atIndex, original)) return form.index ?? -1;
+    return rows.findIndex(row => sameUserLabelItem(row, original));
+}
+
+/**
+ * Lists the UserLabel entries from the node's attribute cache and changes one entry per write. Each write reads the
+ * list from the device first and changes only that entry, so the panel keeps no copy of the list that could go stale.
+ */
 @customElement("user-label-cluster-commands")
 class UserLabelClusterCommands extends BaseClusterCommands {
-    private _loadedKey = "";
-    private _rawEntries: unknown[] = [];
-    /** Snapshot of `_rows`/`_rawEntries` as last loaded from the device; used to detect unsaved edits. */
-    private _pristineSnapshot = "";
-    /**
-     * Snapshot the cache held right before the last save, captured until the cache moves away from it.
-     * The write response can resolve before the device's updated LabelList report does, so the cache can
-     * still read back the pre-save list for a bit; `_ensureLoaded` must not treat that known-stale read as
-     * new data and clobber the saved draft. Any cache value other than this one means the report caught up
-     * (ours or a newer external one), so the wait is never unbounded on a missed or coalesced report.
-     */
-    private _awaitingReportSnapshot: string | undefined = undefined;
+    private _context?: string;
+    private _operationCounter = 0;
 
-    @state() private _rows: LabelListItem[] = [];
-    @state() private _saving = false;
-    @state() private _initialized = false;
+    @state() private _form?: LabelForm;
+    @state() private _writeOperation: number | null = null;
 
-    override updated(changed: Map<string, unknown>) {
-        super.updated(changed);
-        this._ensureLoaded();
-    }
-
-    /**
-     * Loads on node/endpoint change, then keeps refreshing from later LabelList reports as long as the
-     * draft hasn't been edited since the last load - so external changes aren't lost under a stale
-     * "not yet loaded" empty state, but in-progress edits are never clobbered.
-     */
-    private _ensureLoaded() {
-        if (!this.node || this.endpoint === undefined) return;
-        const key = `${nodeIdKey(this.node.node_id)}/${this.endpoint}`;
-        if (this._loadedKey !== key) {
-            this._loadedKey = key;
-            this._initialized = false;
-            this._pristineSnapshot = "";
-            this._awaitingReportSnapshot = undefined;
+    override willUpdate(changed: Map<string, unknown>) {
+        super.willUpdate(changed);
+        if (!this.node) return;
+        const context = `${String(this.node.node_id)}/${this.endpoint}`;
+        if (this._context !== context) {
+            this._context = context;
+            this._form = undefined;
+            this._writeOperation = null;
         }
-        const decoded = decodeUserLabelRows(this.node, this.endpoint);
-        if (decoded === undefined) return;
-        const decodedSnapshot = snapshotOf(decoded.rows, decoded.rawEntries);
-        if (this._awaitingReportSnapshot !== undefined) {
-            if (decodedSnapshot === this._awaitingReportSnapshot) return;
-            this._awaitingReportSnapshot = undefined;
-        }
-        if (this._initialized && decodedSnapshot === this._pristineSnapshot) return;
-        if (this._initialized && snapshotOf(this._rows, this._rawEntries) !== this._pristineSnapshot) return;
-        this._applyDecoded(decoded, decodedSnapshot);
-    }
-
-    private _applyDecoded(decoded: UserLabelRows, snapshot: string) {
-        this._rows = decoded.rows.map(item => ({ ...item }));
-        this._rawEntries = decoded.rawEntries;
-        this._pristineSnapshot = snapshot;
-        this._initialized = true;
     }
 
     override render() {
         if (!this.node || this.cluster !== USER_LABEL_CLUSTER_ID) return nothing;
-        const online = this.node.available;
-        const disabled = !online || this._saving || !this._initialized;
+        const entries = readUserLabelEntries(this.node, this.endpoint);
+        const rows = (entries ?? []).flatMap(entry => (entry.kind === "label" ? [entry.item] : []));
+        const rawCount = (entries?.length ?? 0) - rows.length;
+        const editable = this.node.available && entries !== undefined;
+        const busy = this._writeOperation !== null;
+        const form = this._form;
+        const editIndex = form === undefined ? -1 : formRowIndex(rows, form);
 
         return html`
             <details class="command-panel">
-                <summary>User Labels (${this._rows.length})</summary>
+                <summary>User Labels (${rows.length})</summary>
                 <div class="command-content">
-                    ${!online ? html`<div class="offline-warning">Node is offline - cannot edit labels</div>` : nothing}
                     ${
-                        this._rawEntries.length > 0
+                        this.node.available
+                            ? nothing
+                            : html`<div class="offline-warning">Node is offline - cannot edit labels</div>`
+                    }
+                    ${
+                        rawCount > 0
                             ? html`<div class="raw-note">
-                                  ${this._rawEntries.length} entr${this._rawEntries.length === 1 ? "y" : "ies"} kept
-                                  as-is (not a plain label/value pair, see the attribute list below)
+                                  ${rawCount} entr${rawCount === 1 ? "y" : "ies"} kept as-is (not a plain label/value
+                                  pair, see the attribute list below)
                               </div>`
                             : nothing
                     }
                     ${
-                        !this._initialized
-                            ? html`<div class="empty">Loading user labels…</div>`
-                            : this._rows.length === 0
+                        entries === undefined
+                            ? html`<div class="empty">The device has not reported its user labels.</div>`
+                            : entries.length === 0
                               ? html`<div class="empty">No user labels on this endpoint.</div>`
-                              : this._rows.map((row, index) => this._renderRow(row, index, online))
+                              : rows.map((row, index) =>
+                                    form !== undefined && index === editIndex
+                                        ? this._renderForm(form, busy, false)
+                                        : this._renderRow(row, index, editable && form === undefined && !busy),
+                                )
                     }
-                    <div class="row-actions">
-                        <md-outlined-button ?disabled=${disabled} @click=${() => this._addRow()}>
-                            <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
-                            Add label
-                        </md-outlined-button>
-                        <md-filled-button ?disabled=${disabled} @click=${handleAsync(() => this._save())}>
-                            ${this._saving ? "Saving..." : "Save"}
-                        </md-filled-button>
-                    </div>
+                    ${
+                        form !== undefined && form.original !== undefined && editIndex === -1
+                            ? html`<div class="empty">
+                                      This label changed on the device while you edited it. Cancel and edit it again.
+                                  </div>
+                                  ${this._renderForm(form, busy, true)}`
+                            : nothing
+                    }
+                    ${
+                        form !== undefined && form.original === undefined
+                            ? this._renderForm(form, busy, false)
+                            : html`<div class="row-actions">
+                                  <md-outlined-button
+                                      ?disabled=${!editable || form !== undefined || busy}
+                                      @click=${() => (this._form = { label: "", value: "" })}
+                                  >
+                                      <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
+                                      Add label
+                                  </md-outlined-button>
+                              </div>`
+                    }
                 </div>
             </details>
         `;
     }
 
-    private _renderRow(row: LabelListItem, index: number, online: boolean): TemplateResult {
+    private _renderRow(row: LabelListItem, index: number, actionsEnabled: boolean): TemplateResult {
         return html`
             <div class="row">
-                <md-outlined-text-field
-                    label="Label"
-                    .value=${row.label}
-                    supporting-text="Max ${USER_LABEL_MAX_BYTES} bytes"
-                    ?disabled=${!online || this._saving}
-                    @input=${(e: Event) => this._handleFieldInput(index, "label", e)}
-                ></md-outlined-text-field>
-                <md-outlined-text-field
-                    label="Value"
-                    .value=${row.value}
-                    supporting-text="Max ${USER_LABEL_MAX_BYTES} bytes"
-                    ?disabled=${!online || this._saving}
-                    @input=${(e: Event) => this._handleFieldInput(index, "value", e)}
-                ></md-outlined-text-field>
-                <md-outlined-icon-button
+                <span class="label" title=${row.label}>${row.label || "(empty)"}</span>
+                <span class="value" title=${row.value}>${row.value || "(empty)"}</span>
+                <md-icon-button
+                    title="Edit label"
+                    aria-label="Edit label"
+                    ?disabled=${!actionsEnabled}
+                    @click=${() => (this._form = { original: row, index, label: row.label, value: row.value })}
+                >
+                    <ha-svg-icon .path=${mdiPencil}></ha-svg-icon>
+                </md-icon-button>
+                <md-icon-button
                     title="Remove label"
                     aria-label="Remove label"
-                    ?disabled=${!online || this._saving}
-                    @click=${() => this._removeRow(index)}
+                    ?disabled=${!actionsEnabled}
+                    @click=${handleAsync(() => this._remove(row))}
                 >
                     <ha-svg-icon .path=${mdiTrashCanOutline}></ha-svg-icon>
-                </md-outlined-icon-button>
+                </md-icon-button>
             </div>
         `;
     }
 
-    private _handleFieldInput(index: number, field: "label" | "value", e: Event) {
-        const value = (e.target as HTMLInputElement).value;
-        this._rows = this._rows.map((row, i) => (i === index ? { ...row, [field]: value } : row));
+    private _renderForm(form: LabelForm, busy: boolean, rowGone: boolean): TemplateResult {
+        const labelError = labelLengthError(form.label, USER_LABEL_MAX_BYTES);
+        const valueError = labelLengthError(form.value, USER_LABEL_MAX_BYTES, "value");
+        const canSave =
+            this.node.available && !busy && !rowGone && labelError === undefined && valueError === undefined;
+        return html`
+            <div class="form">
+                <div class="form-fields">
+                    <md-outlined-text-field
+                        label="Label"
+                        .value=${form.label}
+                        supporting-text="Max ${USER_LABEL_MAX_BYTES} bytes"
+                        ?error=${labelError !== undefined}
+                        error-text=${labelError ?? ""}
+                        ?disabled=${busy}
+                        @input=${(e: Event) => this._setFormField("label", e)}
+                    ></md-outlined-text-field>
+                    <md-outlined-text-field
+                        label="Value"
+                        .value=${form.value}
+                        supporting-text="Max ${USER_LABEL_MAX_BYTES} bytes"
+                        ?error=${valueError !== undefined}
+                        error-text=${valueError ?? ""}
+                        ?disabled=${busy}
+                        @input=${(e: Event) => this._setFormField("value", e)}
+                    ></md-outlined-text-field>
+                </div>
+                <div class="row-actions">
+                    <md-filled-button ?disabled=${!canSave} @click=${handleAsync(() => this._saveForm(form))}>
+                        ${busy ? "Saving..." : "Save"}
+                    </md-filled-button>
+                    <md-text-button ?disabled=${busy} @click=${() => (this._form = undefined)}>Cancel</md-text-button>
+                </div>
+            </div>
+        `;
     }
 
-    private _addRow() {
-        this._rows = [...this._rows, { label: "", value: "" }];
+    private _setFormField(field: "label" | "value", e: Event) {
+        if (this._form === undefined || !(e.target instanceof MdOutlinedTextField)) return;
+        this._form = { ...this._form, [field]: e.target.value };
     }
 
-    private _removeRow(index: number) {
-        this._rows = this._rows.filter((_, i) => i !== index);
+    private async _saveForm(form: LabelForm) {
+        const item = { label: form.label, value: form.value };
+        const edit: UserLabelEdit =
+            form.original === undefined ? { kind: "add", item } : { kind: "replace", original: form.original, item };
+        await this._write(edit, "Saving user label failed", () => {
+            if (this._form === form) this._form = undefined;
+        });
     }
 
-    private async _save() {
-        if (this._saving) return;
+    private async _remove(row: LabelListItem) {
         const node = this.node;
         const endpoint = this.endpoint;
-        const rows = this._rows;
-        const rawEntries = this._rawEntries;
-        this._saving = true;
+        const confirmed = await showPromptDialog({
+            title: "Remove user label",
+            text: `Remove the label "${row.label}" = "${row.value}" from this endpoint?`,
+            confirmText: "Remove",
+        });
+        if (!confirmed || !this.isSameContext(node, endpoint)) return;
+        await this._write({ kind: "remove", original: row }, "Removing user label failed");
+    }
+
+    private async _write(edit: UserLabelEdit, failureTitle: string, onSuccess?: () => void) {
+        const node = this.node;
+        const endpoint = this.endpoint;
+        if (!node || this._writeOperation !== null) return;
+        const operation = ++this._operationCounter;
+        this._writeOperation = operation;
         try {
-            await writeUserLabelRows(this.client, node, endpoint, rows, rawEntries);
-            if (this.isSameContext(node, endpoint)) {
-                this._awaitingReportSnapshot = this._pristineSnapshot;
-                this._pristineSnapshot = snapshotOf(rows, rawEntries);
-            }
+            await writeUserLabelEdit(this.client, node.node_id, endpoint, edit);
+            if (this._writeOperation === operation) onSuccess?.();
         } catch (error) {
             if (this.isSameContext(node, endpoint)) {
-                await showAlertDialog({ title: "Failed to save user labels", text: errorText(error) });
+                await showAlertDialog({ title: failureTitle, text: errorText(error) });
+            } else {
+                console.error(failureTitle, error);
             }
         } finally {
-            this._saving = false;
+            if (this._writeOperation === operation) this._writeOperation = null;
         }
     }
 
@@ -197,18 +245,35 @@ class UserLabelClusterCommands extends BaseClusterCommands {
         css`
             .row {
                 display: flex;
-                align-items: flex-start;
+                align-items: center;
                 gap: 8px;
-                margin-bottom: 8px;
             }
 
-            .row md-outlined-text-field {
+            .row .label,
+            .row .value {
                 flex: 1;
                 min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
             }
 
-            .row md-outlined-icon-button {
-                margin-top: 4px;
+            .row .label {
+                font-weight: 500;
+            }
+
+            .form {
+                margin: 8px 0;
+            }
+
+            .form-fields {
+                display: flex;
+                gap: 8px;
+            }
+
+            .form-fields md-outlined-text-field {
+                flex: 1;
+                min-width: 0;
             }
 
             .row-actions {
@@ -240,7 +305,7 @@ class UserLabelClusterCommands extends BaseClusterCommands {
     ];
 }
 
-registerClusterCommands(USER_LABEL_CLUSTER_ID, "user-label-cluster-commands");
+registerClusterCommands(USER_LABEL_CLUSTER_ID, "user-label-cluster-commands", { renderWhenOffline: true });
 
 declare global {
     interface HTMLElementTagNameMap {
