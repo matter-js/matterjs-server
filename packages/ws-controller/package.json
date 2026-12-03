@@ -41,14 +41,14 @@
     },
     "dependencies": {
         "@matter-server/ws-client": "*",
-        "@matter/dcl-data": ">=2026.11.24",
+        "@matter/dcl-data": ">=2026.11.27",
         "@matter/main": "0.18.1",
         "@matter/thread-br-client": "0.18.1",
         "sdp-transform": "^3.0.0",
-        "ws": "^8.22.2"
+        "ws": "^8.23.1"
     },
     "devDependencies": {
-        "@types/node": "^26.6.6",
+        "@types/node": "^26.6.11",
         "@types/sdp-transform": "^3.0.0",
         "@types/ws": "^8.18.2"
     },
