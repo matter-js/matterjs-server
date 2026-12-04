@@ -13,10 +13,10 @@ import { clusterExtension } from "./extension.js";
  *
  * Apple (vendor ID 0x1349/4937): attributes backing Apple Home's Adaptive Temperature feature (iOS 26+), as exposed
  * by HomeKit-bridged thermostats (for example via home-assistant-matter-hub). Apple has not published these
- * attributes; names and the "inferred"/"unobserved" notes below follow a community reverse-engineering write-up
- * (https://gist.github.com/gongloo/925d6e84673be49084eebf0decccd4a1), not a specification, so treat anything marked
- * that way as a best guess rather than a documented contract. A few names were since confirmed by watching an Aqara
- * Thermostat Hub W200 live while driving it from Apple Home; those have an attribute-level comment saying so.
+ * attributes; names and the "inferred"/"unobserved" notes below follow a community reverse-engineering write-up,
+ * not a specification, so treat anything marked that way as a best guess rather than a documented contract. A few
+ * names were since confirmed by watching an Aqara Thermostat Hub W200 live while driving it from Apple Home; those
+ * have an attribute-level comment saying so.
  */
 clusterExtension(Thermostat.id, [
     {
