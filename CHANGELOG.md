@@ -8,6 +8,10 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
+- Enhancement: Update matter.js to the latest 0.18.2 nightly
+    - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
+    - Searching for devices to add no longer fails when a device announces an invalid vendor ID
+    - Reading attributes no longer reports an attribute as failed when the device answered it with a success status
 - Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
 - Enhancement: (@lboue) Dashboard: The node label of a bridged device can be edited in its Bridged Device Basic Information panel
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
