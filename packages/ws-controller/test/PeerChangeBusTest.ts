@@ -11,6 +11,7 @@ import { FeatureMap, Matter } from "@matter/main/model";
 import { EndpointNumber, EventNumber } from "@matter/main/types";
 import { ChangeNotificationService } from "@matter/node";
 import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
+import { DescriptorServer } from "@matter/node/behaviors/descriptor";
 import { OnOffServer } from "@matter/node/behaviors/on-off";
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
 import { SustainedSubscription } from "@matter/protocol";
@@ -137,6 +138,68 @@ describe("PeerChangeBus", () => {
         } finally {
             observers.close();
         }
+    });
+
+    it("routes a change on an endpoint that reports the Root Node device type to its peer", async () => {
+        await site.commission(controller, device);
+        await awaitSubscribed();
+
+        const observers = new ObserverGroup();
+        const reported = new Promise<[NodeId, AttributeChange]>(resolve => {
+            observers.on(bus.events.attributeChanged, (nodeId, change) => {
+                if (
+                    change.path.clusterId === OnOff.id &&
+                    change.path.attributeId === OnOff.attributes.onOff.id &&
+                    change.value === true
+                ) {
+                    resolve([nodeId, change]);
+                }
+            });
+        });
+        try {
+            // A new endpoint number: matter.js keeps a type it already knows, so endpoint 1 would stay a light.
+            const { endpoints: rootTypedLight } = await site.restartDevice(device, async restarted => {
+                await restarted.add(OnOffLightDevice.with(BooleanStateServer, OnOffServer), { id: "light" });
+                return restarted.add(OnOffLightDevice.with(BooleanStateServer, OnOffServer, DescriptorServer), {
+                    id: "root-typed-light",
+                    descriptor: { deviceTypeList: [{ deviceType: ServerNode.RootEndpoint.deviceType, revision: 3 }] },
+                });
+            });
+            await rootTypedLight.act(agent => agent.get(OnOffServer).on());
+            const [nodeId, change] = await MockTime.resolve(reported, { macrotasks: true });
+            expect(nodeId).equals(peer().peerAddress?.nodeId);
+            expect(change.path.endpointId).equals(rootTypedLight.number);
+            const peerLight = [...peer().parts].find(part => part.number === rootTypedLight.number);
+            expect(peerLight?.type.deviceType).equals(ServerNode.RootEndpoint.deviceType);
+        } finally {
+            observers.close();
+        }
+    });
+
+    it("still delivers a change to later observers when a consumer of the bus throws", async () => {
+        await site.commission(controller, device);
+        await awaitSubscribed();
+        let threw = false;
+        bus.events.attributeChanged.on(() => {
+            threw = true;
+            throw new Error("consumer failed");
+        });
+
+        const observers = new ObserverGroup();
+        const seen = new Promise<void>(resolve => {
+            observers.on(controller.env.get(ChangeNotificationService).change, change => {
+                if (change.kind === "update" && change.endpoint.number === light.number) {
+                    resolve();
+                }
+            });
+        });
+        try {
+            await light.act(agent => agent.get(OnOffServer).on());
+            await MockTime.resolve(seen, { macrotasks: true });
+        } finally {
+            observers.close();
+        }
+        expect(threw).true;
     });
 
     it("ignores changes on the controller's own endpoints", async () => {
