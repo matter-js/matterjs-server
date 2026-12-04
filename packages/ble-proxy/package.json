@@ -30,7 +30,7 @@
     },
     "dependencies": {
         "@matter-server/ws-controller": "*",
-        "@matter/main": "0.18.1",
+        "@matter/main": "0.18.2-alpha.0-20261204-cadd436a9",
         "ws": "^8.23.1"
     },
     "devDependencies": {
@@ -38,7 +38,7 @@
         "@types/ws": "^8.18.2"
     },
     "optionalDependencies": {
-        "@matter/nodejs-ble": "0.18.1",
+        "@matter/nodejs-ble": "0.18.2-alpha.0-20261204-cadd436a9",
         "dbus-next": "npm:@jellybrick/dbus-next@^0.10.3"
     },
     "engines": {
