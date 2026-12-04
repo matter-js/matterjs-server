@@ -25,6 +25,7 @@ import {
     relativeMove,
 } from "../util/avsum.js";
 import "./ha-svg-icon.js";
+import { errorText } from "../util/error-text.js";
 
 type MoveMode = "mech" | "digital";
 
@@ -253,7 +254,7 @@ export class AvsumPtzStrip extends LitElement {
                 await dptzRelativeMove(this.client, this.nodeId, this.endpointId, this.activeVideoStreamId, delta);
             }
         } catch (err) {
-            const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+            const msg = errorText(err).toLowerCase();
             if (msg.includes("busy")) {
                 this._toast = "Camera busy";
             } else {
@@ -269,7 +270,7 @@ export class AvsumPtzStrip extends LitElement {
         try {
             await moveToPreset(this.client, this.nodeId, this.endpointId, presetId);
         } catch (err) {
-            const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+            const msg = errorText(err).toLowerCase();
             if (msg.includes("busy")) {
                 this._toast = "Camera busy";
             } else if (msg.includes("not_found")) {

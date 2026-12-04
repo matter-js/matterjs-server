@@ -23,6 +23,7 @@ import { customElement, state } from "lit/decorators.js";
 import "../../../components/ha-svg-icon.js";
 import { showAlertDialog } from "../../../components/dialog-box/show-dialog-box.js";
 import { handleAsync } from "../../../util/async-handler.js";
+import { errorText } from "../../../util/error-text.js";
 import {
     FAST_FORWARD_COMMAND_ID,
     formatDurationMs,
@@ -252,9 +253,9 @@ class MediaPlaybackClusterCommands extends BaseClusterCommands {
     private _failureReporter() {
         const node = this.node;
         const endpoint = this.endpoint;
-        return (err: Error) => {
+        return (err: unknown) => {
             if (!this.isSameContext(node, endpoint)) return;
-            showAlertDialog({ title: "Media Playback command failed", text: err.message }).catch(dialogErr =>
+            showAlertDialog({ title: "Media Playback command failed", text: errorText(err) }).catch(dialogErr =>
                 console.error("Failed to show the MediaPlayback command error", dialogErr),
             );
         };

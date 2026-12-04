@@ -14,6 +14,7 @@
  * - An integration testing tool
  */
 
+import { errorOf } from "@matter/main";
 import { WebSocket } from "ws";
 import {
     BLE_PROXY_PROTOCOL_VERSION,
@@ -261,7 +262,7 @@ export class NobleBleProxyClient {
                 // Handle command from server
                 if ("id" in msg && "command" in msg) {
                     this.#handleCommand(msg as CommandMessage).catch(err =>
-                        error(`Unhandled error in command handler: ${(err as Error).message}`),
+                        error(`Unhandled error in command handler: ${errorOf(err).message}`),
                     );
                 }
             });
@@ -301,7 +302,7 @@ export class NobleBleProxyClient {
                 conn.peripheral
                     .disconnectAsync()
                     .catch(err =>
-                        warn(`[CONN] handle=${handle} disconnect during shutdown failed: ${(err as Error).message}`),
+                        warn(`[CONN] handle=${handle} disconnect during shutdown failed: ${errorOf(err).message}`),
                     );
             }
         }
@@ -390,8 +391,8 @@ export class NobleBleProxyClient {
         try {
             await handler(msg.id, msg.args ?? {});
         } catch (err) {
-            error(`[→ERR] id=${msg.id} ${msg.command} threw: ${(err as Error).message}`);
-            this.#sendError(msg.id, BleProxyErrorCode.InternalError, `${(err as Error).message}`);
+            error(`[→ERR] id=${msg.id} ${msg.command} threw: ${errorOf(err).message}`);
+            this.#sendError(msg.id, BleProxyErrorCode.InternalError, `${errorOf(err).message}`);
         }
     }
 
@@ -413,7 +414,7 @@ export class NobleBleProxyClient {
         try {
             await this.#requestScan(config);
         } catch (err) {
-            this.#sendError(id, BleProxyErrorCode.InternalError, (err as Error).message);
+            this.#sendError(id, BleProxyErrorCode.InternalError, errorOf(err).message);
             return;
         }
         log(
@@ -498,7 +499,7 @@ export class NobleBleProxyClient {
         try {
             await this.#requestScan(undefined);
         } catch (err) {
-            this.#sendError(id, BleProxyErrorCode.InternalError, (err as Error).message);
+            this.#sendError(id, BleProxyErrorCode.InternalError, errorOf(err).message);
             return;
         }
         log("[SCAN] BLE scan stopped");
@@ -585,7 +586,7 @@ export class NobleBleProxyClient {
             );
             this.#sendSuccess(id, { connection_handle: handle, mtu });
         } catch (err) {
-            const reason = disconnectedReason ?? (err as Error).message;
+            const reason = disconnectedReason ?? errorOf(err).message;
             error(`[CONN] handle=${handle} failed: ${reason}`);
             if (this.#connections.has(handle)) {
                 this.#connections.delete(handle);
@@ -597,7 +598,7 @@ export class NobleBleProxyClient {
                         .disconnectAsync()
                         .catch(disconnectErr =>
                             warn(
-                                `[CONN] handle=${handle} cleanup disconnect failed: ${(disconnectErr as Error).message}`,
+                                `[CONN] handle=${handle} cleanup disconnect failed: ${errorOf(disconnectErr).message}`,
                             ),
                         );
                 }
@@ -609,7 +610,7 @@ export class NobleBleProxyClient {
         } finally {
             log(`[SCAN] resuming scan after connect+interview...`);
             await releaseScanPause?.().catch(scanErr =>
-                warn(`[SCAN] failed to resume scanning after connect: ${(scanErr as Error).message}`),
+                warn(`[SCAN] failed to resume scanning after connect: ${errorOf(scanErr).message}`),
             );
         }
     }
@@ -688,7 +689,7 @@ export class NobleBleProxyClient {
                 "discoverServices timed out after 10s",
             );
         } catch (err) {
-            this.#sendError(id, BleProxyErrorCode.DiscoveryFailed, (err as Error).message);
+            this.#sendError(id, BleProxyErrorCode.DiscoveryFailed, errorOf(err).message);
             return;
         }
         for (const service of services) {
@@ -740,7 +741,7 @@ export class NobleBleProxyClient {
                 `discoverCharacteristics(${args.service_uuid}) timed out after 10s`,
             );
         } catch (err) {
-            this.#sendError(id, BleProxyErrorCode.DiscoveryFailed, (err as Error).message);
+            this.#sendError(id, BleProxyErrorCode.DiscoveryFailed, errorOf(err).message);
             return;
         }
         for (const char of characteristics) {
@@ -783,7 +784,7 @@ export class NobleBleProxyClient {
             this.#sendError(
                 id,
                 BleProxyErrorCode.ReadFailed,
-                `read(${args.characteristic_uuid}): ${(err as Error).message}`,
+                `read(${args.characteristic_uuid}): ${errorOf(err).message}`,
             );
             return;
         }
@@ -817,7 +818,7 @@ export class NobleBleProxyClient {
             this.#sendError(
                 id,
                 BleProxyErrorCode.WriteFailed,
-                `write(${args.characteristic_uuid}): ${(err as Error).message}`,
+                `write(${args.characteristic_uuid}): ${errorOf(err).message}`,
             );
             return;
         }
@@ -872,7 +873,7 @@ export class NobleBleProxyClient {
             await char.subscribeAsync();
         } catch (err) {
             char.removeListener("data", onData);
-            this.#sendError(id, BleProxyErrorCode.SubscribeFailed, `subscribe(${uuid}): ${(err as Error).message}`);
+            this.#sendError(id, BleProxyErrorCode.SubscribeFailed, `subscribe(${uuid}): ${errorOf(err).message}`);
             return false;
         }
         conn.subscriptions.set(key, { characteristic: char, onData });
@@ -917,7 +918,7 @@ export class NobleBleProxyClient {
         try {
             await writeChar.writeAsync(value, !withResponse);
         } catch (err) {
-            this.#sendError(id, BleProxyErrorCode.WriteFailed, `write(${args.write_uuid}): ${(err as Error).message}`);
+            this.#sendError(id, BleProxyErrorCode.WriteFailed, `write(${args.write_uuid}): ${errorOf(err).message}`);
             return;
         }
         conn.lastWriteCharacteristic = writeChar;
@@ -969,7 +970,7 @@ export class NobleBleProxyClient {
         try {
             frame = decodeBinaryFrame(new Uint8Array(data));
         } catch (err) {
-            warn(`[←BIN] failed to decode binary frame: ${(err as Error).message}`);
+            warn(`[←BIN] failed to decode binary frame: ${errorOf(err).message}`);
             return;
         }
         log(`[←BIN] opcode=${frame.opcode} handle=${frame.connectionHandle} payload=${frame.payload.length} bytes`);

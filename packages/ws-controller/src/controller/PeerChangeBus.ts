@@ -27,6 +27,21 @@ const logger = Logger.get("PeerChangeBus");
 /** `cluster.attributes` leaves the global attributes out; matter.js keeps them in {@link Global.attributes}. */
 const GLOBAL_ATTRIBUTES: Record<string, { id: AttributeId } | undefined> = { ...Global.attributes };
 
+/**
+ * The attribute id of a changed state property: a schema property name, a global attribute's name, or
+ * the decimal id matter.js reports for an attribute that is not a member of the schema. Undefined for
+ * anything else.
+ */
+export function attributeIdOf(
+    attributes: Record<string, { id: AttributeId } | undefined>,
+    property: string,
+): AttributeId | undefined {
+    if (/^(0|[1-9]\d*)$/.test(property)) {
+        return AttributeId(Number(property));
+    }
+    return attributes[property]?.id ?? GLOBAL_ATTRIBUTES[property]?.id;
+}
+
 export type AttributeChange = {
     path: { endpointId: EndpointNumber; clusterId: ClusterId; attributeId: AttributeId };
     value: unknown;
@@ -231,7 +246,7 @@ export class PeerChangeBus {
         const state = endpoint.stateOf(behavior) as Record<string, unknown>;
 
         for (const property of properties ?? Object.keys(attributes)) {
-            const attributeId = this.#attributeIdOf(attributes, property);
+            const attributeId = attributeIdOf(attributes, property);
             if (attributeId === undefined) {
                 continue;
             }
@@ -240,15 +255,6 @@ export class PeerChangeBus {
                 value: state[property],
             });
         }
-    }
-
-    /** Property names carry the id in the cluster schema; unknown attributes surface as numeric keys. */
-    #attributeIdOf(attributes: Record<string, { id: AttributeId } | undefined>, property: string) {
-        const numeric = parseInt(property, 10);
-        if (!isNaN(numeric)) {
-            return AttributeId(numeric);
-        }
-        return attributes[property]?.id ?? GLOBAL_ATTRIBUTES[property]?.id;
     }
 
     #emitEvent(nodeId: NodeId, change: ChangeNotificationService.EventOccurrence) {

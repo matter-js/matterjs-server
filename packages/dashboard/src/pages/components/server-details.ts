@@ -22,6 +22,7 @@ import { showCommissionNodeDialog } from "../../components/dialogs/commission-no
 import { showFabricLabelDialog } from "../../components/dialogs/fabric-label-dialog/show-fabric-label-dialog.js";
 import "../../components/ha-svg-icon";
 import { handleAsync } from "../../util/async-handler.js";
+import { errorText } from "../../util/error-text.js";
 
 /** `get_fabric_label` was introduced in WebSocket schema 12. */
 const FABRIC_LABEL_MIN_SCHEMA = 12;
@@ -122,7 +123,7 @@ export class ServerDetails extends LitElement {
 
     private _editFabricLabel() {
         showFabricLabelDialog(this.client!, this._fabricLabel ?? "", () => this.#refreshFabricLabel()).catch(err =>
-            showAlertDialog({ title: "Failed to open fabric label editor", text: err.message }),
+            showAlertDialog({ title: "Failed to open fabric label editor", text: errorText(err) }),
         );
     }
 
@@ -149,10 +150,10 @@ export class ServerDetails extends LitElement {
             reader.onload = async () => {
                 try {
                     await this.client?.importTestNode(reader.result?.toString() ?? "");
-                } catch (err: any) {
+                } catch (err) {
                     showAlertDialog({
                         title: "Failed to import test node",
-                        text: err.message,
+                        text: errorText(err),
                     });
                 } finally {
                     fileElem.value = "";

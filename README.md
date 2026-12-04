@@ -9,7 +9,9 @@ as a base and provides a server implementation.
 
 The Open Home Foundation Matter Server software component is a project of the [Open Home Foundation](https://www.openhomefoundation.org/).
 
-The current version of the server supports Matter 1.6.0 and is a drop-in replacement for the Python Matter Server.
+The current version of the server supports Matter 1.6.1 and is a drop-in replacement for the Python Matter Server.
+
+The Open Home Foundation Matter Server is certified by the Connectivity Standards Alliance (CSA). See the [CSA certification listing](https://csa-iot.org/csa_product/open-home-foundation-matter-server/).
 
 This repository consists of multiple packages that are provided in the `packages` directory:
 

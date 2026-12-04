@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Logger, Time } from "@matter/main";
+import { errorOf, Logger, Time } from "@matter/main";
 import { randomBytes } from "node:crypto";
 import { lstat, mkdir, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -217,7 +217,7 @@ export class OtaUploadRegistry implements OtaUploadStaging {
         } catch (error) {
             if (error instanceof ServerError) throw error;
             logger.warn(`Failed to store OTA image for upload ${uploadId}:`, error);
-            throw ServerError.otaUploadError(`Failed to store OTA image: ${this.#sanitize(error)}`, error as Error);
+            throw ServerError.otaUploadError(`Failed to store OTA image: ${this.#sanitize(error)}`, errorOf(error));
         }
 
         // A cached older update for this vendor/product would otherwise shadow the image that was
@@ -309,7 +309,7 @@ export class OtaUploadRegistry implements OtaUploadStaging {
 
     /** Filesystem layout reaches the client through error messages; it has no business knowing it. */
     #sanitize(error: unknown): string {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = errorOf(error).message;
         return message.replaceAll(this.#tempDir, "<staged upload>").replace(ABSOLUTE_PATH, "<path>");
     }
 }

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { UnexpectedDataError } from "@matter/main";
+import { errorOf, UnexpectedDataError } from "@matter/main";
 import {
     ManualPairingCodeCodec,
     ManualPairingData,
@@ -51,9 +51,6 @@ function decodePairingCode<T>(decode: () => T): T {
             );
         }
         const cause = error instanceof Error ? error : undefined;
-        throw ServerError.sdkStackError(
-            `Could not process the pairing code: ${cause?.message ?? String(error)}`,
-            cause,
-        );
+        throw ServerError.sdkStackError(`Could not process the pairing code: ${errorOf(error).message}`, cause);
     }
 }

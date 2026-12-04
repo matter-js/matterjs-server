@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Logger } from "@matter/main";
+import { errorOf, Logger } from "@matter/main";
 import { Status } from "@matter/main/types";
 import { deviceStatusOf } from "../camera/deviceStatus.js";
 
@@ -70,7 +70,7 @@ export async function offerWithClockRetry<T>(args: {
         } catch (error) {
             logger.notice(
                 `Node ${node} refused an offer with turns:/stuns: ICE servers as INVALID_IN_STATE, and pushing time to it failed (${
-                    error instanceof Error ? error.message : String(error)
+                    errorOf(error).message
                 })`,
             );
             throw refusal;
@@ -84,7 +84,7 @@ export async function offerWithClockRetry<T>(args: {
             if (deviceStatusOf(error) !== undefined) throw error;
             logger.notice(
                 `Node ${node}: the offer sent again after the time push failed (${
-                    error instanceof Error ? error.message : String(error)
+                    errorOf(error).message
                 }); reporting the camera's first refusal`,
             );
             throw refusal;

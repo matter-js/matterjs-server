@@ -5,6 +5,7 @@
  */
 
 import { parseBigIntAwareJson } from "@matter-server/ws-client";
+import { errorText } from "../../../util/error-text.js";
 
 export type ParsedPayload = { ok: true; value: unknown } | { ok: false; error: string };
 
@@ -22,7 +23,7 @@ export function parseJsonPayload(text: string): ParsedPayload {
     try {
         return { ok: true, value: parseBigIntAwareJson(trimmed) };
     } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+        return { ok: false, error: errorText(err) };
     }
 }
 

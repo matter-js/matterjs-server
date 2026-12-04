@@ -13,6 +13,7 @@ import type { MatterClient } from "@matter-server/ws-client";
 import { html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { handleAsync } from "../../../util/async-handler.js";
+import { errorText } from "../../../util/error-text.js";
 import { labelLengthError } from "../../../util/label-length.js";
 import { onEnter } from "../../../util/on-enter.js";
 import { preventDefault } from "../../../util/prevent_default.js";
@@ -106,7 +107,7 @@ export class FabricLabelDialog extends LitElement {
             this.onSaved?.();
         } catch (error) {
             this._saving = false;
-            const errorMessage = error instanceof Error ? error.message : String(error);
+            const errorMessage = errorText(error);
             showAlertDialog({
                 title: "Failed to set fabric label",
                 text: errorMessage,

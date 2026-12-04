@@ -48,6 +48,37 @@ const SENSITIVE_FIELDS = new Set([
 ]);
 
 /**
+ * Field names whose value is a secret wherever it appears in a command response: the response
+ * fields `@matter/model` marks secret.
+ *
+ * - Thread network key: `dataset` (Thread Border Router Management `DatasetResponse`) and
+ *   `operationalDataset` (Thread Network Directory `OperationalDatasetResponse`).
+ * - Wi-Fi: `passphrase` (Wi-Fi Network Management `NetworkPassphraseResponse`).
+ * - PINs: `pinCode` (Content Control `ResetPinResponse`) and `setupPin` (Account Login
+ *   `GetSetupPinResponse`).
+ * - Group keys: `epochKey0`-`2` (Group Key Management `KeySetReadResponse`), which the server must
+ *   answer as null (Matter 1.6.1 §11.2.7.2). A null is logged as null, so a device that sends a key
+ *   is told apart from one that follows the specification.
+ * - `pakePasscodeVerifier` (Commissioner Control `ReverseOpenCommissioningWindow`), which opens a
+ *   commissioning window by itself.
+ *
+ * Unlike the request list {@link SENSITIVE_FIELDS}, `credentials` (a Door Lock user's
+ * `{ credentialType, credentialIndex }` list) and `credentialData` (an Aliro public key in
+ * `GetCredentialStatusResponse`, Matter 1.6.1 §5.2.10.23.6) stay readable.
+ */
+const RESPONSE_SENSITIVE_FIELDS = new Set([
+    "dataset",
+    "operationaldataset",
+    "passphrase",
+    "pincode",
+    "setuppin",
+    "epochkey0",
+    "epochkey1",
+    "epochkey2",
+    "pakepasscodeverifier",
+]);
+
+/**
  * The secret members of an ICE server (`ICEServerStruct` §11.4.5.3.2, §11.4.5.3.3; webrtc-pc §4.6.2).
  *
  * Masked only directly on an entry of {@link ICE_SERVER_LIST_FIELD}: Door Lock also uses `credential`,
@@ -122,6 +153,12 @@ function commandMember(key: string, value: unknown, iceServer: boolean): unknown
     return webRtcMember(key, value, iceServer);
 }
 
+/** Every masking this module does to what a server sends: a response's secrets and the WebRTC ones. */
+function responseMember(key: string, value: unknown, iceServer: boolean): unknown {
+    if (value !== null && RESPONSE_SENSITIVE_FIELDS.has(normalize(key))) return "[redacted]";
+    return webRtcMember(key, value, iceServer);
+}
+
 /** For a walk that judges nothing by the value alone. */
 function keepAnyValue(): unknown {
     return DESCEND;
@@ -187,8 +224,11 @@ function redactValue(value: unknown, depth: number, rules: LogRules, iceServer: 
 /** A request's `args`: the field-name list, the WebRTC secrets, and a caller's structure bounded. */
 const COMMAND_RULES: LogRules = { member: commandMember, value: keepAnyValue, beyondDepth: "mask" };
 
-/** An incoming message: the WebRTC secrets, and bulk content stated by its length. */
-const INCOMING_RULES: LogRules = { member: webRtcMember, value: bulkValue, beyondDepth: "keep" };
+/** An incoming message: the response secrets, the WebRTC secrets, and bulk content stated by its length. */
+const INCOMING_RULES: LogRules = { member: responseMember, value: bulkValue, beyondDepth: "keep" };
+
+/** A command's result as the server logs it: the response and WebRTC secrets, everything else in full. */
+const RESULT_RULES: LogRules = { member: responseMember, value: keepAnyValue, beyondDepth: "keep" };
 
 /**
  * The message as it may be logged: `message` itself when it carries no secret, otherwise a copy with
@@ -204,9 +244,17 @@ export function redactSensitiveCommandFields(message: unknown): unknown {
 }
 
 /**
- * An incoming message as a client may log it: WebRTC session secrets masked and long strings stated
- * by their length, or `message` itself when it carries neither. Rules key on position and value, not
- * on the command, because a response names only its `message_id`.
+ * A command's result as the server may log it: the fields of {@link RESPONSE_SENSITIVE_FIELDS} and
+ * the WebRTC session secrets masked down to {@link MAX_DEPTH}, or `result` itself when it carries none.
+ */
+export function redactCommandResult(result: unknown): unknown {
+    return redactValue(result, 0, RESULT_RULES, false);
+}
+
+/**
+ * An incoming message as a client may log it: response and WebRTC session secrets masked and long
+ * strings stated by their length, or `message` itself when it carries none of them. Rules key on
+ * position and value, not on the command, because a response names only its `message_id`.
  */
 export function redactIncomingMessage(message: unknown): unknown {
     return redactValue(message, 0, INCOMING_RULES, false);
