@@ -7,6 +7,7 @@
 import {
     commodityTariffInfo,
     formatMinutesOfDay,
+    formatPowerThreshold,
     formatPrice,
     type CurrencyInfo,
 } from "../src/util/commodity-tariff.js";
@@ -102,6 +103,15 @@ describe("commodity tariff util", () => {
         });
         it("is absent for a money value no number can hold exactly", () => {
             expect(formatPrice(9_007_199_254_740_993n, EUR)).to.equal(undefined);
+        });
+    });
+
+    describe("formatPowerThreshold", () => {
+        it("renders watts below 10,000", () => {
+            expect(formatPowerThreshold(3000, "W")).to.equal("3000 W");
+        });
+        it("switches to kilo past 10,000", () => {
+            expect(formatPowerThreshold(12_000, "VA")).to.equal("12.00 kVA");
         });
     });
 
@@ -204,6 +214,38 @@ describe("commodity tariff util", () => {
             );
             expect(info.tariffInfo?.currency).to.equal(undefined);
             expect(info.currentComponent?.price?.amount).to.equal(undefined);
+        });
+
+        it("decodes friendlyCredit, auxiliaryLoad, peakPeriod, powerThreshold and predicted", () => {
+            const component = {
+                "0": 300,
+                "2": true, // friendlyCredit
+                "3": { "0": 1, "1": 0 }, // auxiliaryLoad: switch 1 required Off
+                "4": { "0": 3, "1": 42 }, // peakPeriod: High severity, period 42
+                "5": { "0": 6_000_000, "1": 9_000_000, "2": 0 }, // powerThreshold: 6kW / 9kVA, Contract
+                "6": 100,
+                "8": true, // predicted
+            };
+            const info = commodityTariffInfo({ ...TARIFF_ATTRS, "1/1792/15": [component] }, 1);
+            const current = info.currentComponent;
+            expect(current?.friendlyCredit).to.equal(true);
+            expect(current?.predicted).to.equal(true);
+            expect(current?.auxiliaryLoad).to.deep.equal({ number: 1, requiredState: "Off" });
+            expect(current?.peakPeriod).to.deep.equal({ severity: "High", peakPeriod: 42 });
+            expect(current?.powerThreshold).to.deep.equal({
+                powerThreshold: 6000,
+                apparentPowerThreshold: 9000,
+                source: "Contract",
+            });
+        });
+
+        it("omits friendlyCredit, auxiliaryLoad, peakPeriod and powerThreshold when the device doesn't report them", () => {
+            const info = commodityTariffInfo(TARIFF_ATTRS, 1);
+            const current = info.currentComponent;
+            expect(current?.friendlyCredit).to.equal(undefined);
+            expect(current?.auxiliaryLoad).to.equal(undefined);
+            expect(current?.peakPeriod).to.equal(undefined);
+            expect(current?.powerThreshold).to.equal(undefined);
         });
 
         it("prefers the priced entry of CurrentTariffComponents", () => {
