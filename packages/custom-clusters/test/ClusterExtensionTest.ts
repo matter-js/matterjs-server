@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Thermostat } from "@matter/main/clusters/thermostat";
 import { WindowCovering } from "@matter/main/clusters/window-covering";
 import { ClusterModel, CommandModel, Matter, SchemaImplementationError } from "@matter/main/model";
 import { ClusterType, TlvOfModel } from "@matter/main/types";
@@ -47,6 +48,35 @@ describe("clusterExtension", () => {
                 [0x15340003, "WagoSlatRotationTime", "uint32", "O", true],
                 [0x15340004, "WagoManualMode", "bool", "O", true],
                 [0x15340005, "WagoBlindType", "uint8", "O", true],
+            ]);
+        });
+
+        it("adds the Apple Adaptive Temperature attributes to the Thermostat cluster as optional attributes", () => {
+            const thermostat = Matter.clusters(Thermostat.id);
+
+            const attributes = thermostat?.attributes.filter(attribute => attribute.name.startsWith("Apple"));
+
+            expect(
+                attributes?.map(attribute => [
+                    attribute.id,
+                    attribute.name,
+                    attribute.type,
+                    `${attribute.conformance}`,
+                    attribute.writable,
+                ]),
+            ).to.deep.equal([
+                [0x13490002, "AppleAdaptiveTemperatureEnabled", "bool", "O", true],
+                [0x13490009, "AppleScheduledPresetHandle", "octstr", "O", false],
+                [0x1349000a, "AppleNextScheduledPresetHandle", "octstr", "O", false],
+                [0x1349000b, "AppleScheduledPresetHoldExpiry", "epoch-s", "O", false],
+                [0x1349000c, "AppleManualHoldState", "epoch-s", "O", false],
+                [0x1349000d, "AppleAdaptiveTemperatureVersion", "uint8", "O", false],
+                [0x1349000e, "AppleAutoResumeToSchedule", "bool", "O", true],
+                [0x1349000f, "AppleScheduledPresetScenario", "uint8", "O", false],
+                [0x13490010, "ApplePresetParticipationList", "list", "O", true],
+                [0x13490011, "AppleAdaptiveTemperatureState", "struct", "O", true],
+                [0x13490012, "AppleAttr0012", "bool", "O", true],
+                [0x13490013, "AppleAttr0013", "bool", "O", true],
             ]);
         });
     });
