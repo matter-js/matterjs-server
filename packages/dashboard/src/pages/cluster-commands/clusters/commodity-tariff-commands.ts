@@ -10,6 +10,7 @@ import {
     COMMODITY_TARIFF_CLUSTER_ID,
     commodityTariffInfo,
     formatMinutesOfDay,
+    formatPowerThreshold,
     type ScheduleRow,
     type TariffComponentInfo,
     type TariffRange,
@@ -97,7 +98,42 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                 <span class="text">${text}${amount ? html` — ${amount}` : nothing}</span>
                 <span class="range">${rangeText}</span>
             </div>
+            ${this._renderComponentDetails(component)}
         `;
+    }
+
+    private _renderComponentDetails(component: TariffComponentInfo | undefined): TemplateResult | typeof nothing {
+        if (!component) return nothing;
+        const badges = new Array<TemplateResult>();
+        if (component.predicted) badges.push(html`<span class="badge">Predicted</span>`);
+        if (component.friendlyCredit) badges.push(html`<span class="badge">Friendly credit</span>`);
+        if (component.threshold !== undefined) {
+            badges.push(html`<span class="badge">Threshold ${component.threshold}</span>`);
+        }
+        if (component.auxiliaryLoad) {
+            badges.push(
+                html`<span class="badge"
+                    >Aux load ${component.auxiliaryLoad.number}: ${component.auxiliaryLoad.requiredState}</span
+                >`,
+            );
+        }
+        if (component.peakPeriod) {
+            badges.push(
+                html`<span class="badge"
+                    >Peak ${component.peakPeriod.peakPeriod}: ${component.peakPeriod.severity}</span
+                >`,
+            );
+        }
+        if (component.powerThreshold) {
+            const { powerThreshold, apparentPowerThreshold, source } = component.powerThreshold;
+            const parts = new Array<string>();
+            if (powerThreshold !== undefined) parts.push(formatPowerThreshold(powerThreshold, "W"));
+            if (apparentPowerThreshold !== undefined) parts.push(formatPowerThreshold(apparentPowerThreshold, "VA"));
+            if (source !== undefined) parts.push(source);
+            if (parts.length > 0) badges.push(html`<span class="badge">Power threshold ${parts.join(", ")}</span>`);
+        }
+        if (badges.length === 0) return nothing;
+        return html`<div class="component-badges">${badges}</div>`;
     }
 
     private _renderSchedule(
@@ -172,6 +208,20 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
             .tariff-row .range {
                 color: var(--text-color, rgba(0, 0, 0, 0.6));
                 font-weight: 400;
+            }
+            .component-badges {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+                margin: 0 0 4px 48px;
+            }
+            .component-badges .badge {
+                font-size: 12px;
+                font-weight: 400;
+                color: var(--md-sys-color-on-surface-variant);
+                background: var(--md-sys-color-surface-variant);
+                border-radius: 4px;
+                padding: 2px 6px;
             }
             details.schedule {
                 margin-bottom: 12px;

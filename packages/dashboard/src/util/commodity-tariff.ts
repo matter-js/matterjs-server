@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { tagField as field, toNumber, toText } from "./attribute-shapes.js";
+import { tagField as field, toBoolean, toNumber, toText } from "./attribute-shapes.js";
 
 export const COMMODITY_TARIFF_CLUSTER_ID = 1792;
 
@@ -45,6 +45,12 @@ const BLOCK_MODE_DESCRIPTIONS: Record<number, string> = {
     2: "Price tiers apply separately to usage during each tariff component's own active period.",
 };
 const DAY_TYPE_NAMES: Record<number, string> = { 0: "Standard", 1: "Holiday", 2: "Dynamic", 3: "Event" };
+/** AuxiliaryLoadSettingEnum per Matter 1.6 §9.12.5.3. */
+const AUX_LOAD_SETTING_NAMES: Record<number, string> = { 0: "Off", 1: "On", 2: "None" };
+/** PeakPeriodSeverityEnum per Matter 1.6 §9.12.5.4. */
+const PEAK_SEVERITY_NAMES: Record<number, string> = { 0: "Unused", 1: "Low", 2: "Medium", 3: "High" };
+/** PowerThresholdSourceEnum per Matter 1.6 §9.1.4. */
+const POWER_THRESHOLD_SOURCE_NAMES: Record<number, string> = { 0: "Contract", 1: "Regulator", 2: "Equipment" };
 const TARIFF_PRICE_TYPE_NAMES: Record<number, string> = {
     0: "Standard",
     1: "Critical Peak",
@@ -78,11 +84,34 @@ export interface TariffPriceInfo {
     priceLevel?: number;
 }
 
+export interface AuxiliaryLoadInfo {
+    number: number;
+    requiredState: string;
+}
+
+export interface PeakPeriodInfo {
+    severity: string;
+    peakPeriod: number;
+}
+
+export interface PowerThresholdInfo {
+    /** Watts; undefined when the device omits it. */
+    powerThreshold?: number;
+    /** Volt-amperes; undefined when the device omits it. */
+    apparentPowerThreshold?: number;
+    source?: string;
+}
+
 export interface TariffComponentInfo {
     id: number;
     label?: string;
     price?: TariffPriceInfo;
     threshold?: number;
+    friendlyCredit?: boolean;
+    auxiliaryLoad?: AuxiliaryLoadInfo;
+    peakPeriod?: PeakPeriodInfo;
+    powerThreshold?: PowerThresholdInfo;
+    predicted?: boolean;
 }
 
 export interface DayEntryInfo {
@@ -174,6 +203,12 @@ export function formatPrice(price: unknown, currency: CurrencyInfo | undefined):
     return currency.symbol ? `${amount} ${currency.symbol}` : `${amount} (ISO 4217 #${currency.code})`;
 }
 
+/** Formats watts/volt-amperes, switching to kilo past 10,000 where the extra digits stop carrying meaning. */
+export function formatPowerThreshold(value: number, unit: "W" | "VA"): string {
+    if (Math.abs(value) >= 10_000) return `${(value / 1000).toFixed(2)} k${unit}`;
+    return `${Number(value.toFixed(1))} ${unit}`;
+}
+
 function decodeTariffInfo(value: unknown): TariffInfo | undefined {
     const blockMode = toNumber(field(value, 3));
     const present = [0, 1, 2].some(tag => field(value, tag) !== undefined) || blockMode !== undefined;
@@ -198,6 +233,31 @@ function decodeTariffPrice(value: unknown, currency: CurrencyInfo | undefined): 
     };
 }
 
+function decodeAuxiliaryLoad(value: unknown): AuxiliaryLoadInfo | undefined {
+    const number = toNumber(field(value, 0));
+    if (number === undefined) return undefined;
+    return { number, requiredState: enumName(field(value, 1), AUX_LOAD_SETTING_NAMES) ?? "Unknown" };
+}
+
+function decodePeakPeriod(value: unknown): PeakPeriodInfo | undefined {
+    const peakPeriod = toNumber(field(value, 1));
+    if (peakPeriod === undefined) return undefined;
+    return { severity: enumName(field(value, 0), PEAK_SEVERITY_NAMES) ?? "Unknown", peakPeriod };
+}
+
+/** Globals.PowerThresholdStruct fields are milli-watts/milli-volt-amperes; the dashboard works in W/VA. */
+function decodePowerThreshold(value: unknown): PowerThresholdInfo | undefined {
+    const powerThreshold = toNumber(field(value, 0));
+    const apparentPowerThreshold = toNumber(field(value, 1));
+    const source = enumName(field(value, 2), POWER_THRESHOLD_SOURCE_NAMES);
+    if (powerThreshold === undefined && apparentPowerThreshold === undefined && source === undefined) return undefined;
+    return {
+        powerThreshold: powerThreshold !== undefined ? powerThreshold / 1000 : undefined,
+        apparentPowerThreshold: apparentPowerThreshold !== undefined ? apparentPowerThreshold / 1000 : undefined,
+        source,
+    };
+}
+
 function decodeTariffComponent(value: unknown, currency: CurrencyInfo | undefined): TariffComponentInfo | undefined {
     const id = toNumber(field(value, 0));
     if (id === undefined) return undefined;
@@ -206,6 +266,11 @@ function decodeTariffComponent(value: unknown, currency: CurrencyInfo | undefine
         label: toText(field(value, 7)),
         price: decodeTariffPrice(field(value, 1), currency),
         threshold: toNumber(field(value, 6)),
+        friendlyCredit: toBoolean(field(value, 2)),
+        auxiliaryLoad: decodeAuxiliaryLoad(field(value, 3)),
+        peakPeriod: decodePeakPeriod(field(value, 4)),
+        powerThreshold: decodePowerThreshold(field(value, 5)),
+        predicted: toBoolean(field(value, 8)),
     };
 }
 
