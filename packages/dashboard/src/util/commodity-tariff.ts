@@ -5,6 +5,7 @@
  */
 
 import { tagField as field, toBoolean, toNumber, toText } from "./attribute-shapes.js";
+import { MATTER_EPOCH_OFFSET_SECONDS } from "./time.js";
 
 export const COMMODITY_TARIFF_CLUSTER_ID = 1792;
 
@@ -12,6 +13,8 @@ const ATTR_TARIFF_INFO = 0;
 const ATTR_TARIFF_UNIT = 1;
 const ATTR_START_DATE = 2;
 const ATTR_DAY_ENTRIES = 3;
+const ATTR_DAY_PATTERNS = 4;
+const ATTR_CALENDAR_PERIODS = 5;
 const ATTR_CURRENT_DAY = 7;
 const ATTR_NEXT_DAY = 8;
 const ATTR_CURRENT_DAY_ENTRY = 9;
@@ -118,6 +121,19 @@ export interface DayEntryInfo {
     id: number;
     startMinutes: number;
     durationMinutes?: number;
+}
+
+export interface DayPatternInfo {
+    id: number;
+    /** DayPatternDayOfWeekBitmap: bit 0 = Sunday … bit 6 = Saturday, matching Date#getDay(). 0 means rotating. */
+    daysOfWeek: number;
+    dayEntryIds: number[];
+}
+
+export interface CalendarPeriodInfo {
+    /** Matter epoch-s the period starts at; undefined ("null" on the wire) means it is active from the start. */
+    startDate?: number;
+    dayPatternIds: number[];
 }
 
 export interface TariffPeriodInfo {
@@ -293,6 +309,29 @@ function decodeDayEntries(value: unknown): DayEntryInfo[] {
     return Array.isArray(value) ? value.map(decodeDayEntry).filter((e): e is DayEntryInfo => e !== undefined) : [];
 }
 
+function decodeDayPattern(value: unknown): DayPatternInfo | undefined {
+    const id = toNumber(field(value, 0));
+    if (id === undefined) return undefined;
+    return { id, daysOfWeek: toNumber(field(value, 1)) ?? 0, dayEntryIds: numberList(field(value, 2)) };
+}
+
+function decodeDayPatterns(value: unknown): DayPatternInfo[] {
+    return Array.isArray(value) ? value.map(decodeDayPattern).filter((p): p is DayPatternInfo => p !== undefined) : [];
+}
+
+function decodeCalendarPeriod(value: unknown): CalendarPeriodInfo | undefined {
+    const dayPatternIds = numberList(field(value, 1));
+    const startDate = toNumber(field(value, 0));
+    if (dayPatternIds.length === 0 && startDate === undefined) return undefined;
+    return { startDate, dayPatternIds };
+}
+
+function decodeCalendarPeriods(value: unknown): CalendarPeriodInfo[] {
+    return Array.isArray(value)
+        ? value.map(decodeCalendarPeriod).filter((p): p is CalendarPeriodInfo => p !== undefined)
+        : [];
+}
+
 function decodeTariffPeriods(value: unknown): TariffPeriodInfo[] {
     return Array.isArray(value)
         ? value.map((entry, index) => ({
@@ -310,6 +349,59 @@ function decodeDay(value: unknown): DayInfo | undefined {
     const dayType = enumName(field(value, 1), DAY_TYPE_NAMES);
     if (dayEntryIds.length === 0 && date === undefined && dayType === undefined) return undefined;
     return { date, dayType, dayEntryIds };
+}
+
+function localMidnightMatterEpoch(localDate: Date): number {
+    const midnight = new Date(localDate.getFullYear(), localDate.getMonth(), localDate.getDate());
+    return Math.floor(midnight.getTime() / 1000) - MATTER_EPOCH_OFFSET_SECONDS;
+}
+
+function addDays(localDate: Date, days: number): Date {
+    const result = new Date(localDate);
+    result.setDate(result.getDate() + days);
+    return result;
+}
+
+/** The first DayPattern referenced by `dayPatternIds` whose DaysOfWeek bitmap covers `dayOfWeek` (Date#getDay()). */
+function dayPatternFor(
+    dayOfWeek: number,
+    dayPatterns: DayPatternInfo[],
+    dayPatternIds: number[],
+): DayPatternInfo | undefined {
+    for (const id of dayPatternIds) {
+        const pattern = dayPatterns.find(candidate => candidate.id === id);
+        if (pattern && (pattern.daysOfWeek & (1 << dayOfWeek)) !== 0) return pattern;
+    }
+    return undefined;
+}
+
+/** CalendarPeriods are ordered by StartDate; the active one is the last whose start has already passed (or is null/immediate). */
+function activeCalendarPeriod(
+    calendarPeriods: CalendarPeriodInfo[],
+    atEpochSeconds: number,
+): CalendarPeriodInfo | undefined {
+    let active: CalendarPeriodInfo | undefined;
+    for (const period of calendarPeriods) {
+        if (period.startDate === undefined || period.startDate <= atEpochSeconds) active = period;
+    }
+    return active;
+}
+
+/**
+ * Resolves a calendar day (CalendarPeriods + DayPatterns) the way CurrentDay/NextDay would report it, for devices
+ * that only publish the static calendar and never populate the optional "current" snapshot attributes. A rotating
+ * day pattern (every DaysOfWeek bit clear) isn't resolved: the wire data carries no reference point for where the
+ * rotation starts.
+ */
+function resolveCalendarDay(
+    atLocalDate: Date,
+    calendarPeriods: CalendarPeriodInfo[],
+    dayPatterns: DayPatternInfo[],
+): DayInfo | undefined {
+    const period = activeCalendarPeriod(calendarPeriods, localMidnightMatterEpoch(atLocalDate));
+    if (!period) return undefined;
+    const pattern = dayPatternFor(atLocalDate.getDay(), dayPatterns, period.dayPatternIds);
+    return pattern ? { dayEntryIds: pattern.dayEntryIds } : undefined;
 }
 
 /** The day's entries in time order; ids the DayEntries attribute doesn't describe are dropped. */
@@ -387,6 +479,15 @@ function findSlot(timeline: TimelineSlot[], entryId: number, afterPosition: numb
     return timeline.findIndex((slot, position) => position > afterPosition && slot.entryId === entryId);
 }
 
+/** The last slot that has already started as of `minutes` into the timeline's first day, or -1 before the first one. */
+function timelineIndexAt(timeline: TimelineSlot[], minutes: number): number {
+    let index = -1;
+    timeline.forEach((slot, position) => {
+        if (slot.startMinutes <= minutes) index = position;
+    });
+    return index;
+}
+
 /**
  * Epoch seconds at which the period starting at `position` gives way to another one, or undefined when the
  * timeline doesn't reach that far. Offsets are wall-clock minutes, so a DST change inside the range shifts
@@ -437,11 +538,21 @@ export function formatMinutesOfDay(minutes: number): string {
     return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
 }
 
-export function commodityTariffInfo(attributes: Record<string, unknown>, endpoint: number): CommodityTariffInfo {
+/**
+ * Decodes the CommodityTariff cluster. `now` drives the CalendarPeriods/DayPatterns fallback below; it defaults to
+ * the real clock and only needs overriding in tests.
+ */
+export function commodityTariffInfo(
+    attributes: Record<string, unknown>,
+    endpoint: number,
+    now: Date = new Date(),
+): CommodityTariffInfo {
     const featureMap = attr(attributes, endpoint, ATTR_FEATURE_MAP);
     const tariffInfo = decodeTariffInfo(attr(attributes, endpoint, ATTR_TARIFF_INFO));
     const currency = tariffInfo?.currency;
     const dayEntries = decodeDayEntries(attr(attributes, endpoint, ATTR_DAY_ENTRIES));
+    const dayPatterns = decodeDayPatterns(attr(attributes, endpoint, ATTR_DAY_PATTERNS));
+    const calendarPeriods = decodeCalendarPeriods(attr(attributes, endpoint, ATTR_CALENDAR_PERIODS));
     const tariffPeriods = decodeTariffPeriods(attr(attributes, endpoint, ATTR_TARIFF_PERIODS));
     const tariffComponents = decodeTariffComponents(attr(attributes, endpoint, ATTR_TARIFF_COMPONENTS), currency);
     const currentComponents = decodeTariffComponents(
@@ -449,24 +560,60 @@ export function commodityTariffInfo(attributes: Record<string, unknown>, endpoin
         currency,
     );
     const nextComponents = decodeTariffComponents(attr(attributes, endpoint, ATTR_NEXT_TARIFF_COMPONENTS), currency);
-    const today = decodeDay(attr(attributes, endpoint, ATTR_CURRENT_DAY));
-    const tomorrow = decodeDay(attr(attributes, endpoint, ATTR_NEXT_DAY));
+    // CurrentDay/NextDay are optional; devices that only publish the static calendar leave them null.
+    const today =
+        decodeDay(attr(attributes, endpoint, ATTR_CURRENT_DAY)) ??
+        resolveCalendarDay(now, calendarPeriods, dayPatterns);
+    const tomorrow =
+        decodeDay(attr(attributes, endpoint, ATTR_NEXT_DAY)) ??
+        resolveCalendarDay(addDays(now, 1), calendarPeriods, dayPatterns);
 
     const timeline = buildTimeline([today, tomorrow], dayEntries, tariffPeriods);
+    const minutesNow = now.getHours() * 60 + now.getMinutes();
     const currentDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_CURRENT_DAY_ENTRY));
-    const currentPosition = currentDayEntry !== undefined ? findSlot(timeline, currentDayEntry.id, -1) : -1;
+    // Without a reported CurrentDayEntry, the clock against the resolved calendar day stands in for it.
+    const currentPosition =
+        currentDayEntry !== undefined
+            ? findSlot(timeline, currentDayEntry.id, -1)
+            : timelineIndexAt(timeline, minutesNow);
     const nextDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_NEXT_DAY_ENTRY));
-    const nextPosition = nextDayEntry !== undefined ? findSlot(timeline, nextDayEntry.id, currentPosition) : -1;
-    const currentDayEntryDate = toNumber(attr(attributes, endpoint, ATTR_CURRENT_DAY_ENTRY_DATE));
-    const nextDayEntryDate = toNumber(attr(attributes, endpoint, ATTR_NEXT_DAY_ENTRY_DATE));
+    const nextPosition =
+        nextDayEntry !== undefined
+            ? findSlot(timeline, nextDayEntry.id, currentPosition)
+            : currentDayEntry === undefined && currentPosition >= 0 && currentPosition + 1 < timeline.length
+              ? currentPosition + 1
+              : -1;
+    const currentDayEntryDate =
+        toNumber(attr(attributes, endpoint, ATTR_CURRENT_DAY_ENTRY_DATE)) ??
+        (currentDayEntry === undefined && currentPosition >= 0
+            ? localMidnightMatterEpoch(now) + timeline[currentPosition].startMinutes * 60
+            : undefined);
+    const nextDayEntryDate =
+        toNumber(attr(attributes, endpoint, ATTR_NEXT_DAY_ENTRY_DATE)) ??
+        (currentDayEntry === undefined && nextDayEntry === undefined && nextPosition >= 0
+            ? localMidnightMatterEpoch(now) + timeline[nextPosition].startMinutes * 60
+            : undefined);
+
+    // CurrentTariffComponents/NextTariffComponents are likewise optional; fall back to resolving the same way
+    // buildDailySchedule does for every other row, from the day entry the clock/calendar fallback landed on.
+    const currentComponent =
+        pickPricedComponent(currentComponents) ??
+        (currentPosition >= 0
+            ? resolveComponent(periodsOf(timeline[currentPosition].entryId, tariffPeriods), tariffComponents)
+            : undefined);
+    const nextComponent =
+        pickPricedComponent(nextComponents) ??
+        (nextPosition >= 0
+            ? resolveComponent(periodsOf(timeline[nextPosition].entryId, tariffPeriods), tariffComponents)
+            : undefined);
 
     return {
         supported: toNumber(featureMap) !== undefined,
         tariffInfo,
         tariffUnit: enumName(attr(attributes, endpoint, ATTR_TARIFF_UNIT), TARIFF_UNIT_NAMES),
         startDate: toNumber(attr(attributes, endpoint, ATTR_START_DATE)),
-        currentComponent: pickPricedComponent(currentComponents),
-        nextComponent: pickPricedComponent(nextComponents),
+        currentComponent,
+        nextComponent,
         currentRange:
             currentDayEntryDate !== undefined
                 ? { start: currentDayEntryDate, end: rangeEnd(currentDayEntryDate, timeline, currentPosition) }

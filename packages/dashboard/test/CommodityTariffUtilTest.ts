@@ -407,4 +407,115 @@ describe("commodity tariff util", () => {
             expect(info.todaySchedule).to.have.lengthOf(4);
         });
     });
+
+    /**
+     * A real LiXee_MatterBridge (French Linky "Heures Creuses / Heures Pleines" tariff) read live on 2026-12-05:
+     * it reports DayEntries/DayPatterns/CalendarPeriods/TariffComponents/TariffPeriods but leaves CurrentDay,
+     * NextDay, CurrentDayEntry(Date), NextDayEntry(Date), CurrentTariffComponents and NextTariffComponents null.
+     * Before the CalendarPeriods/DayPatterns fallback, this meant an empty "Now"/"Next" line and an empty
+     * schedule table even though the device fully describes its calendar.
+     */
+    describe("commodityTariffInfo - CalendarPeriods/DayPatterns fallback", () => {
+        const LIXEE_DAY_ENTRIES = [
+            { "0": 1, "1": 0, "2": 360 }, // 00:00-06:00
+            { "0": 2, "1": 360, "2": 155 }, // 06:00-08:35
+            { "0": 3, "1": 515, "2": 205 }, // 08:35-12:00
+            { "0": 4, "1": 720, "2": 26 }, // 12:00-12:26
+            { "0": 5, "1": 746, "2": 149 }, // 12:26-14:55
+            { "0": 6, "1": 895, "2": 65 }, // 14:55-16:00
+            { "0": 7, "1": 960, "2": 55 }, // 16:00-16:55
+            { "0": 8, "1": 1015, "2": 305 }, // 16:55-22:00
+            { "0": 9, "1": 1320, "2": 120 }, // 22:00-24:00
+        ];
+        const LIXEE_ATTRS: Record<string, unknown> = {
+            "2/1792/0": {
+                "0": "Heures Creuses / Heures Pleines",
+                "1": null,
+                "2": { "0": 978, "1": 4 },
+                "3": 0,
+            },
+            "2/1792/1": 0, // TariffUnit kWh
+            "2/1792/2": 849_794_806, // StartDate
+            "2/1792/3": LIXEE_DAY_ENTRIES,
+            "2/1792/4": [{ "0": 1, "1": 127, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] }], // every day of the week
+            "2/1792/5": [{ "0": 849_794_806, "1": [1] }],
+            "2/1792/6": null,
+            "2/1792/7": null, // CurrentDay
+            "2/1792/8": null, // NextDay
+            "2/1792/9": null, // CurrentDayEntry
+            "2/1792/10": null, // CurrentDayEntryDate
+            "2/1792/11": null, // NextDayEntry
+            "2/1792/12": null, // NextDayEntryDate
+            "2/1792/13": [
+                { "0": 1, "1": { "0": 0, "1": 1387 }, "6": null, "7": "Heures Creuses" },
+                { "0": 2, "1": { "0": 0, "1": 1807 }, "6": null, "7": "Heures Pleines" },
+            ],
+            "2/1792/14": [
+                { "0": "Heures Creuses", "1": [2, 4, 6, 8], "2": [1] },
+                { "0": "Heures Pleines", "1": [1, 3, 5, 7, 9], "2": [2] },
+            ],
+            "2/1792/15": null, // CurrentTariffComponents
+            "2/1792/16": null, // NextTariffComponents
+            "2/1792/65532": 1, // FeatureMap: PRICE only
+        };
+
+        it("resolves today's schedule from DayPatterns/CalendarPeriods when CurrentDay is null", () => {
+            const info = commodityTariffInfo(LIXEE_ATTRS, 2, new Date(2026, 11, 10, 10, 0, 0));
+            expect(info.todaySchedule.map(row => [row.startMinutes, row.endMinutes, row.price?.amount])).to.deep.equal([
+                [0, 360, "0.1807 €"],
+                [360, 515, "0.1387 €"],
+                [515, 720, "0.1807 €"],
+                [720, 746, "0.1387 €"],
+                [746, 895, "0.1807 €"],
+                [895, 960, "0.1387 €"],
+                [960, 1015, "0.1807 €"],
+                [1015, 1320, "0.1387 €"],
+                [1320, 1440, "0.1807 €"],
+            ]);
+        });
+
+        it("picks the current and next component from the clock when CurrentDayEntry is null", () => {
+            // 10:00 falls in entry 3 (08:35-12:00, "Heures Pleines"); entry 4 (12:00, "Heures Creuses") is next.
+            const info = commodityTariffInfo(LIXEE_ATTRS, 2, new Date(2026, 11, 10, 10, 0, 0));
+            expect(info.currentComponent?.label).to.equal("Heures Pleines");
+            expect(info.currentComponent?.price?.amount).to.equal("0.1807 €");
+            expect(info.nextComponent?.label).to.equal("Heures Creuses");
+            expect(info.nextComponent?.price?.amount).to.equal("0.1387 €");
+        });
+
+        it("rolls the next component onto tomorrow when the clock is in today's last entry", () => {
+            // 23:00 falls in entry 9 (22:00-24:00); tomorrow's first entry (00:00) is next.
+            const info = commodityTariffInfo(LIXEE_ATTRS, 2, new Date(2026, 11, 10, 23, 0, 0));
+            expect(info.currentComponent?.label).to.equal("Heures Pleines");
+            expect(info.nextComponent?.label).to.equal("Heures Pleines");
+            expect(info.nextRange?.start).to.not.equal(undefined);
+        });
+
+        it("does not resolve a day before any CalendarPeriod has started", () => {
+            const info = commodityTariffInfo(LIXEE_ATTRS, 2, new Date(2000, 0, 1, 10, 0, 0));
+            expect(info.todaySchedule).to.have.lengthOf(0);
+            expect(info.currentComponent).to.equal(undefined);
+        });
+
+        it("does not guess a rotating day pattern (every DaysOfWeek bit clear)", () => {
+            const attrs = { ...LIXEE_ATTRS, "2/1792/4": [{ "0": 1, "1": 0, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] }] };
+            const info = commodityTariffInfo(attrs, 2, new Date(2026, 11, 10, 10, 0, 0));
+            expect(info.todaySchedule).to.have.lengthOf(0);
+        });
+
+        it("leaves the live CurrentDay/CurrentDayEntry path untouched when the device reports it", () => {
+            // Same calendar data, but as if the device also populated the optional "current" snapshot attributes.
+            const attrs = {
+                ...LIXEE_ATTRS,
+                "2/1792/7": { "0": 849_794_806, "1": 0, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+                "2/1792/9": { "0": 3, "1": 515 },
+                "2/1792/10": 849_794_806 + 515 * 60,
+                "2/1792/15": [{ "0": 2, "1": { "0": 0, "1": 1807 }, "6": null, "7": "Heures Pleines" }],
+            };
+            // A "now" far from the live CurrentDayEntry: the live attributes must win, not the clock.
+            const info = commodityTariffInfo(attrs, 2, new Date(2026, 11, 10, 23, 0, 0));
+            expect(info.currentComponent?.label).to.equal("Heures Pleines");
+            expect(info.currentRange?.start).to.equal(849_794_806 + 515 * 60);
+        });
+    });
 });
