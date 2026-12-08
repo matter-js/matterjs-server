@@ -193,7 +193,7 @@ describe("Aqara LED strip cluster", () => {
         const effect = attr(0x0006);
         expect(effect?.name).to.equal("effect");
         expect(effect?.operationalBase?.name).to.equal("uint8");
-        expect(effect?.effectiveAccess.writable).to.equal(true);
+        expect(effect?.effectiveAccess.writable).to.equal(false);
         expect(effect?.effectiveQuality.nullable).to.equal(true);
 
         const customEffects = attr(0x0008);
@@ -204,5 +204,16 @@ describe("Aqara LED strip cluster", () => {
         expect(names(entry?.operationalBase)).to.deep.equal(["effectId", "name"]);
         expect(entry?.operationalBase?.children[0].operationalBase?.name).to.equal("uint8");
         expect(entry?.operationalBase?.children[1].operationalBase?.name).to.equal("string");
+
+        const setEffect = [...ledStrip.commands].find(command => command.isRequest && command.id === 0x00);
+        expect(setEffect?.name).to.equal("setEffect");
+        expect(names(setEffect?.operationalBase)).to.deep.equal(["effectId"]);
+        expect(setEffect?.operationalBase?.children[0].operationalBase?.name).to.equal("uint8");
+
+        const setEffectResponse = [...ledStrip.commands].find(command => command.isResponse && command.id === 0x01);
+        expect(setEffectResponse?.name).to.equal("setEffectResponse");
+        expect(names(setEffectResponse?.operationalBase)).to.deep.equal(["status", "effectId"]);
+        expect(setEffectResponse?.operationalBase?.children[0].operationalBase?.name).to.equal("uint8");
+        expect(setEffectResponse?.operationalBase?.children[1].operationalBase?.name).to.equal("uint8");
     });
 });

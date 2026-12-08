@@ -63,6 +63,41 @@ class AqaraLedStripCluster(Cluster):
             effectID: uint = 0
             name: str = ""
 
+    class Commands:
+        @dataclass
+        class SetEffect(ClusterCommand):
+            cluster_id: typing.ClassVar[int] = 0x115FFC0F
+            command_id: typing.ClassVar[int] = 0x00000000
+            is_client: typing.ClassVar[bool] = True
+            response_type: typing.ClassVar[typing.Optional[str]] = 'SetEffectResponse'
+
+            @ChipUtility.classproperty
+            def descriptor(cls) -> ClusterObjectDescriptor:
+                return ClusterObjectDescriptor(
+                    Fields=[
+                        ClusterObjectFieldDescriptor(Label="effectID", Tag=0, Type=uint),
+                    ])
+
+            effectID: uint = 0
+
+        @dataclass
+        class SetEffectResponse(ClusterCommand):
+            cluster_id: typing.ClassVar[int] = 0x115FFC0F
+            command_id: typing.ClassVar[int] = 0x00000001
+            is_client: typing.ClassVar[bool] = False
+            response_type: typing.ClassVar[typing.Optional[str]] = None
+
+            @ChipUtility.classproperty
+            def descriptor(cls) -> ClusterObjectDescriptor:
+                return ClusterObjectDescriptor(
+                    Fields=[
+                        ClusterObjectFieldDescriptor(Label="status", Tag=0, Type=uint),
+                        ClusterObjectFieldDescriptor(Label="effectID", Tag=1, Type=typing.Optional[uint]),
+                    ])
+
+            status: uint = 0
+            effectID: typing.Optional[uint] = None
+
     class Attributes:
         @dataclass
         class DimmingRangeMax(ClusterAttributeDescriptor):

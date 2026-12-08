@@ -892,6 +892,20 @@ class AqaraCustomLightingEffectStruct {
     name!: string;
 }
 
+class AqaraSetEffectRequest {
+    @field(0x0, uint8, mandatory)
+    effectId!: number;
+}
+
+class AqaraSetEffectResponse {
+    /** 0 indicates success. */
+    @field(0x0, uint8, mandatory)
+    status!: number;
+
+    @field(0x1, uint8)
+    effectId?: number;
+}
+
 const enum AqaraMusicSyncEffect {
     Stretch = 1,
     Pulse = 2,
@@ -911,8 +925,8 @@ export class AqaraLedStripCluster {
     @attribute(0x0002, uint8, writable)
     dimmingRangeMin?: number;
 
-    /** Active lighting effect (1-4 for built-in effects, or a custom effect id from {@link customEffects}); null when none. */
-    @attribute(0x0006, uint8, writable, nullable)
+    /** Active lighting effect id (built-in or custom from {@link customEffects}); null when none. */
+    @attribute(0x0006, uint8, nullable)
     effect?: number | null;
 
     /** Custom lighting effects configured on the device, mapping effect ids to display names. */
@@ -927,4 +941,10 @@ export class AqaraLedStripCluster {
 
     @attribute(0x0016, uint8, writable)
     musicSyncSensitivity?: number;
+
+    /** Activates a built-in or custom lighting effect by id. */
+    @command(0x00, AqaraSetEffectRequest, response(0x01, AqaraSetEffectResponse))
+    setEffect(_request: AqaraSetEffectRequest): AqaraSetEffectResponse {
+        return {} as AqaraSetEffectResponse;
+    }
 }

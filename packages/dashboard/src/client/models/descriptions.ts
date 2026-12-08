@@ -18947,7 +18947,7 @@ export const clusters: Record<number, ClusterDescription> = {
                 "cluster_id": 291503119,
                 "label": "Effect",
                 "type": "Optional[Nullable[uint8]]",
-                "writable": true
+                "writable": false
             },
             "8": {
                 "id": 8,
@@ -19013,7 +19013,14 @@ export const clusters: Record<number, ClusterDescription> = {
                 "writable": false
             }
         },
-        "commands": {},
+        "commands": {
+            "0": {
+                "id": 0,
+                "cluster_id": 291503119,
+                "name": "setEffect",
+                "label": "Set Effect"
+            }
+        },
         "features": {}
     },
     "293403649": {
