@@ -13,6 +13,7 @@ import {
     MockStorageService,
     Network,
     NetworkSimulator,
+    Duration,
     Minutes,
     Seconds,
     SupportedStorageTypes,
@@ -116,6 +117,7 @@ describe("auto subscription setting", () => {
         disableAutoSubscription: boolean,
         repairPending = false,
         timeSyncEnabled = false,
+        timeSyncInterval?: Duration,
     ): Promise<RunningController> {
         const { env, crypto } = environment("controller");
         const resources = await createControllerNode({
@@ -136,6 +138,7 @@ describe("auto subscription setting", () => {
             otaEnabled: false,
             disableAutoSubscription,
             timeSyncEnabled,
+            timeSyncInterval,
         });
         await MockTime.resolve(handler.initializeNodes(), { macrotasks: true });
         running = { resources, handler, crypto };
@@ -402,6 +405,24 @@ describe("auto subscription setting", () => {
             await MockTime.resolve(Time.sleep("time sync window", Minutes(10)), { macrotasks: true });
 
             expect(timeSyncsOnDevice).greaterThan(0);
+        });
+
+        it("repeats the synchronization at the configured interval", async () => {
+            const controller = await startController(false, false, true, Minutes(5));
+            await commission(controller);
+
+            await MockTime.resolve(Time.sleep("time sync window", Minutes(20)), { macrotasks: true });
+
+            expect(timeSyncsOnDevice).greaterThan(2);
+        });
+
+        it("synchronizes only once in that window at the default interval", async () => {
+            const controller = await startController(false, false, true);
+            await commission(controller);
+
+            await MockTime.resolve(Time.sleep("time sync window", Minutes(20)), { macrotasks: true });
+
+            expect(timeSyncsOnDevice).equals(1);
         });
     });
 

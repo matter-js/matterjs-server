@@ -15,6 +15,7 @@ import {
     parseCustomClusterPollIntervalOption,
     parseListenAddressList,
     parseTcpPortOption,
+    parseTimeSyncIntervalOption,
 } from "../src/cli.js";
 import { controllerOptionsFrom } from "../src/controller-options.js";
 
@@ -29,6 +30,7 @@ describe("cli", () => {
         "DISABLE_AUTO_SUBSCRIPTION",
         "LISTEN_ADDRESS",
         "CUSTOM_CLUSTER_POLL_INTERVAL",
+        "TIME_SYNC_INTERVAL",
         "THREAD_REST_PROBE_PORT",
         "DCL_OFFLINE",
         "DISABLE_DCL_SEED",
@@ -102,6 +104,116 @@ describe("cli", () => {
 
             expect(result.status, `stdout: ${result.stdout}\nstderr: ${result.stderr}`).to.equal(1);
             expect(result.stderr).to.include("between 60 and 86400");
+        });
+    });
+
+    describe("--time-sync-interval", () => {
+        it("defaults to 24 hours", () => {
+            expect(parseCliArgs(argv()).timeSyncInterval).to.equal(86400);
+        });
+
+        it("accepts a value in seconds", () => {
+            expect(parseCliArgs(argv("--enable-time-sync", "--time-sync-interval", "3600")).timeSyncInterval).to.equal(
+                3600,
+            );
+        });
+
+        it("reads the interval from the environment", () => {
+            process.env.TIME_SYNC_INTERVAL = "3600";
+            try {
+                expect(parseCliArgs(argv("--enable-time-sync")).timeSyncInterval).to.equal(3600);
+            } finally {
+                delete process.env.TIME_SYNC_INTERVAL;
+            }
+        });
+
+        it("accepts the documented minimum and maximum", () => {
+            expect(parseTimeSyncIntervalOption("300")).to.equal(300);
+            expect(parseTimeSyncIntervalOption("86400")).to.equal(86400);
+        });
+
+        it("rejects a value outside the documented range", () => {
+            expect(() => parseTimeSyncIntervalOption("299")).to.throw(InvalidArgumentError);
+            expect(() => parseTimeSyncIntervalOption("86401")).to.throw(InvalidArgumentError);
+        });
+
+        it("rejects a value that is not a whole number", () => {
+            expect(() => parseTimeSyncIntervalOption("hourly")).to.throw(InvalidArgumentError);
+            expect(() => parseTimeSyncIntervalOption("3600abc")).to.throw(InvalidArgumentError);
+        });
+
+        it("rejects numeric notations that Number() would accept", () => {
+            for (const value of ["1e3", "300.5", "0x12c"]) {
+                expect(() => parseTimeSyncIntervalOption(value), value).to.throw(InvalidArgumentError);
+            }
+        });
+
+        it("accepts a value padded with whitespace", () => {
+            expect(parseTimeSyncIntervalOption(" 3600 ")).to.equal(3600);
+        });
+
+        // Commander exits the process on a rejected value, so whether the validator is attached to the
+        // option at all can only be observed from outside this one.
+        it("routes the option through the validator", () => {
+            const cli = JSON.stringify(import.meta.resolve("../src/cli.js"));
+            const result = spawnSync(
+                process.execPath,
+                [
+                    "--input-type=module",
+                    "-e",
+                    `const m = await import(${cli}); m.parseCliArgs(["node", "matter-server", "--time-sync-interval", "299"]);`,
+                ],
+                { encoding: "utf8" },
+            );
+
+            expect(result.status, `stdout: ${result.stdout}\nstderr: ${result.stderr}`).to.equal(1);
+            expect(result.stderr).to.include("between 300 and 86400");
+        });
+
+        describe("without time sync", () => {
+            let warnings: string[];
+            let originalWarn: typeof console.warn;
+
+            beforeEach(() => {
+                warnings = [];
+                originalWarn = console.warn;
+                console.warn = (...args: unknown[]) => void warnings.push(args.join(" "));
+            });
+
+            afterEach(() => {
+                console.warn = originalWarn;
+            });
+
+            it("warns that a given interval has no effect", () => {
+                parseCliArgs(argv("--time-sync-interval", "3600"));
+                expect(warnings).to.have.length(1);
+                expect(warnings[0]).to.include("--time-sync-interval has no effect without --enable-time-sync");
+            });
+
+            it("warns when the interval comes from the environment", () => {
+                process.env.TIME_SYNC_INTERVAL = "3600";
+                try {
+                    parseCliArgs(argv());
+                } finally {
+                    delete process.env.TIME_SYNC_INTERVAL;
+                }
+                expect(warnings).to.have.length(1);
+            });
+
+            it("stays silent by default and with time sync enabled", () => {
+                parseCliArgs(argv());
+                parseCliArgs(argv("--enable-time-sync", "--time-sync-interval", "3600"));
+                expect(warnings).to.deep.equal([]);
+            });
+        });
+
+        // The CLI carries seconds and the controller takes a Duration.
+        it("reaches the controller options as a Duration", () => {
+            const cliOptions = parseCliArgs(argv("--enable-time-sync", "--time-sync-interval", "3600"));
+            expect(controllerOptionsFrom(cliOptions, "server", "1.2.3").timeSyncInterval).to.equal(Seconds(3600));
+            expect(controllerOptionsFrom(parseCliArgs(argv()), "server", "1.2.3").timeSyncInterval).to.equal(
+                Seconds(86400),
+            );
         });
     });
 

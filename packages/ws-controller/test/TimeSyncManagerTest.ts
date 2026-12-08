@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { FabricIndex, Hours, Minutes, NodeId, Seconds, Timestamp } from "@matter/main";
+import { Duration, FabricIndex, Hours, Logger, LogLevel, Minutes, NodeId, Seconds, Timestamp } from "@matter/main";
 import { PeerAddress, PeerAddressSet } from "@matter/main/protocol";
 import {
     dstOffsetListMaxSize,
@@ -165,6 +165,23 @@ describe("resyncDelay", () => {
     it("defers a change whose instant has already passed", () => {
         expect(resyncDelay(NOW, NOW - Hours(1))).to.equal(Hours(24));
         expect(resyncDelay(NOW, NOW - Minutes(2))).to.equal(Hours(24));
+    });
+});
+
+describe("resyncDelay with a configured interval", () => {
+    const NOW = Timestamp(1_700_000_000_000);
+
+    it("uses the configured interval when no offset change is in view", () => {
+        expect(resyncDelay(NOW, null, Hours(1))).to.equal(Hours(1));
+    });
+
+    it("still lands a minute past an offset change inside the interval", () => {
+        expect(resyncDelay(NOW, NOW + Minutes(30), Hours(1))).to.equal(Minutes(31));
+    });
+
+    it("leaves a change beyond the interval to a later cycle", () => {
+        expect(resyncDelay(NOW, NOW + Hours(5), Hours(1))).to.equal(Hours(1));
+        expect(resyncDelay(NOW, NOW + Hours(1), Hours(1))).to.equal(Hours(1));
     });
 });
 
@@ -361,6 +378,68 @@ describe("TimeSyncManager", () => {
             } finally {
                 await Promise.all([near.stop(), none.stop(), past.stop()]);
             }
+        });
+
+        it("hands the timer the configured interval", async () => {
+            const hourly = new Probe(connector, () => null, Hours(1));
+            try {
+                expect(hourly.delay()).to.equal(ONE_HOUR_MS);
+            } finally {
+                await hourly.stop();
+            }
+        });
+
+        // The CLI rejects these; the manager is also reachable programmatically. Literals, not the constants under
+        // test, so a change to either bound fails here.
+        it("caps a longer interval at 24 hours and floors a shorter one at 5 minutes", async () => {
+            const long = new Probe(connector, () => null, Hours(48));
+            const short = new Probe(connector, () => null, Seconds(1));
+            const invalid = new Probe(connector, () => null, Number.NaN as Duration);
+            try {
+                expect(long.delay()).to.equal(Hours(24));
+                expect(short.delay()).to.equal(Minutes(5));
+                expect(invalid.delay()).to.equal(Hours(24));
+            } finally {
+                await Promise.all([long.stop(), short.stop(), invalid.stop()]);
+            }
+        });
+
+        describe("warning", () => {
+            let warnings: string[];
+            let restoreLog: () => void;
+
+            beforeEach(() => {
+                warnings = [];
+                const destination = Logger.destinations.default;
+                const add = destination.add.bind(destination);
+                destination.add = message => {
+                    if (message.facility === "TimeSyncManager" && message.level === LogLevel.WARN) {
+                        warnings.push(message.values.map(value => String(value)).join(" "));
+                    }
+                    add(message);
+                };
+                restoreLog = () => (destination.add = add);
+            });
+
+            afterEach(() => restoreLog());
+
+            it("names an out-of-range interval and the one used instead", async () => {
+                const short = new Probe(connector, () => null, Seconds(1));
+                await short.stop();
+                expect(warnings).to.have.length(1);
+                expect(warnings[0]).to.include("outside");
+                expect(warnings[0]).to.include("5m");
+            });
+
+            it("stays silent for an interval inside the range", async () => {
+                const inRange = new Probe(connector, () => null, Hours(1));
+                const bounds = [
+                    new Probe(connector, () => null, Minutes(5)),
+                    new Probe(connector, () => null, Hours(24)),
+                ];
+                await Promise.all([inRange.stop(), ...bounds.map(probe => probe.stop())]);
+                expect(warnings).to.deep.equal([]);
+            });
         });
     });
 

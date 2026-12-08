@@ -266,6 +266,8 @@ export interface ControllerCommandHandlerOptions {
     otaEnabled: boolean;
     /** Defaults to false. */
     timeSyncEnabled?: boolean;
+    /** Interval between periodic time synchronizations. Defaults to, and is capped at, 24 hours; a shorter one is floored at 5 minutes. */
+    timeSyncInterval?: Duration;
     /** Defaults to false. */
     threadDiagnosticsEnabled?: boolean;
     /** Interval between custom cluster polling cycles. Defaults to, and is floored at, 60 seconds. */
@@ -550,6 +552,7 @@ export class ControllerCommandHandler {
             bleProxyEnabled,
             otaEnabled,
             timeSyncEnabled = false,
+            timeSyncInterval,
             threadDiagnosticsEnabled = false,
             customClusterPollInterval,
             disableAutoSubscription = false,
@@ -603,11 +606,15 @@ export class ControllerCommandHandler {
 
         if (timeSyncEnabled) {
             logger.info("Time synchronization enabled");
-            this.#timeSyncManager = new TimeSyncManager({
-                syncTime: peer => this.#syncNodeTime(peer.nodeId),
-                nodeConnected: peer => this.#runsUpkeep(peer.nodeId),
-                commissionedNodeCount: () => this.#node.peers.commissioned.length,
-            });
+            this.#timeSyncManager = new TimeSyncManager(
+                {
+                    syncTime: peer => this.#syncNodeTime(peer.nodeId),
+                    nodeConnected: peer => this.#runsUpkeep(peer.nodeId),
+                    commissionedNodeCount: () => this.#node.peers.commissioned.length,
+                },
+                undefined,
+                timeSyncInterval,
+            );
         }
     }
 

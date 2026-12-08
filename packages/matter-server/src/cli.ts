@@ -35,6 +35,11 @@ const DEFAULT_OTA_UPLOAD_MAX_SIZE_MB = 64;
 const DEFAULT_CUSTOM_CLUSTER_POLL_INTERVAL = 60;
 const MIN_CUSTOM_CLUSTER_POLL_INTERVAL = 60;
 const MAX_CUSTOM_CLUSTER_POLL_INTERVAL = 86_400;
+// Duplicated from ws-controller's TimeSyncManager (DEFAULT_RESYNC_INTERVAL, MIN_RESYNC_INTERVAL), likewise to keep
+// matter.js out of cli.ts.
+const DEFAULT_TIME_SYNC_INTERVAL = 86_400;
+const MIN_TIME_SYNC_INTERVAL = 300;
+const MAX_TIME_SYNC_INTERVAL = DEFAULT_TIME_SYNC_INTERVAL;
 
 // Log level enums
 const LOG_LEVELS = ["fatal", "critical", "error", "warning", "warn", "notice", "info", "debug", "verbose"] as const;
@@ -81,6 +86,7 @@ export interface CliOptions {
 
     // Time synchronization configuration
     enableTimeSync: boolean;
+    timeSyncInterval: number;
 
     // Dashboard configuration
     disableDashboard: boolean;
@@ -109,6 +115,16 @@ function parsePositiveIntOption(value: string): number {
     const parsed = parseIntOption(value);
     if (parsed < 1) {
         throw new InvalidArgumentError(`Value must be at least 1, got: ${value}`);
+    }
+    return parsed;
+}
+
+export function parseTimeSyncIntervalOption(value: string): number {
+    const parsed = /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN;
+    if (isNaN(parsed) || parsed < MIN_TIME_SYNC_INTERVAL || parsed > MAX_TIME_SYNC_INTERVAL) {
+        throw new InvalidArgumentError(
+            `Value must be between ${MIN_TIME_SYNC_INTERVAL} and ${MAX_TIME_SYNC_INTERVAL} seconds, got: ${value}`,
+        );
     }
     return parsed;
 }
@@ -348,6 +364,15 @@ export function parseCliArgs(argv?: string[]): CliOptions {
                 .env("ENABLE_TIME_SYNC"),
         )
         .addOption(
+            new Option(
+                "--time-sync-interval <seconds>",
+                "Interval in seconds between periodic time synchronizations, with --enable-time-sync. Lower it when a device's clock drifts noticeably within a day; it applies to every time-sync-capable node, so a shorter interval adds periodic traffic to all of them, battery devices included.",
+            )
+                .argParser(parseTimeSyncIntervalOption)
+                .default(DEFAULT_TIME_SYNC_INTERVAL)
+                .env("TIME_SYNC_INTERVAL"),
+        )
+        .addOption(
             new Option("--disable-dashboard [value]", "Disable the web dashboard")
                 .argParser(parseBooleanEnv)
                 .preset(true)
@@ -433,6 +458,10 @@ export function parseCliArgs(argv?: string[]): CliOptions {
         }
     }
 
+    if (!opts.enableTimeSync && program.getOptionValueSource("timeSyncInterval") !== "default") {
+        console.warn("Warning: --time-sync-interval has no effect without --enable-time-sync.");
+    }
+
     let listenAddress: string[] | null = null;
     if (Array.isArray(opts.listenAddress) && opts.listenAddress.length > 0) {
         listenAddress = opts.listenAddress;
@@ -488,6 +517,7 @@ export function parseCliArgs(argv?: string[]): CliOptions {
         otaUploadMaxInFlight: opts.otaUploadMaxInFlight,
         otaUploadMaxSizeMb: opts.otaUploadMaxSizeMb,
         enableTimeSync: opts.enableTimeSync,
+        timeSyncInterval: opts.timeSyncInterval,
         disableDashboard: opts.disableDashboard,
         productionMode: opts.productionMode,
         disableThreadDiagnostics: opts.disableThreadDiagnostics,

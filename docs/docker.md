@@ -119,6 +119,7 @@ All CLI options can be configured via environment variables, making it easy to c
 | `VENDOR_ID`           | Vendor ID for the Fabric                                                    | `0xfff1`         | Any valid vendor ID                                                                                                 |
 | `FABRIC_ID`           | Fabric ID for the Fabric                                                    | `1`              | Any valid fabric ID                                                                                                 |
 | `ENABLE_TIME_SYNC`    | Automatic time sync for supported devices                                   | `false`          | `true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off`                                                                     |
+| `TIME_SYNC_INTERVAL`  | Seconds between periodic time syncs (with `ENABLE_TIME_SYNC`); a shorter interval adds periodic traffic to every time-sync node, battery devices included | `86400`          | `300` to `86400`                                                                                                    |
 | `TZ`                  | Container/Node.js timezone (affects host time zone detection for time sync; not a matter-server option) | (none)           | Any valid IANA timezone, e.g. `Europe/Berlin`                                                                            |
 
 > [!NOTE]

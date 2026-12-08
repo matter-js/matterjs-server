@@ -27,6 +27,7 @@ export function controllerOptionsFrom(
         serverVersion,
         bleProxyEnabled: cliOptions.bleProxy,
         enableTimeSync: cliOptions.enableTimeSync,
+        timeSyncInterval: Seconds(cliOptions.timeSyncInterval),
         disableThreadDiagnostics: cliOptions.disableThreadDiagnostics,
         threadRestProbePort: cliOptions.threadRestProbePort ?? undefined,
         customClusterPollInterval: Seconds(cliOptions.customClusterPollInterval),

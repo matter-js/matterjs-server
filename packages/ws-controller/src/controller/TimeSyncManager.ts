@@ -8,7 +8,8 @@
  * Handles time synchronization for nodes with the TimeSynchronization cluster.
  * Syncs time on three triggers:
  * 1. Node connects/reconnects after startup (immediate, once startup window has elapsed)
- * 2. Periodic resync every 24 hours, brought forward when the host zone changes offset sooner
+ * 2. Periodic resync, every DEFAULT_RESYNC_INTERVAL unless a shorter interval is configured, brought forward
+ *    when the host zone changes offset sooner
  * 3. Reactive resync when a node emits a timeFailure event (driven externally via syncNode()),
  *    held off far more briefly than a reconnect because the node is asking to be given a time
  *
@@ -37,8 +38,27 @@ export const TIME_SYNC_CLUSTER_ID = 0x0038;
 // timeFailure event ID within the TimeSynchronization cluster
 export const TIME_FAILURE_EVENT_ID = 0x03;
 
-// Periodic resync interval: 24 hours
-const RESYNC_INTERVAL = Hours(24);
+// Default periodic resync interval, and the cap: the option exists to shorten it for drifting clocks, and syncing
+// less often than every 24 hours was never supported.
+const DEFAULT_RESYNC_INTERVAL = Hours(24);
+
+// Floor for a configured interval, matching --time-sync-interval: every cycle pushes the time to every time sync
+// node, and this module's one-minute guards stop meaning much as the interval approaches a minute.
+const MIN_RESYNC_INTERVAL = Minutes(5);
+
+function effectiveResyncInterval(interval: Duration): Duration {
+    if (Number.isNaN(interval)) {
+        logger.warn(`Ignoring invalid time sync interval, syncing every ${Duration.format(DEFAULT_RESYNC_INTERVAL)}`);
+        return DEFAULT_RESYNC_INTERVAL;
+    }
+    const clamped = Duration.min(Duration.max(interval, MIN_RESYNC_INTERVAL), DEFAULT_RESYNC_INTERVAL);
+    if (clamped !== interval) {
+        logger.warn(
+            `Time sync interval ${Duration.format(interval)} is outside ${Duration.format(MIN_RESYNC_INTERVAL)} to ${Duration.format(DEFAULT_RESYNC_INTERVAL)}, syncing every ${Duration.format(clamped)} instead`,
+        );
+    }
+    return clamped;
+}
 
 // Startup window, scaled to the node count: nodes initialize at roughly 10 per minute, so this
 // clears initialization before the first sync without idling on small installations.
@@ -97,12 +117,16 @@ export function startupDelay(commissionedNodeCount: number): Duration {
  * an upcoming offset change so a node's retired DST entry is replaced promptly. An instant that has
  * already passed, or one beyond the interval, leaves the cadence alone.
  */
-export function resyncDelay(now: Timestamp, nextChange: number | null): Duration {
+export function resyncDelay(
+    now: Timestamp,
+    nextChange: number | null,
+    interval: Duration = DEFAULT_RESYNC_INTERVAL,
+): Duration {
     if (nextChange === null || !Number.isFinite(nextChange)) {
-        return RESYNC_INTERVAL;
+        return interval;
     }
     const delay = Millis(nextChange + POST_CHANGE_MARGIN - now);
-    return delay < MIN_ACCELERATED_DELAY || delay >= RESYNC_INTERVAL ? RESYNC_INTERVAL : delay;
+    return delay < MIN_ACCELERATED_DELAY || delay >= interval ? interval : delay;
 }
 
 const defaultOffsetChangeLookup: OffsetChangeLookup = from => {
@@ -155,6 +179,7 @@ export function timeZoneListMaxSize(attributes: AttributesData): number | undefi
 export class TimeSyncManager extends NodeProcessor {
     readonly #connector: TimeSyncConnector;
     readonly #offsetChangeLookup: OffsetChangeLookup;
+    readonly #resyncInterval: Duration;
     // Tracks in-flight immediate syncs per node to prevent parallel syncs
     #inFlightSyncs = new PeerAddressMap<Promise<void>>();
     // Peers whose in-flight push is aimed at a long idle time node. Tracked separately from
@@ -172,10 +197,16 @@ export class TimeSyncManager extends NodeProcessor {
     // True after the first periodic resync cycle, enabling immediate syncs on reconnect
     #startupComplete = false;
 
-    constructor(connector: TimeSyncConnector, offsetChangeLookup: OffsetChangeLookup = defaultOffsetChangeLookup) {
-        super("time-sync-resync", STARTUP_BASE_DELAY, RESYNC_INTERVAL);
+    constructor(
+        connector: TimeSyncConnector,
+        offsetChangeLookup: OffsetChangeLookup = defaultOffsetChangeLookup,
+        resyncInterval: Duration = DEFAULT_RESYNC_INTERVAL,
+    ) {
+        const interval = effectiveResyncInterval(resyncInterval);
+        super("time-sync-resync", STARTUP_BASE_DELAY, interval);
         this.#connector = connector;
         this.#offsetChangeLookup = offsetChangeLookup;
+        this.#resyncInterval = interval;
     }
 
     /**
@@ -335,7 +366,7 @@ export class TimeSyncManager extends NodeProcessor {
             // host's zone name, neither of which is worth a missed resync.
             logger.warn("Could not determine the next time zone offset change:", error);
         }
-        return resyncDelay(now, nextChange);
+        return resyncDelay(now, nextChange, this.#resyncInterval);
     }
 
     protected override async processNode(peer: PeerAddress): Promise<void> {
@@ -371,8 +402,8 @@ export class TimeSyncManager extends NodeProcessor {
 
     protected override onCycleComplete(processedCount: number, intervalFormatted: string): void {
         if (processedCount > 0) {
-            // The interval comes from the timer, not RESYNC_INTERVAL: a cycle brought forward for an
-            // offset change is armed for hours, and naming a day here would contradict it.
+            // The interval comes from the timer, not the configured interval: a cycle brought forward for an
+            // offset change is armed for less, and naming the full interval here would contradict it.
             const next = intervalFormatted === "" ? "" : ` Next resync in ${intervalFormatted}.`;
             logger.info(
                 `Periodic resync complete: synced ${this.#cycleSyncedCount} of ${processedCount} nodes.${next}`,

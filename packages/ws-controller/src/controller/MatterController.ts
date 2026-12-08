@@ -105,6 +105,8 @@ export interface MatterControllerOptions {
     bleProxyEnabled?: boolean;
     /** Enable time synchronization for nodes with the TimeSynchronization cluster. Only enable when host NTP is reliable. */
     enableTimeSync?: boolean;
+    /** Interval between periodic time synchronizations. Defaults to, and is capped at, 24 hours; a shorter one is floored at 5 minutes. */
+    timeSyncInterval?: Duration;
     /**
      * Disable the Thread Border Router subsystem: no mDNS BR discovery, no REST/CoAP
      * probing or diagnostics. Matter-over-Thread commissioning (which reads the stored
@@ -220,6 +222,7 @@ export class MatterController {
     #dclOffline = false;
     #bleProxyEnabled = false;
     #enableTimeSync = false;
+    #timeSyncInterval?: Duration;
     #threadDiagnosticsDisabled = false;
     #customClusterPollInterval?: Duration;
     #disableAutoSubscription = false;
@@ -327,6 +330,7 @@ export class MatterController {
         }
         this.#bleProxyEnabled = options.bleProxyEnabled ?? this.#bleProxyEnabled;
         this.#enableTimeSync = options.enableTimeSync ?? this.#enableTimeSync;
+        this.#timeSyncInterval = options.timeSyncInterval;
         this.#threadDiagnosticsDisabled = options.disableThreadDiagnostics ?? this.#threadDiagnosticsDisabled;
         this.#customClusterPollInterval = options.customClusterPollInterval;
         this.#disableAutoSubscription = options.disableAutoSubscription ?? this.#disableAutoSubscription;
@@ -434,6 +438,7 @@ export class MatterController {
                 bleProxyEnabled: this.#bleProxyEnabled,
                 otaEnabled: !this.#disableOtaProvider,
                 timeSyncEnabled: this.#enableTimeSync,
+                timeSyncInterval: this.#timeSyncInterval,
                 threadDiagnosticsEnabled: !this.#threadDiagnosticsDisabled,
                 customClusterPollInterval: this.#customClusterPollInterval,
                 disableAutoSubscription: this.#disableAutoSubscription,

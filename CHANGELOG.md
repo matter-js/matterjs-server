@@ -8,6 +8,7 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
+- Enhancement: (@tmilnthorp) Adds CLI flag `--time-sync-interval` (env `TIME_SYNC_INTERVAL`) to configure the interval between periodic time synchronizations with `--enable-time-sync`; defaults to the previous 24 hours and accepts 300 to 86400 seconds
 - Enhancement: Update matter.js to the latest 0.18.2 nightly
     - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
     - Several optimizations and fixes
