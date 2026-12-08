@@ -53,6 +53,7 @@ import {
     mdiSwapHorizontal,
     mdiTelevision,
     mdiThermometer,
+    mdiThermostat,
     mdiToggleSwitch,
     mdiTumbleDryer,
     mdiWashingMachine,
@@ -247,10 +248,10 @@ const deviceTypeToIcon: Record<number, string> = {
     [DeviceTypes.CLOSURE_CONTROLLER]: mdiDoorOpen,
 
     // HVAC
-    [DeviceTypes.THERMOSTAT]: mdiThermometer,
+    [DeviceTypes.THERMOSTAT]: mdiThermostat,
     [DeviceTypes.FAN]: mdiFan,
     [DeviceTypes.AIR_PURIFIER]: mdiAirPurifier,
-    [DeviceTypes.THERMOSTAT_CONTROLLER]: mdiThermometer,
+    [DeviceTypes.THERMOSTAT_CONTROLLER]: mdiThermostat,
     [DeviceTypes.HEAT_PUMP]: mdiHeatPump,
     [DeviceTypes.ROOM_AIR_CONDITIONER]: mdiAirConditioner,
 
