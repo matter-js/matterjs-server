@@ -110,8 +110,9 @@ describe("commodity tariff util", () => {
         it("renders watts below 10,000", () => {
             expect(formatPowerThreshold(3000, "W")).to.equal("3000 W");
         });
-        it("switches to kilo past 10,000", () => {
-            expect(formatPowerThreshold(12_000, "VA")).to.equal("12.00 kVA");
+        it("switches to kilo from 10,000 up", () => {
+            expect(formatPowerThreshold(12_000, "VA")).to.equal("12 kVA");
+            expect(formatPowerThreshold(12_345, "W")).to.equal("12.35 kW");
         });
     });
 
@@ -408,15 +409,12 @@ describe("commodity tariff util", () => {
         });
     });
 
-    /**
-     * A real LiXee_MatterBridge (French Linky "Heures Creuses / Heures Pleines" tariff) read live on 2026-12-05:
-     * it reports DayEntries/DayPatterns/CalendarPeriods/TariffComponents/TariffPeriods but leaves CurrentDay,
-     * NextDay, CurrentDayEntry(Date), NextDayEntry(Date), CurrentTariffComponents and NextTariffComponents null.
-     * Before the CalendarPeriods/DayPatterns fallback, this meant an empty "Now"/"Next" line and an empty
-     * schedule table even though the device fully describes its calendar.
-     */
-    describe("commodityTariffInfo - CalendarPeriods/DayPatterns fallback", () => {
-        const LIXEE_DAY_ENTRIES = [
+    describe("commodityTariffInfo - static calendar without the current/next attributes", () => {
+        /** Matter epoch-s of a moment in the viewer's time zone, the zone the decoder reads the calendar in. */
+        const matterEpoch = (date: Date) => Math.floor(date.getTime() / 1000) - MATTER_EPOCH_OFFSET_SECONDS;
+        const PERIOD_START = new Date(2026, 11, 5, 15, 0, 0);
+        const THURSDAY_10_00 = new Date(2026, 11, 10, 10, 0, 0);
+        const CALENDAR_DAY_ENTRIES = [
             { "0": 1, "1": 0, "2": 360 }, // 00:00-06:00
             { "0": 2, "1": 360, "2": 155 }, // 06:00-08:35
             { "0": 3, "1": 515, "2": 205 }, // 08:35-12:00
@@ -427,19 +425,15 @@ describe("commodity tariff util", () => {
             { "0": 8, "1": 1015, "2": 305 }, // 16:55-22:00
             { "0": 9, "1": 1320, "2": 120 }, // 22:00-24:00
         ];
-        const LIXEE_ATTRS: Record<string, unknown> = {
-            "2/1792/0": {
-                "0": "Heures Creuses / Heures Pleines",
-                "1": null,
-                "2": { "0": 978, "1": 4 },
-                "3": 0,
-            },
+        /** The attribute set a tested bridge reports: the full calendar, and null for every current/next attribute. */
+        const CALENDAR_ATTRS: Record<string, unknown> = {
+            "2/1792/0": { "0": "Off-peak / Peak", "1": null, "2": { "0": 978, "1": 4 }, "3": 0 },
             "2/1792/1": 0, // TariffUnit kWh
-            "2/1792/2": 849_794_806, // StartDate
-            "2/1792/3": LIXEE_DAY_ENTRIES,
+            "2/1792/2": matterEpoch(PERIOD_START), // StartDate
+            "2/1792/3": CALENDAR_DAY_ENTRIES,
             "2/1792/4": [{ "0": 1, "1": 127, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] }], // every day of the week
-            "2/1792/5": [{ "0": 849_794_806, "1": [1] }],
-            "2/1792/6": null,
+            "2/1792/5": [{ "0": matterEpoch(PERIOD_START), "1": [1] }],
+            "2/1792/6": null, // IndividualDays
             "2/1792/7": null, // CurrentDay
             "2/1792/8": null, // NextDay
             "2/1792/9": null, // CurrentDayEntry
@@ -447,12 +441,12 @@ describe("commodity tariff util", () => {
             "2/1792/11": null, // NextDayEntry
             "2/1792/12": null, // NextDayEntryDate
             "2/1792/13": [
-                { "0": 1, "1": { "0": 0, "1": 1387 }, "6": null, "7": "Heures Creuses" },
-                { "0": 2, "1": { "0": 0, "1": 1807 }, "6": null, "7": "Heures Pleines" },
+                { "0": 1, "1": { "0": 0, "1": 1387 }, "6": null, "7": "Off-peak" },
+                { "0": 2, "1": { "0": 0, "1": 1807 }, "6": null, "7": "Peak" },
             ],
             "2/1792/14": [
-                { "0": "Heures Creuses", "1": [2, 4, 6, 8], "2": [1] },
-                { "0": "Heures Pleines", "1": [1, 3, 5, 7, 9], "2": [2] },
+                { "0": "Off-peak", "1": [2, 4, 6, 8], "2": [1] },
+                { "0": "Peak", "1": [1, 3, 5, 7, 9], "2": [2] },
             ],
             "2/1792/15": null, // CurrentTariffComponents
             "2/1792/16": null, // NextTariffComponents
@@ -460,7 +454,7 @@ describe("commodity tariff util", () => {
         };
 
         it("resolves today's schedule from DayPatterns/CalendarPeriods when CurrentDay is null", () => {
-            const info = commodityTariffInfo(LIXEE_ATTRS, 2, new Date(2026, 11, 10, 10, 0, 0));
+            const info = commodityTariffInfo(CALENDAR_ATTRS, 2, THURSDAY_10_00);
             expect(info.todaySchedule.map(row => [row.startMinutes, row.endMinutes, row.price?.amount])).to.deep.equal([
                 [0, 360, "0.1807 €"],
                 [360, 515, "0.1387 €"],
@@ -472,50 +466,244 @@ describe("commodity tariff util", () => {
                 [1015, 1320, "0.1387 €"],
                 [1320, 1440, "0.1807 €"],
             ]);
+            expect(info.tomorrowSchedule).to.have.lengthOf(9);
+            expect(info.calculated).to.equal(true);
         });
 
-        it("picks the current and next component from the clock when CurrentDayEntry is null", () => {
-            // 10:00 falls in entry 3 (08:35-12:00, "Heures Pleines"); entry 4 (12:00, "Heures Creuses") is next.
-            const info = commodityTariffInfo(LIXEE_ATTRS, 2, new Date(2026, 11, 10, 10, 0, 0));
-            expect(info.currentComponent?.label).to.equal("Heures Pleines");
+        it("does not mark the values of a device that reports them as calculated", () => {
+            expect(commodityTariffInfo(TARIFF_ATTRS, 1).calculated).to.equal(false);
+        });
+
+        it("marks a range start that is resolved because only the date is missing as calculated", () => {
+            const info = commodityTariffInfo({ ...TARIFF_ATTRS, "1/1792/10": null }, 1);
+            expect(info.currentRange?.start).to.not.equal(undefined);
+            expect(info.calculated).to.equal(true);
+        });
+
+        it("picks the current and next component and their ranges from the clock", () => {
+            // 10:00 falls in entry 3 (08:35-12:00, Peak); entry 4 (12:00-12:26, Off-peak) is next.
+            const info = commodityTariffInfo(CALENDAR_ATTRS, 2, THURSDAY_10_00);
+            const midnight = matterEpoch(new Date(2026, 11, 10));
+            expect(info.currentComponent?.label).to.equal("Peak");
             expect(info.currentComponent?.price?.amount).to.equal("0.1807 €");
-            expect(info.nextComponent?.label).to.equal("Heures Creuses");
+            expect(info.currentRange).to.deep.equal({ start: midnight + 515 * 60, end: midnight + 720 * 60 });
+            expect(info.nextComponent?.label).to.equal("Off-peak");
             expect(info.nextComponent?.price?.amount).to.equal("0.1387 €");
+            expect(info.nextRange).to.deep.equal({ start: midnight + 720 * 60, end: midnight + 746 * 60 });
         });
 
-        it("rolls the next component onto tomorrow when the clock is in today's last entry", () => {
-            // 23:00 falls in entry 9 (22:00-24:00); tomorrow's first entry (00:00) is next.
-            const info = commodityTariffInfo(LIXEE_ATTRS, 2, new Date(2026, 11, 10, 23, 0, 0));
-            expect(info.currentComponent?.label).to.equal("Heures Pleines");
-            expect(info.nextComponent?.label).to.equal("Heures Pleines");
-            expect(info.nextRange?.start).to.not.equal(undefined);
+        it("starts the next range where the period changes, also across midnight", () => {
+            // 23:00 is in entry 9 (22:00-24:00, Peak), and tomorrow's entry 1 (00:00-06:00) is Peak too.
+            const info = commodityTariffInfo(CALENDAR_ATTRS, 2, new Date(2026, 11, 10, 23, 0, 0));
+            const tomorrow06 = matterEpoch(new Date(2026, 11, 11)) + 360 * 60;
+            expect(info.currentComponent?.label).to.equal("Peak");
+            expect(info.currentRange?.end).to.equal(tomorrow06);
+            expect(info.nextComponent?.label).to.equal("Off-peak");
+            expect(info.nextRange?.start).to.equal(tomorrow06);
+        });
+
+        it("shows no next line for a tariff with a single period", () => {
+            const attrs = {
+                ...CALENDAR_ATTRS,
+                "2/1792/14": [{ "0": "Flat", "1": [1, 2, 3, 4, 5, 6, 7, 8, 9], "2": [1] }],
+            };
+            const info = commodityTariffInfo(attrs, 2, THURSDAY_10_00);
+            expect(info.currentComponent?.label).to.equal("Off-peak");
+            expect(info.nextComponent).to.equal(undefined);
+            expect(info.nextRange).to.equal(undefined);
+        });
+
+        it("resolves the rest of the day a CalendarPeriod starts on", () => {
+            const info = commodityTariffInfo(CALENDAR_ATTRS, 2, new Date(2026, 11, 5, 17, 0, 0));
+            expect(info.todaySchedule).to.have.lengthOf(9);
+            expect(info.currentComponent?.label).to.equal("Off-peak");
         });
 
         it("does not resolve a day before any CalendarPeriod has started", () => {
-            const info = commodityTariffInfo(LIXEE_ATTRS, 2, new Date(2000, 0, 1, 10, 0, 0));
+            const info = commodityTariffInfo(CALENDAR_ATTRS, 2, new Date(2026, 11, 5, 14, 0, 0));
             expect(info.todaySchedule).to.have.lengthOf(0);
             expect(info.currentComponent).to.equal(undefined);
+            expect(info.currentRange).to.equal(undefined);
+            // Tomorrow's first entry is the next one known.
+            expect(info.tomorrowSchedule).to.have.lengthOf(9);
+            expect(info.nextRange?.start).to.equal(matterEpoch(new Date(2026, 11, 6)));
+        });
+
+        it("uses the day pattern whose DaysOfWeek covers the day", () => {
+            const attrs = {
+                ...CALENDAR_ATTRS,
+                "2/1792/4": [
+                    { "0": 1, "1": 0b0111110, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] }, // Monday to Friday
+                    { "0": 2, "1": 0b1000001, "2": [1] }, // Saturday and Sunday
+                ],
+                "2/1792/5": [{ "0": matterEpoch(PERIOD_START), "1": [1, 2] }],
+            };
+            // 2026-12-11 is a Friday, so tomorrow is a Saturday.
+            const info = commodityTariffInfo(attrs, 2, new Date(2026, 11, 11, 10, 0, 0));
+            expect(info.todaySchedule).to.have.lengthOf(9);
+            expect(info.tomorrowSchedule.map(row => [row.startMinutes, row.endMinutes])).to.deep.equal([[0, 1440]]);
+        });
+
+        it("uses the last CalendarPeriod that has started", () => {
+            const attrs = {
+                ...CALENDAR_ATTRS,
+                "2/1792/4": [
+                    { "0": 1, "1": 127, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+                    { "0": 2, "1": 127, "2": [1] },
+                ],
+                "2/1792/5": [
+                    { "0": matterEpoch(PERIOD_START), "1": [1] },
+                    { "0": matterEpoch(new Date(2026, 11, 11)), "1": [2] },
+                ],
+            };
+            const info = commodityTariffInfo(attrs, 2, THURSDAY_10_00);
+            expect(info.todaySchedule).to.have.lengthOf(9);
+            expect(info.tomorrowSchedule).to.have.lengthOf(1);
+        });
+
+        it("lets an IndividualDays entry that covers the day replace the day pattern", () => {
+            const attrs = {
+                ...CALENDAR_ATTRS,
+                "2/1792/3": [...CALENDAR_DAY_ENTRIES, { "0": 30, "1": 0 }], // all day: no Duration
+                "2/1792/6": [{ "0": matterEpoch(new Date(2026, 11, 10)), "1": 1, "2": [30] }],
+            };
+            const info = commodityTariffInfo(attrs, 2, THURSDAY_10_00);
+            expect(info.todayType).to.equal("Holiday");
+            expect(info.todaySchedule.map(row => [row.entryId, row.startMinutes, row.endMinutes])).to.deep.equal([
+                [30, 0, 1440],
+            ]);
+            expect(info.tomorrowType).to.equal(undefined);
+            expect(info.tomorrowSchedule).to.have.lengthOf(9);
+        });
+
+        describe("an event with a Duration", () => {
+            // 10:00-11:40, inside the pattern's entry 3 (08:35-12:00, Peak).
+            const EVENT_ATTRS = {
+                ...CALENDAR_ATTRS,
+                "2/1792/3": [...CALENDAR_DAY_ENTRIES, { "0": 20, "1": 600, "2": 100 }],
+                "2/1792/6": [{ "0": matterEpoch(new Date(2026, 11, 10)), "1": 3, "2": [20] }],
+                "2/1792/13": [
+                    { "0": 1, "1": { "0": 0, "1": 1387 }, "6": null, "7": "Off-peak" },
+                    { "0": 2, "1": { "0": 0, "1": 1807 }, "6": null, "7": "Peak" },
+                    { "0": 3, "1": { "0": 1, "1": 5000 }, "6": null, "7": "Critical" },
+                ],
+                "2/1792/14": [
+                    { "0": "Off-peak", "1": [2, 4, 6, 8], "2": [1] },
+                    { "0": "Peak", "1": [1, 3, 5, 7, 9], "2": [2] },
+                    { "0": "Critical", "1": [20], "2": [3] },
+                ],
+            };
+            const midnight = matterEpoch(new Date(2026, 11, 10));
+
+            it("is laid over the day pattern, which resumes when the event ends", () => {
+                const info = commodityTariffInfo(EVENT_ATTRS, 2, THURSDAY_10_00);
+                expect(info.todayType).to.equal("Event");
+                expect(
+                    info.todaySchedule.slice(2, 6).map(row => [row.entryId, row.startMinutes, row.endMinutes]),
+                ).to.deep.equal([
+                    [3, 515, 600],
+                    [20, 600, 700],
+                    [3, 700, 720],
+                    [4, 720, 746],
+                ]);
+                expect(info.todaySchedule).to.have.lengthOf(11);
+            });
+
+            it("is the current component while it runs", () => {
+                const info = commodityTariffInfo(EVENT_ATTRS, 2, new Date(2026, 11, 10, 11, 0, 0));
+                expect(info.currentComponent?.label).to.equal("Critical");
+                expect(info.currentRange).to.deep.equal({ start: midnight + 600 * 60, end: midnight + 700 * 60 });
+                expect(info.nextComponent?.label).to.equal("Peak");
+            });
+
+            it("gives way to the day pattern once it has ended", () => {
+                const info = commodityTariffInfo(EVENT_ATTRS, 2, new Date(2026, 11, 10, 11, 50, 0));
+                expect(info.currentComponent?.label).to.equal("Peak");
+                expect(info.currentRange).to.deep.equal({ start: midnight + 700 * 60, end: midnight + 720 * 60 });
+            });
+
+            it("leaves the time around it unresolved without a day pattern to fall back on", () => {
+                const attrs = { ...EVENT_ATTRS, "2/1792/4": [{ "0": 1, "1": 0, "2": [1] }] }; // rotating
+                expect(
+                    commodityTariffInfo(attrs, 2, new Date(2026, 11, 10, 11, 0, 0)).currentComponent?.label,
+                ).to.equal("Critical");
+                const after = commodityTariffInfo(attrs, 2, new Date(2026, 11, 10, 13, 0, 0));
+                expect(after.currentComponent).to.equal(undefined);
+                expect(after.currentRange).to.equal(undefined);
+            });
+        });
+
+        it("reports every component of the current period, not only the priced one", () => {
+            const attrs = {
+                ...CALENDAR_ATTRS,
+                "2/1792/13": [
+                    { "0": 1, "1": { "0": 0, "1": 1387 }, "6": null, "7": "Off-peak" },
+                    { "0": 2, "1": { "0": 0, "1": 1807 }, "6": null, "7": "Peak" },
+                    { "0": 3, "2": true, "6": null }, // friendly credit, carried by a component of its own
+                ],
+                "2/1792/14": [
+                    { "0": "Off-peak", "1": [2, 4, 6, 8], "2": [1] },
+                    { "0": "Peak", "1": [1, 3, 5, 7, 9], "2": [3, 2] },
+                ],
+            };
+            const info = commodityTariffInfo(attrs, 2, THURSDAY_10_00);
+            expect(info.currentComponent?.label).to.equal("Peak");
+            expect(info.currentComponents.map(component => component.id)).to.deep.equal([2, 3]);
+            expect(info.currentComponents.some(component => component.friendlyCredit)).to.equal(true);
+            expect(info.nextComponents.map(component => component.id)).to.deep.equal([1]);
+        });
+
+        describe("on a DST fall-back day", () => {
+            let originalTimeZone: string | undefined;
+
+            before(() => {
+                originalTimeZone = process.env["TZ"];
+                process.env["TZ"] = "Europe/Berlin";
+            });
+
+            after(() => {
+                if (originalTimeZone === undefined) delete process.env["TZ"];
+                else process.env["TZ"] = originalTimeZone;
+            });
+
+            it("counts elapsed minutes, not wall-clock time", function () {
+                // 12:10 on the wall clock is 13 h 10 min after midnight on the day that repeats an hour.
+                const now = new Date(2027, 9, 31, 12, 10, 0);
+                const elapsedMinutes = (now.getTime() - new Date(2027, 9, 31).getTime()) / 60_000;
+                if (elapsedMinutes !== 790) this.skip(); // the runtime did not take over the time zone
+                // The fixture's dates were built in the runner's own zone, so the calendar starts here instead.
+                const attrs = { ...CALENDAR_ATTRS, "2/1792/5": [{ "0": null, "1": [1] }] };
+                const info = commodityTariffInfo(attrs, 2, now);
+                // Minute 790 is in entry 5 (12:26-14:55, Peak); the wall clock would land in entry 4 (Off-peak).
+                expect(info.currentComponent?.label).to.equal("Peak");
+                // 23:30 is minute 1470, past the 1440 at which tomorrow's entries start on the timeline.
+                const late = commodityTariffInfo(attrs, 2, new Date(2027, 9, 31, 23, 30, 0));
+                expect(late.currentRange?.start).to.equal(matterEpoch(new Date(2027, 9, 31)) + 1320 * 60);
+                expect(late.nextRange?.start).to.equal(matterEpoch(new Date(2027, 10, 1)) + 360 * 60);
+            });
         });
 
         it("does not guess a rotating day pattern (every DaysOfWeek bit clear)", () => {
-            const attrs = { ...LIXEE_ATTRS, "2/1792/4": [{ "0": 1, "1": 0, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] }] };
-            const info = commodityTariffInfo(attrs, 2, new Date(2026, 11, 10, 10, 0, 0));
+            const attrs = { ...CALENDAR_ATTRS, "2/1792/4": [{ "0": 1, "1": 0, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] }] };
+            const info = commodityTariffInfo(attrs, 2, THURSDAY_10_00);
             expect(info.todaySchedule).to.have.lengthOf(0);
         });
 
-        it("leaves the live CurrentDay/CurrentDayEntry path untouched when the device reports it", () => {
-            // Same calendar data, but as if the device also populated the optional "current" snapshot attributes.
+        it("keeps the values of a device that reports the current attributes", () => {
+            const dayStart = matterEpoch(new Date(2026, 11, 10));
             const attrs = {
-                ...LIXEE_ATTRS,
-                "2/1792/7": { "0": 849_794_806, "1": 0, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+                ...CALENDAR_ATTRS,
+                "2/1792/7": { "0": dayStart, "1": 0, "2": [1, 2, 3, 4, 5, 6, 7, 8, 9] },
                 "2/1792/9": { "0": 3, "1": 515 },
-                "2/1792/10": 849_794_806 + 515 * 60,
-                "2/1792/15": [{ "0": 2, "1": { "0": 0, "1": 1807 }, "6": null, "7": "Heures Pleines" }],
+                "2/1792/10": dayStart + 515 * 60,
+                "2/1792/15": [{ "0": 7, "1": { "0": 0, "1": 1807 }, "6": null, "7": "Reported" }],
             };
-            // A "now" far from the live CurrentDayEntry: the live attributes must win, not the clock.
+            // 23:00 is far from the reported CurrentDayEntry: the reported values win over the clock.
             const info = commodityTariffInfo(attrs, 2, new Date(2026, 11, 10, 23, 0, 0));
-            expect(info.currentComponent?.label).to.equal("Heures Pleines");
-            expect(info.currentRange?.start).to.equal(849_794_806 + 515 * 60);
+            expect(info.currentComponent?.label).to.equal("Reported");
+            expect(info.currentRange?.start).to.equal(dayStart + 515 * 60);
+            // NextDayEntry is null, so the entry after the reported current one stands in for it.
+            expect(info.nextRange?.start).to.equal(dayStart + 720 * 60);
         });
     });
 });

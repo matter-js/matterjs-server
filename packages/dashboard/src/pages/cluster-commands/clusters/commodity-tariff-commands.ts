@@ -19,11 +19,27 @@ import { formatEpochTime } from "../../../util/time.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
 
+const CLOCK_REFRESH_MS = 60_000;
+
 /**
  * Read-only decoding panel for the CommodityTariff cluster (ID: 0x700 / 1792).
  */
 @customElement("commodity-tariff-cluster-commands")
 export class CommodityTariffClusterCommands extends BaseClusterCommands {
+    private _clockRefresh?: ReturnType<typeof setInterval>;
+
+    override connectedCallback() {
+        super.connectedCallback();
+        // "Now"/"Next" can be resolved from the clock, which moves on without any attribute update.
+        this._clockRefresh = setInterval(() => this.requestUpdate(), CLOCK_REFRESH_MS);
+    }
+
+    override disconnectedCallback() {
+        super.disconnectedCallback();
+        clearInterval(this._clockRefresh);
+        this._clockRefresh = undefined;
+    }
+
     override render() {
         if (!this.node || this.cluster !== COMMODITY_TARIFF_CLUSTER_ID) return nothing;
         const info = commodityTariffInfo(this.node.attributes, this.endpoint);
@@ -45,10 +61,29 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                     }
 
                     <div class="now-next">
-                        ${this._renderPriceLine("current", info.currentComponent, info.currentRange)}
-                        ${this._renderPriceLine("next", info.nextComponent, info.nextRange)}
+                        ${this._renderPriceLine(
+                            "current",
+                            info.currentComponent,
+                            info.currentComponents,
+                            info.currentRange,
+                            info.tariffUnit,
+                        )}
+                        ${this._renderPriceLine(
+                            "next",
+                            info.nextComponent,
+                            info.nextComponents,
+                            info.nextRange,
+                            info.tariffUnit,
+                        )}
                     </div>
-
+                    ${
+                        info.calculated
+                            ? html`<p class="calculated-note">
+                                  Calculated from the tariff calendar and this browser's clock where the device reports
+                                  no current value.
+                              </p>`
+                            : nothing
+                    }
                     ${this._renderSchedule("Today", info.todaySchedule, info.todayType)}
                     ${this._renderSchedule("Tomorrow", info.tomorrowSchedule, info.tomorrowType)}
 
@@ -82,7 +117,9 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
     private _renderPriceLine(
         kind: "current" | "next",
         component: TariffComponentInfo | undefined,
+        components: TariffComponentInfo[],
         range: TariffRange | undefined,
+        tariffUnit: string | undefined,
     ): TemplateResult {
         if (!component && !range) return html``;
         const text = component?.label ?? component?.price?.priceType ?? "Unknown period";
@@ -98,42 +135,41 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                 <span class="text">${text}${amount ? html` — ${amount}` : nothing}</span>
                 <span class="range">${rangeText}</span>
             </div>
-            ${this._renderComponentDetails(component)}
+            ${this._renderComponentDetails(component, components, tariffUnit)}
         `;
     }
 
-    private _renderComponentDetails(component: TariffComponentInfo | undefined): TemplateResult | typeof nothing {
-        if (!component) return nothing;
-        const badges = new Array<TemplateResult>();
-        if (component.predicted) badges.push(html`<span class="badge">Predicted</span>`);
-        if (component.friendlyCredit) badges.push(html`<span class="badge">Friendly credit</span>`);
-        if (component.threshold !== undefined) {
-            badges.push(html`<span class="badge">Threshold ${component.threshold}</span>`);
+    /** Threshold and Predicted qualify the price, so only the priced component contributes them. */
+    private _renderComponentDetails(
+        priced: TariffComponentInfo | undefined,
+        components: TariffComponentInfo[],
+        tariffUnit: string | undefined,
+    ): TemplateResult | typeof nothing {
+        const badges = new Array<string>();
+        if (priced?.predicted) badges.push("Predicted");
+        if (priced?.threshold !== undefined) {
+            badges.push(`Threshold ${priced.threshold}${tariffUnit ? ` ${tariffUnit}` : ""}`);
         }
-        if (component.auxiliaryLoad) {
-            badges.push(
-                html`<span class="badge"
-                    >Aux load ${component.auxiliaryLoad.number}: ${component.auxiliaryLoad.requiredState}</span
-                >`,
-            );
-        }
-        if (component.peakPeriod) {
-            badges.push(
-                html`<span class="badge"
-                    >Peak ${component.peakPeriod.peakPeriod}: ${component.peakPeriod.severity}</span
-                >`,
-            );
-        }
-        if (component.powerThreshold) {
-            const { powerThreshold, apparentPowerThreshold, source } = component.powerThreshold;
-            const parts = new Array<string>();
-            if (powerThreshold !== undefined) parts.push(formatPowerThreshold(powerThreshold, "W"));
-            if (apparentPowerThreshold !== undefined) parts.push(formatPowerThreshold(apparentPowerThreshold, "VA"));
-            if (source !== undefined) parts.push(source);
-            if (parts.length > 0) badges.push(html`<span class="badge">Power threshold ${parts.join(", ")}</span>`);
+        for (const { friendlyCredit, auxiliaryLoad, peakPeriod, powerThreshold } of components) {
+            if (friendlyCredit) badges.push("Friendly credit");
+            if (auxiliaryLoad) badges.push(`Aux load ${auxiliaryLoad.number}: ${auxiliaryLoad.requiredState}`);
+            if (peakPeriod) badges.push(`Peak ${peakPeriod.peakPeriod}: ${peakPeriod.severity}`);
+            if (powerThreshold) {
+                const parts = new Array<string>();
+                if (powerThreshold.powerThreshold !== undefined) {
+                    parts.push(formatPowerThreshold(powerThreshold.powerThreshold, "W"));
+                }
+                if (powerThreshold.apparentPowerThreshold !== undefined) {
+                    parts.push(formatPowerThreshold(powerThreshold.apparentPowerThreshold, "VA"));
+                }
+                if (powerThreshold.source !== undefined) parts.push(powerThreshold.source);
+                if (parts.length > 0) badges.push(`Power threshold ${parts.join(", ")}`);
+            }
         }
         if (badges.length === 0) return nothing;
-        return html`<div class="component-badges">${badges}</div>`;
+        return html`<div class="component-badges">
+            ${badges.map(badge => html`<span class="badge">${badge}</span>`)}
+        </div>`;
     }
 
     private _renderSchedule(
@@ -222,6 +258,11 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                 background: var(--md-sys-color-surface-variant);
                 border-radius: 4px;
                 padding: 2px 6px;
+            }
+            .calculated-note {
+                margin: -4px 0 12px 0;
+                font-size: 12px;
+                color: var(--text-color, rgba(0, 0, 0, 0.6));
             }
             details.schedule {
                 margin-bottom: 12px;
