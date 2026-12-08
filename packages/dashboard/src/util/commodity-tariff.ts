@@ -4,7 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { tagField as field, toNumber, toText } from "./attribute-shapes.js";
+import { tagField as field, toBoolean, toNumber, toText } from "./attribute-shapes.js";
+import { MATTER_EPOCH_OFFSET_SECONDS } from "./time.js";
 
 export const COMMODITY_TARIFF_CLUSTER_ID = 1792;
 
@@ -12,6 +13,9 @@ const ATTR_TARIFF_INFO = 0;
 const ATTR_TARIFF_UNIT = 1;
 const ATTR_START_DATE = 2;
 const ATTR_DAY_ENTRIES = 3;
+const ATTR_DAY_PATTERNS = 4;
+const ATTR_CALENDAR_PERIODS = 5;
+const ATTR_INDIVIDUAL_DAYS = 6;
 const ATTR_CURRENT_DAY = 7;
 const ATTR_NEXT_DAY = 8;
 const ATTR_CURRENT_DAY_ENTRY = 9;
@@ -45,6 +49,12 @@ const BLOCK_MODE_DESCRIPTIONS: Record<number, string> = {
     2: "Price tiers apply separately to usage during each tariff component's own active period.",
 };
 const DAY_TYPE_NAMES: Record<number, string> = { 0: "Standard", 1: "Holiday", 2: "Dynamic", 3: "Event" };
+/** AuxiliaryLoadSettingEnum per Matter 1.6 §9.12.5.2. */
+const AUX_LOAD_SETTING_NAMES: Record<number, string> = { 0: "Off", 1: "On", 2: "None" };
+/** PeakPeriodSeverityEnum per Matter 1.6 §9.12.5.4. */
+const PEAK_SEVERITY_NAMES: Record<number, string> = { 0: "Unused", 1: "Low", 2: "Medium", 3: "High" };
+/** PowerThresholdSourceEnum per Matter 1.6 §9.1.4. */
+const POWER_THRESHOLD_SOURCE_NAMES: Record<number, string> = { 0: "Contract", 1: "Regulator", 2: "Equipment" };
 const TARIFF_PRICE_TYPE_NAMES: Record<number, string> = {
     0: "Standard",
     1: "Critical Peak",
@@ -78,17 +88,53 @@ export interface TariffPriceInfo {
     priceLevel?: number;
 }
 
+export interface AuxiliaryLoadInfo {
+    number: number;
+    requiredState: string;
+}
+
+export interface PeakPeriodInfo {
+    severity: string;
+    peakPeriod: number;
+}
+
+export interface PowerThresholdInfo {
+    /** Watts; undefined when the device omits it. */
+    powerThreshold?: number;
+    /** Volt-amperes; undefined when the device omits it. */
+    apparentPowerThreshold?: number;
+    source?: string;
+}
+
 export interface TariffComponentInfo {
     id: number;
     label?: string;
     price?: TariffPriceInfo;
     threshold?: number;
+    friendlyCredit?: boolean;
+    auxiliaryLoad?: AuxiliaryLoadInfo;
+    peakPeriod?: PeakPeriodInfo;
+    powerThreshold?: PowerThresholdInfo;
+    predicted?: boolean;
 }
 
 export interface DayEntryInfo {
     id: number;
     startMinutes: number;
     durationMinutes?: number;
+}
+
+export interface DayPatternInfo {
+    id: number;
+    /** DayPatternDayOfWeekBitmap: bit 0 = Sunday … bit 6 = Saturday, matching Date#getDay(). 0 means rotating. */
+    daysOfWeek: number;
+    dayEntryIds: number[];
+}
+
+export interface CalendarPeriodInfo {
+    /** Matter epoch-s the period starts at; undefined ("null" on the wire) means it is active from the start. */
+    startDate?: number;
+    dayPatternIds: number[];
 }
 
 export interface TariffPeriodInfo {
@@ -125,10 +171,16 @@ export interface CommodityTariffInfo {
     tariffInfo?: TariffInfo;
     tariffUnit?: string;
     startDate?: number;
+    /** The priced component of `currentComponents`, which is what the "Now" line names. */
     currentComponent?: TariffComponentInfo;
+    /** Every component active now: friendly credit, auxiliary load and the like can each be a component of their own. */
+    currentComponents: TariffComponentInfo[];
     nextComponent?: TariffComponentInfo;
+    nextComponents: TariffComponentInfo[];
     currentRange?: TariffRange;
     nextRange?: TariffRange;
+    /** True when any schedule or "Now"/"Next" value is resolved from the calendar and `now`, not reported by the device. */
+    calculated: boolean;
     todayType?: string;
     tomorrowType?: string;
     todaySchedule: ScheduleRow[];
@@ -174,6 +226,12 @@ export function formatPrice(price: unknown, currency: CurrencyInfo | undefined):
     return currency.symbol ? `${amount} ${currency.symbol}` : `${amount} (ISO 4217 #${currency.code})`;
 }
 
+/** Formats watts/volt-amperes, in kilo from 10,000 up. */
+export function formatPowerThreshold(value: number, unit: "W" | "VA"): string {
+    const kilo = Math.abs(value) >= 10_000;
+    return `${Number((kilo ? value / 1000 : value).toFixed(2))} ${kilo ? "k" : ""}${unit}`;
+}
+
 function decodeTariffInfo(value: unknown): TariffInfo | undefined {
     const blockMode = toNumber(field(value, 3));
     const present = [0, 1, 2].some(tag => field(value, tag) !== undefined) || blockMode !== undefined;
@@ -198,6 +256,31 @@ function decodeTariffPrice(value: unknown, currency: CurrencyInfo | undefined): 
     };
 }
 
+function decodeAuxiliaryLoad(value: unknown): AuxiliaryLoadInfo | undefined {
+    const number = toNumber(field(value, 0));
+    if (number === undefined) return undefined;
+    return { number, requiredState: enumName(field(value, 1), AUX_LOAD_SETTING_NAMES) ?? "Unknown" };
+}
+
+function decodePeakPeriod(value: unknown): PeakPeriodInfo | undefined {
+    const peakPeriod = toNumber(field(value, 1));
+    if (peakPeriod === undefined) return undefined;
+    return { severity: enumName(field(value, 0), PEAK_SEVERITY_NAMES) ?? "Unknown", peakPeriod };
+}
+
+/** Globals.PowerThresholdStruct fields are milli-watts/milli-volt-amperes; the dashboard works in W/VA. */
+function decodePowerThreshold(value: unknown): PowerThresholdInfo | undefined {
+    const powerThreshold = toNumber(field(value, 0));
+    const apparentPowerThreshold = toNumber(field(value, 1));
+    const source = enumName(field(value, 2), POWER_THRESHOLD_SOURCE_NAMES);
+    if (powerThreshold === undefined && apparentPowerThreshold === undefined && source === undefined) return undefined;
+    return {
+        powerThreshold: powerThreshold !== undefined ? powerThreshold / 1000 : undefined,
+        apparentPowerThreshold: apparentPowerThreshold !== undefined ? apparentPowerThreshold / 1000 : undefined,
+        source,
+    };
+}
+
 function decodeTariffComponent(value: unknown, currency: CurrencyInfo | undefined): TariffComponentInfo | undefined {
     const id = toNumber(field(value, 0));
     if (id === undefined) return undefined;
@@ -206,6 +289,11 @@ function decodeTariffComponent(value: unknown, currency: CurrencyInfo | undefine
         label: toText(field(value, 7)),
         price: decodeTariffPrice(field(value, 1), currency),
         threshold: toNumber(field(value, 6)),
+        friendlyCredit: toBoolean(field(value, 2)),
+        auxiliaryLoad: decodeAuxiliaryLoad(field(value, 3)),
+        peakPeriod: decodePeakPeriod(field(value, 4)),
+        powerThreshold: decodePowerThreshold(field(value, 5)),
+        predicted: toBoolean(field(value, 8)),
     };
 }
 
@@ -228,6 +316,29 @@ function decodeDayEntries(value: unknown): DayEntryInfo[] {
     return Array.isArray(value) ? value.map(decodeDayEntry).filter((e): e is DayEntryInfo => e !== undefined) : [];
 }
 
+function decodeDayPattern(value: unknown): DayPatternInfo | undefined {
+    const id = toNumber(field(value, 0));
+    if (id === undefined) return undefined;
+    return { id, daysOfWeek: toNumber(field(value, 1)) ?? 0, dayEntryIds: numberList(field(value, 2)) };
+}
+
+function decodeDayPatterns(value: unknown): DayPatternInfo[] {
+    return Array.isArray(value) ? value.map(decodeDayPattern).filter((p): p is DayPatternInfo => p !== undefined) : [];
+}
+
+function decodeCalendarPeriod(value: unknown): CalendarPeriodInfo | undefined {
+    const dayPatternIds = numberList(field(value, 1));
+    const startDate = toNumber(field(value, 0));
+    if (dayPatternIds.length === 0 && startDate === undefined) return undefined;
+    return { startDate, dayPatternIds };
+}
+
+function decodeCalendarPeriods(value: unknown): CalendarPeriodInfo[] {
+    return Array.isArray(value)
+        ? value.map(decodeCalendarPeriod).filter((p): p is CalendarPeriodInfo => p !== undefined)
+        : [];
+}
+
 function decodeTariffPeriods(value: unknown): TariffPeriodInfo[] {
     return Array.isArray(value)
         ? value.map((entry, index) => ({
@@ -247,13 +358,129 @@ function decodeDay(value: unknown): DayInfo | undefined {
     return { date, dayType, dayEntryIds };
 }
 
-/** The day's entries in time order; ids the DayEntries attribute doesn't describe are dropped. */
-function orderedDayEntries(day: DayInfo | undefined, dayEntries: DayEntryInfo[]): DayEntryInfo[] {
-    if (!day) return [];
-    return day.dayEntryIds
+function decodeDays(value: unknown): DayInfo[] {
+    return Array.isArray(value) ? value.map(decodeDay).filter((d): d is DayInfo => d !== undefined) : [];
+}
+
+function matterEpochSeconds(date: Date): number {
+    return Math.floor(date.getTime() / 1000) - MATTER_EPOCH_OFFSET_SECONDS;
+}
+
+function localMidnight(date: Date, dayOffset = 0): Date {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + dayOffset);
+}
+
+/** The first DayPattern referenced by `dayPatternIds` whose DaysOfWeek bitmap covers `dayOfWeek` (Date#getDay()). */
+function dayPatternFor(
+    dayOfWeek: number,
+    dayPatterns: DayPatternInfo[],
+    dayPatternIds: number[],
+): DayPatternInfo | undefined {
+    for (const id of dayPatternIds) {
+        const pattern = dayPatterns.find(candidate => candidate.id === id);
+        if (pattern && (pattern.daysOfWeek & (1 << dayOfWeek)) !== 0) return pattern;
+    }
+    return undefined;
+}
+
+/** CalendarPeriods are ordered by StartDate; the active one is the last that has started (null starts immediately). */
+function activeCalendarPeriod(
+    calendarPeriods: CalendarPeriodInfo[],
+    atEpochSeconds: number,
+): CalendarPeriodInfo | undefined {
+    let active: CalendarPeriodInfo | undefined;
+    for (const period of calendarPeriods) {
+        if (period.startDate === undefined || period.startDate <= atEpochSeconds) active = period;
+    }
+    return active;
+}
+
+/** A day as its entries in time order, whether the device reported it or the calendar resolved it. */
+interface ResolvedDay {
+    dayType?: string;
+    entries: DayEntryInfo[];
+}
+
+/** The entries in time order; ids the DayEntries attribute doesn't describe are dropped. */
+function orderedDayEntries(dayEntryIds: number[], dayEntries: DayEntryInfo[]): DayEntryInfo[] {
+    return dayEntryIds
         .map(id => dayEntries.find(entry => entry.id === id))
         .filter((entry): entry is DayEntryInfo => entry !== undefined)
         .sort((a, b) => a.startMinutes - b.startMinutes);
+}
+
+function reportedDay(value: unknown, dayEntries: DayEntryInfo[]): ResolvedDay | undefined {
+    const day = decodeDay(value);
+    return day ? { dayType: day.dayType, entries: orderedDayEntries(day.dayEntryIds, dayEntries) } : undefined;
+}
+
+/** A day that uses the 25th hour spans further than midnight. */
+function daySpanMinutes(entries: DayEntryInfo[]): number {
+    const lastStart = entries[entries.length - 1]?.startMinutes ?? 0;
+    return lastStart >= MINUTES_PER_DAY ? MAX_DAY_MINUTES : MINUTES_PER_DAY;
+}
+
+/** The pattern entries covering [from, until): the one running at `from`, restarted there, and those starting later. */
+function patternBetween(pattern: DayEntryInfo[], from: number, until: number): DayEntryInfo[] {
+    if (from >= until) return [];
+    const running = pattern.filter(entry => entry.startMinutes <= from).pop();
+    const later = pattern.filter(entry => entry.startMinutes > from && entry.startMinutes < until);
+    return running ? [{ ...running, startMinutes: from }, ...later] : later;
+}
+
+/**
+ * Lays the entries of an IndividualDays day over the day pattern, per Matter 1.6 §9.12.9: an individual entry runs
+ * until its Duration ends or the next individual entry starts, and the pattern covers the rest of the day.
+ */
+function overlayEntries(individual: DayEntryInfo[], pattern: DayEntryInfo[]): DayEntryInfo[] {
+    const dayEnd = Math.max(daySpanMinutes(individual), daySpanMinutes(pattern));
+    const entries = new Array<DayEntryInfo>();
+    let coveredUntil = 0;
+    for (const [index, entry] of individual.entries()) {
+        entries.push(...patternBetween(pattern, coveredUntil, entry.startMinutes), entry);
+        const nextStart = individual[index + 1]?.startMinutes ?? dayEnd;
+        coveredUntil =
+            entry.durationMinutes !== undefined
+                ? Math.min(entry.startMinutes + entry.durationMinutes, nextStart)
+                : nextStart;
+    }
+    entries.push(...patternBetween(pattern, coveredUntil, dayEnd));
+    return entries;
+}
+
+interface TariffCalendar {
+    dayEntries: DayEntryInfo[];
+    calendarPeriods: CalendarPeriodInfo[];
+    dayPatterns: DayPatternInfo[];
+    individualDays: DayInfo[];
+}
+
+/**
+ * Resolves the day starting at `dayStart` (a local midnight) per Matter 1.6 §9.12.9, for a device that reports
+ * null for CurrentDay/NextDay: the day pattern of the calendar period active at `atEpochSeconds`, with the
+ * IndividualDays entry for that date laid over it. Dates are read in the viewer's time zone, which stands in for
+ * the meter's. A rotating day pattern (every DaysOfWeek bit clear) is not resolved: the attributes carry no
+ * reference point for where the rotation starts.
+ */
+function resolveCalendarDay(dayStart: Date, atEpochSeconds: number, calendar: TariffCalendar): ResolvedDay | undefined {
+    const period = activeCalendarPeriod(calendar.calendarPeriods, atEpochSeconds);
+    const pattern = period && dayPatternFor(dayStart.getDay(), calendar.dayPatterns, period.dayPatternIds);
+    // A day pattern entry runs until the next one starts (§9.12.5.12.3.1), whatever Duration a device adds to it.
+    const patternEntries = orderedDayEntries(pattern?.dayEntryIds ?? [], calendar.dayEntries).map(entry => ({
+        ...entry,
+        durationMinutes: undefined,
+    }));
+
+    const from = matterEpochSeconds(dayStart);
+    const until = matterEpochSeconds(localMidnight(dayStart, 1));
+    const individualDay = calendar.individualDays.find(
+        day => day.date !== undefined && day.date >= from && day.date < until,
+    );
+    if (individualDay) {
+        const individualEntries = orderedDayEntries(individualDay.dayEntryIds, calendar.dayEntries);
+        return { dayType: individualDay.dayType, entries: overlayEntries(individualEntries, patternEntries) };
+    }
+    return pattern ? { entries: patternEntries } : undefined;
 }
 
 /** A day entry may appear in several periods, each contributing its own components. */
@@ -261,15 +488,16 @@ function periodsOf(entryId: number, tariffPeriods: TariffPeriodInfo[]): TariffPe
     return tariffPeriods.filter(period => period.dayEntryIds.includes(entryId));
 }
 
-/** Periods list every component that applies (price, friendly credit, thresholds); price is what a panel shows. */
-function resolveComponent(
+/** Periods list every component that applies (price, friendly credit, thresholds). */
+function resolveComponents(
     periods: TariffPeriodInfo[],
     tariffComponents: TariffComponentInfo[],
-): TariffComponentInfo | undefined {
+): TariffComponentInfo[] {
     const ids = new Set(periods.flatMap(period => period.tariffComponentIds));
-    return pickPricedComponent(tariffComponents.filter(component => ids.has(component.id)));
+    return tariffComponents.filter(component => ids.has(component.id));
 }
 
+/** Price is what a schedule row and the "Now"/"Next" lines name. */
 function pickPricedComponent(components: TariffComponentInfo[]): TariffComponentInfo | undefined {
     return components.find(component => component.price !== undefined) ?? components[0];
 }
@@ -279,16 +507,16 @@ function periodKey(periods: TariffPeriodInfo[]): string | undefined {
     return periods.length > 0 ? periods.map(period => period.index).join(",") : undefined;
 }
 
-/** A day that uses the 25th hour spans further than midnight. */
-function daySpanMinutes(entries: DayEntryInfo[]): number {
-    const lastStart = entries[entries.length - 1]?.startMinutes ?? 0;
-    return lastStart >= MINUTES_PER_DAY ? MAX_DAY_MINUTES : MINUTES_PER_DAY;
-}
-
 interface TimelineSlot {
     entryId: number;
+    /** Index of the slot's day in the days the timeline was built from. */
+    day: number;
+    /** Minutes since the midnight of the slot's own day. */
+    minutesOfDay: number;
     /** Minutes since the start of the timeline's first day, so a slot on the following day is >= that day's span. */
     startMinutes: number;
+    /** Set for an entry that carries a Duration. */
+    endMinutes?: number;
     periodKey?: string;
 }
 
@@ -297,19 +525,18 @@ interface TimelineSlot {
  * (e.g. an off-peak block spanning midnight) is modeled as two DayEntry records because DayEntry.startTime
  * can't cross midnight, so spotting where a period really ends needs the following day's entries too.
  */
-function buildTimeline(
-    days: (DayInfo | undefined)[],
-    dayEntries: DayEntryInfo[],
-    tariffPeriods: TariffPeriodInfo[],
-): TimelineSlot[] {
+function buildTimeline(days: DayEntryInfo[][], tariffPeriods: TariffPeriodInfo[]): TimelineSlot[] {
     const timeline = new Array<TimelineSlot>();
     let dayStartMinutes = 0;
-    for (const day of days) {
-        const entries = orderedDayEntries(day, dayEntries);
+    for (const [day, entries] of days.entries()) {
         for (const entry of entries) {
+            const startMinutes = entry.startMinutes + dayStartMinutes;
             timeline.push({
                 entryId: entry.id,
-                startMinutes: entry.startMinutes + dayStartMinutes,
+                day,
+                minutesOfDay: entry.startMinutes,
+                startMinutes,
+                endMinutes: entry.durationMinutes !== undefined ? startMinutes + entry.durationMinutes : undefined,
                 periodKey: periodKey(periodsOf(entry.id, tariffPeriods)),
             });
         }
@@ -323,9 +550,32 @@ function findSlot(timeline: TimelineSlot[], entryId: number, afterPosition: numb
 }
 
 /**
+ * The slot of the timeline's first day that is running `minutes` after that day's midnight, or -1 before the first
+ * entry and after an entry whose Duration has ended.
+ */
+function slotAt(timeline: TimelineSlot[], minutes: number): number {
+    let index = -1;
+    timeline.forEach((slot, position) => {
+        if (slot.day === 0 && slot.startMinutes <= minutes) index = position;
+    });
+    const end = timeline[index]?.endMinutes;
+    return end !== undefined && end < minutes ? -1 : index;
+}
+
+/**
+ * The slot "Next" starts at: the first one after `currentPosition` that belongs to another period, which is where
+ * `rangeEnd` ends the current range. Without a current slot, the first one starting after `minutes`.
+ */
+function slotAfter(timeline: TimelineSlot[], currentPosition: number, minutes: number): number {
+    const current = timeline[currentPosition];
+    if (current === undefined) return timeline.findIndex(slot => slot.day > 0 || slot.startMinutes > minutes);
+    return timeline.findIndex((slot, position) => position > currentPosition && slot.periodKey !== current.periodKey);
+}
+
+/**
  * Epoch seconds at which the period starting at `position` gives way to another one, or undefined when the
- * timeline doesn't reach that far. Offsets are wall-clock minutes, so a DST change inside the range shifts
- * the computed end by an hour.
+ * timeline doesn't reach that far. The timeline counts a day as 24 hours unless its entries use the 25th, so a
+ * DST change inside the range shifts the computed end by an hour.
  */
 function rangeEnd(startEpochSeconds: number, timeline: TimelineSlot[], position: number): number | undefined {
     const from = timeline[position];
@@ -339,19 +589,17 @@ function rangeEnd(startEpochSeconds: number, timeline: TimelineSlot[], position:
     return undefined;
 }
 
-/** Resolves a day's entry ids into time-ordered rows, each showing the period label and price active during it. */
+/** Turns a day's entries into rows, each showing the period label and price active during it. */
 function buildDailySchedule(
-    day: DayInfo | undefined,
-    dayEntries: DayEntryInfo[],
+    entries: DayEntryInfo[],
     tariffPeriods: TariffPeriodInfo[],
     tariffComponents: TariffComponentInfo[],
 ): ScheduleRow[] {
-    const entries = orderedDayEntries(day, dayEntries);
     const dayEnd = daySpanMinutes(entries);
     return entries.map((entry, index) => {
         const nextStart = entries[index + 1]?.startMinutes ?? dayEnd;
         const periods = periodsOf(entry.id, tariffPeriods);
-        const component = resolveComponent(periods, tariffComponents);
+        const component = pickPricedComponent(resolveComponents(periods, tariffComponents));
         return {
             entryId: entry.id,
             startMinutes: entry.startMinutes,
@@ -372,28 +620,79 @@ export function formatMinutesOfDay(minutes: number): string {
     return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
 }
 
-export function commodityTariffInfo(attributes: Record<string, unknown>, endpoint: number): CommodityTariffInfo {
+/**
+ * Decodes the CommodityTariff cluster. Each of CurrentDay, NextDay, CurrentDayEntry(Date), NextDayEntry(Date),
+ * CurrentTariffComponents and NextTariffComponents that the device reports as null or empty is resolved from the
+ * static calendar and `now` instead, read in the viewer's time zone. Values the device reports always win.
+ */
+export function commodityTariffInfo(
+    attributes: Record<string, unknown>,
+    endpoint: number,
+    now: Date = new Date(),
+): CommodityTariffInfo {
     const featureMap = attr(attributes, endpoint, ATTR_FEATURE_MAP);
     const tariffInfo = decodeTariffInfo(attr(attributes, endpoint, ATTR_TARIFF_INFO));
     const currency = tariffInfo?.currency;
     const dayEntries = decodeDayEntries(attr(attributes, endpoint, ATTR_DAY_ENTRIES));
+    const calendar: TariffCalendar = {
+        dayEntries,
+        calendarPeriods: decodeCalendarPeriods(attr(attributes, endpoint, ATTR_CALENDAR_PERIODS)),
+        dayPatterns: decodeDayPatterns(attr(attributes, endpoint, ATTR_DAY_PATTERNS)),
+        individualDays: decodeDays(attr(attributes, endpoint, ATTR_INDIVIDUAL_DAYS)),
+    };
     const tariffPeriods = decodeTariffPeriods(attr(attributes, endpoint, ATTR_TARIFF_PERIODS));
     const tariffComponents = decodeTariffComponents(attr(attributes, endpoint, ATTR_TARIFF_COMPONENTS), currency);
-    const currentComponents = decodeTariffComponents(
+
+    const todayStart = localMidnight(now);
+    const tomorrowStart = localMidnight(now, 1);
+    const reportedToday = reportedDay(attr(attributes, endpoint, ATTR_CURRENT_DAY), dayEntries);
+    const today = reportedToday ?? resolveCalendarDay(todayStart, matterEpochSeconds(now), calendar);
+    const reportedTomorrow = reportedDay(attr(attributes, endpoint, ATTR_NEXT_DAY), dayEntries);
+    const tomorrow = reportedTomorrow ?? resolveCalendarDay(tomorrowStart, matterEpochSeconds(tomorrowStart), calendar);
+    const todayEntries = today?.entries ?? [];
+    const tomorrowEntries = tomorrow?.entries ?? [];
+
+    const timeline = buildTimeline([todayEntries, tomorrowEntries], tariffPeriods);
+    // DayEntry.StartTime counts elapsed minutes, which differs from the wall clock on a DST change day.
+    const minutesSinceMidnight = Math.floor((matterEpochSeconds(now) - matterEpochSeconds(todayStart)) / 60);
+    const currentDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_CURRENT_DAY_ENTRY));
+    const currentPosition =
+        currentDayEntry !== undefined
+            ? findSlot(timeline, currentDayEntry.id, -1)
+            : slotAt(timeline, minutesSinceMidnight);
+    const nextDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_NEXT_DAY_ENTRY));
+    const nextPosition =
+        nextDayEntry !== undefined
+            ? findSlot(timeline, nextDayEntry.id, currentPosition)
+            : slotAfter(timeline, currentPosition, minutesSinceMidnight);
+
+    const slotStartDate = (position: number) => {
+        const slot = timeline[position];
+        if (slot === undefined) return undefined;
+        return matterEpochSeconds(localMidnight(now, slot.day)) + slot.minutesOfDay * 60;
+    };
+    const reportedCurrentDate = toNumber(attr(attributes, endpoint, ATTR_CURRENT_DAY_ENTRY_DATE));
+    const currentDayEntryDate = reportedCurrentDate ?? slotStartDate(currentPosition);
+    const reportedNextDate = toNumber(attr(attributes, endpoint, ATTR_NEXT_DAY_ENTRY_DATE));
+    const nextDayEntryDate = reportedNextDate ?? slotStartDate(nextPosition);
+
+    const componentsOfSlot = (position: number) => {
+        const slot = timeline[position];
+        return slot ? resolveComponents(periodsOf(slot.entryId, tariffPeriods), tariffComponents) : [];
+    };
+    const reportedCurrentComponents = decodeTariffComponents(
         attr(attributes, endpoint, ATTR_CURRENT_TARIFF_COMPONENTS),
         currency,
     );
-    const nextComponents = decodeTariffComponents(attr(attributes, endpoint, ATTR_NEXT_TARIFF_COMPONENTS), currency);
-    const today = decodeDay(attr(attributes, endpoint, ATTR_CURRENT_DAY));
-    const tomorrow = decodeDay(attr(attributes, endpoint, ATTR_NEXT_DAY));
+    const currentComponents =
+        reportedCurrentComponents.length > 0 ? reportedCurrentComponents : componentsOfSlot(currentPosition);
+    const reportedNextComponents = decodeTariffComponents(
+        attr(attributes, endpoint, ATTR_NEXT_TARIFF_COMPONENTS),
+        currency,
+    );
+    const nextComponents = reportedNextComponents.length > 0 ? reportedNextComponents : componentsOfSlot(nextPosition);
 
-    const timeline = buildTimeline([today, tomorrow], dayEntries, tariffPeriods);
-    const currentDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_CURRENT_DAY_ENTRY));
-    const currentPosition = currentDayEntry !== undefined ? findSlot(timeline, currentDayEntry.id, -1) : -1;
-    const nextDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_NEXT_DAY_ENTRY));
-    const nextPosition = nextDayEntry !== undefined ? findSlot(timeline, nextDayEntry.id, currentPosition) : -1;
-    const currentDayEntryDate = toNumber(attr(attributes, endpoint, ATTR_CURRENT_DAY_ENTRY_DATE));
-    const nextDayEntryDate = toNumber(attr(attributes, endpoint, ATTR_NEXT_DAY_ENTRY_DATE));
+    const resolved = (reported: unknown, shown: unknown) => reported === undefined && shown !== undefined;
 
     return {
         supported: toNumber(featureMap) !== undefined,
@@ -401,7 +700,9 @@ export function commodityTariffInfo(attributes: Record<string, unknown>, endpoin
         tariffUnit: enumName(attr(attributes, endpoint, ATTR_TARIFF_UNIT), TARIFF_UNIT_NAMES),
         startDate: toNumber(attr(attributes, endpoint, ATTR_START_DATE)),
         currentComponent: pickPricedComponent(currentComponents),
+        currentComponents,
         nextComponent: pickPricedComponent(nextComponents),
+        nextComponents,
         currentRange:
             currentDayEntryDate !== undefined
                 ? { start: currentDayEntryDate, end: rangeEnd(currentDayEntryDate, timeline, currentPosition) }
@@ -410,9 +711,18 @@ export function commodityTariffInfo(attributes: Record<string, unknown>, endpoin
             nextDayEntryDate !== undefined
                 ? { start: nextDayEntryDate, end: rangeEnd(nextDayEntryDate, timeline, nextPosition) }
                 : undefined,
+        calculated:
+            resolved(reportedToday, today) ||
+            resolved(reportedTomorrow, tomorrow) ||
+            resolved(currentDayEntry, timeline[currentPosition]) ||
+            resolved(nextDayEntry, timeline[nextPosition]) ||
+            resolved(reportedCurrentDate, currentDayEntryDate) ||
+            resolved(reportedNextDate, nextDayEntryDate) ||
+            (reportedCurrentComponents.length === 0 && currentComponents.length > 0) ||
+            (reportedNextComponents.length === 0 && nextComponents.length > 0),
         todayType: today?.dayType,
         tomorrowType: tomorrow?.dayType,
-        todaySchedule: buildDailySchedule(today, dayEntries, tariffPeriods, tariffComponents),
-        tomorrowSchedule: buildDailySchedule(tomorrow, dayEntries, tariffPeriods, tariffComponents),
+        todaySchedule: buildDailySchedule(todayEntries, tariffPeriods, tariffComponents),
+        tomorrowSchedule: buildDailySchedule(tomorrowEntries, tariffPeriods, tariffComponents),
     };
 }
