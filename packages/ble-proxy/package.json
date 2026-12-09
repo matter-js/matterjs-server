@@ -38,7 +38,7 @@
         "@types/ws": "^8.18.2"
     },
     "optionalDependencies": {
-        "@matter/nodejs-ble": "0.18.2-alpha.0-20261204-cadd436a9",
+        "@matter/nodejs-ble": "0.18.2-alpha.0-20261204-efbc62cb4",
         "dbus-next": "npm:@jellybrick/dbus-next@^0.10.3"
     },
     "engines": {
