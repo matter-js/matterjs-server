@@ -43,7 +43,7 @@
         "@matter-server/ws-client": "*",
         "@matter/dcl-data": ">=2026.11.27",
         "@matter/main": "0.18.2-alpha.0-20261204-cadd436a9",
-        "@matter/thread-br-client": "0.18.2-alpha.0-20261204-cadd436a9",
+        "@matter/thread-br-client": "0.18.2-alpha.0-20261204-efbc62cb4",
         "sdp-transform": "^3.0.0",
         "ws": "^8.23.1"
     },
