@@ -58,7 +58,7 @@
         "@matter/testing": "0.18.2-alpha.0-20261204-cadd436a9",
         "@nacho-iot/js-tools": "^0.2.0",
         "@types/mocha": "^10.0.10",
-        "glob": "^14.0.4",
+        "glob": "^15.0.0",
         "globals": "^17.14.0",
         "oxfmt": "^0.80.0",
         "oxlint": "^1.92.0",
