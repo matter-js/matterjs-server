@@ -30,7 +30,7 @@
     },
     "dependencies": {
         "@matter-server/ws-controller": "*",
-        "@matter/main": "0.18.2-alpha.0-20261204-cadd436a9",
+        "@matter/main": "0.18.2-alpha.0-20261204-efbc62cb4",
         "ws": "^8.23.1"
     },
     "devDependencies": {
