@@ -255,8 +255,7 @@ describe("streamPolicy", () => {
             });
 
             it("keeps the caller's minimum when the frame size and the pixel rate both bound the frame", () => {
-                // The pixel rate is the lower limit. A frame first lowered to 1920x1072 for the frame size is no
-                // longer 16:9 and would scale to 460 rows; 816x462 codes as 51 x 29 = 1479 macroblocks.
+                // 816x462 codes as 51 x 29 = 1479 macroblocks: within both limits at 1 fps.
                 const envelope = videoEnvelope({
                     capabilities: SENSOR_1080P,
                     limits: { codec: H264, maxPixels: 8100 * 256, maxPixelsPerSecond: 1485 * 256 },
