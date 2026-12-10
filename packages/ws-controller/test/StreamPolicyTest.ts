@@ -254,6 +254,16 @@ describe("streamPolicy", () => {
                 expect(byRate.maxResolution).to.deep.equal({ width: 1904, height: 1080 });
             });
 
+            it("keeps the caller's minimum when both the frame size and the pixel rate limit the frame", () => {
+                // 816x462 codes as 51 x 29 = 1479 macroblocks: within both limits at 1 fps.
+                const envelope = videoEnvelope({
+                    capabilities: SENSOR_1080P,
+                    limits: { codec: H264, maxPixels: 8100 * 256, maxPixelsPerSecond: 1485 * 256 },
+                    hints: { minResolution: { width: 816, height: 462 } },
+                });
+                expect(envelope.maxResolution).to.deep.equal({ width: 816, height: 462 });
+            });
+
             it("keeps a frame whose coded size fits exactly", () => {
                 const envelope = videoEnvelope({
                     capabilities: { ...CAPABILITIES, sensor: { width: 1280, height: 720 } },
