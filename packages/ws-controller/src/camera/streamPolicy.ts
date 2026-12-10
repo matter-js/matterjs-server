@@ -333,12 +333,10 @@ export function computeVideoEnvelope(args: VideoEnvelopeArgs): VideoSelection {
     if (hints?.maxResolution !== undefined) {
         maxResolution = clampDown(maxResolution, hints.maxResolution);
     }
-    if (limits.maxPixels !== undefined) {
-        maxResolution = scaleToCodedPixels(maxResolution, limits.maxPixels, codec, hints?.minResolution);
-    }
-    if (limits.maxPixelsPerSecond !== undefined) {
-        // At 1 fps minimum, the pixel-rate budget is also a frame-size ceiling.
-        maxResolution = scaleToCodedPixels(maxResolution, limits.maxPixelsPerSecond, codec, hints?.minResolution);
+    // At 1 fps minimum, the pixel-rate budget is also a frame-size ceiling.
+    const frameSizeLimits = [limits.maxPixels, limits.maxPixelsPerSecond].filter(limit => limit !== undefined);
+    if (frameSizeLimits.length > 0) {
+        maxResolution = scaleToCodedPixels(maxResolution, Math.min(...frameSizeLimits), codec, hints?.minResolution);
     }
     const offerCeiling = offerFrameRateCeiling(limits, codec, maxResolution);
     const underOffer = (rate: number) => (offerCeiling === undefined ? rate : Math.min(rate, offerCeiling));
