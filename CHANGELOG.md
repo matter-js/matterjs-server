@@ -18,6 +18,7 @@ This page shows a detailed overview of the changes between versions without the 
 - Fix: A group command with the name of a response command, such as `addGroupResponse`, is refused as an invalid argument instead of failing with an unknown error
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused
 - Fix: Dashboard: the camera live view now uses the connection candidates a camera sends before its answer
+- Fix: A camera stream for a browser stays within the decoding level the browser states, such as H.264 level 3.1, also when the frame size is not a multiple of 16 pixels (8 for H.265), as with a 4:3 image sensor
 - Fix: Dashboard: the Node Label field no longer jumps back to the stored label while you type it, and the panel stays visible (read only) while the node is offline
 - Fix: `device_command` and `batched_device_commands` with a `command_name` in snake_case return the command's response instead of an empty object, and no longer write the raw response to the warning log
 - Fix: The debug logs of the server and the TypeScript client mask secrets in command responses: Thread datasets, Wi-Fi passphrases, PINs, group keys and passcode verifiers
