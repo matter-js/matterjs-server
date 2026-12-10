@@ -140,20 +140,31 @@ function codedPixels(resolution: Resolution, codec: number): number {
 
 /**
  * {@link scaleToPixels}, then, while the coded frame is still too large, one side lowered to the block boundary
- * below it: the step that fits, else the step that keeps the larger frame. Returns the last frame tried when no
- * side has a block left to give up.
+ * below it. The step chosen keeps `floor` if one does, then fits if one does, then keeps the larger frame. Returns
+ * the last frame tried when no side has a block left to give up.
  */
-function scaleToCodedPixels(resolution: Resolution, maxPixels: number, codec: number): Resolution {
+function scaleToCodedPixels(
+    resolution: Resolution,
+    maxPixels: number,
+    codec: number,
+    floor: Resolution | undefined,
+): Resolution {
     const block = codedBlockSize(codec);
     const boundaryBelow = (value: number) => (Math.ceil(value / block) - 1) * block;
+    const keepsFloor = (step: Resolution) => floor === undefined || fitsUnder(floor, step);
+    const fits = (step: Resolution) => codedPixels(step, codec) <= maxPixels;
     let scaled = scaleToPixels(resolution, maxPixels);
-    while (codedPixels(scaled, codec) > maxPixels) {
+    while (!fits(scaled)) {
         const steps = [
             { width: boundaryBelow(scaled.width), height: scaled.height },
             { width: scaled.width, height: boundaryBelow(scaled.height) },
         ].filter(step => step.width > 0 && step.height > 0);
-        const fitting = steps.filter(step => codedPixels(step, codec) <= maxPixels);
-        const next = (fitting.length > 0 ? fitting : steps).sort((a, b) => pixels(b) - pixels(a))[0];
+        const next = steps.sort(
+            (a, b) =>
+                Number(keepsFloor(b)) - Number(keepsFloor(a)) ||
+                Number(fits(b)) - Number(fits(a)) ||
+                pixels(b) - pixels(a),
+        )[0];
         if (next === undefined) return scaled;
         scaled = next;
     }
@@ -323,11 +334,11 @@ export function computeVideoEnvelope(args: VideoEnvelopeArgs): VideoSelection {
         maxResolution = clampDown(maxResolution, hints.maxResolution);
     }
     if (limits.maxPixels !== undefined) {
-        maxResolution = scaleToCodedPixels(maxResolution, limits.maxPixels, codec);
+        maxResolution = scaleToCodedPixels(maxResolution, limits.maxPixels, codec, hints?.minResolution);
     }
     if (limits.maxPixelsPerSecond !== undefined) {
         // At 1 fps minimum, the pixel-rate budget is also a frame-size ceiling.
-        maxResolution = scaleToCodedPixels(maxResolution, limits.maxPixelsPerSecond, codec);
+        maxResolution = scaleToCodedPixels(maxResolution, limits.maxPixelsPerSecond, codec, hints?.minResolution);
     }
     const offerCeiling = offerFrameRateCeiling(limits, codec, maxResolution);
     const underOffer = (rate: number) => (offerCeiling === undefined ? rate : Math.min(rate, offerCeiling));

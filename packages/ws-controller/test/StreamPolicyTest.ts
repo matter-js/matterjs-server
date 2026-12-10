@@ -225,6 +225,35 @@ describe("streamPolicy", () => {
                 expect(envelope.maxResolution).to.deep.equal({ width: 1922, height: 1072 });
             });
 
+            it("lowers the side the caller's minimum leaves room on", () => {
+                // 1904x1080 codes as 119 x 68 = 8092 macroblocks and keeps the minimum height.
+                const envelope = videoEnvelope({
+                    capabilities: SENSOR_1080P,
+                    limits: { codec: H264, maxPixels: 8100 * 256 },
+                    hints: { minResolution: { width: 1904, height: 1080 } },
+                });
+                expect(envelope.maxResolution).to.deep.equal({ width: 1904, height: 1080 });
+            });
+
+            it("keeps the caller's minimum over a step that fits at once", () => {
+                // Lowering the height to 1072 fits (121 x 67 = 8107) but breaks the minimum; lowering the width
+                // twice keeps it: 1920 codes as 120 x 68 = 8160, 1904 as 119 x 68 = 8092.
+                const hints = { minResolution: { width: 1900, height: 1080 } };
+                const sensor = { ...CAPABILITIES, sensor: { width: 1922, height: 1080 } };
+                const bySize = videoEnvelope({
+                    capabilities: sensor,
+                    limits: { codec: H264, maxPixels: 8109 * 256 },
+                    hints,
+                });
+                expect(bySize.maxResolution).to.deep.equal({ width: 1904, height: 1080 });
+                const byRate = videoEnvelope({
+                    capabilities: sensor,
+                    limits: { codec: H264, maxPixelsPerSecond: 8109 * 256 },
+                    hints,
+                });
+                expect(byRate.maxResolution).to.deep.equal({ width: 1904, height: 1080 });
+            });
+
             it("keeps a frame whose coded size fits exactly", () => {
                 const envelope = videoEnvelope({
                     capabilities: { ...CAPABILITIES, sensor: { width: 1280, height: 720 } },
