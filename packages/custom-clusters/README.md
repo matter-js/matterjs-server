@@ -14,6 +14,7 @@ Custom clusters are used by device manufacturers to expose proprietary functiona
 | `AqaraAmbientSensingConfigurationCluster` | 0x115ffc0a | Aqara (0x115f/4447) | Occupancy Sensor leader: installation, zones, AI and fall configuration |
 | `AqaraAmbientSensingUnionCluster`   | 0x115ffc0b | Aqara (0x115f/4447) | Leader aggregate and per-zone child sensing (count, motion, deltas) |
 | `AqaraOccupantLocationCluster`      | 0x115ffc0c | Aqara (0x115f/4447) | Leader target locations; child endpoints report zone-scoped state |
+| `AqaraLightingCluster`              | 0x115ffc0f | Aqara (0x115f/4447) | Lighting effects, brightness limits, flow mode, LED grid and installation configuration |
 | `EveCluster`                        | 0x130afc01 | Eve (0x130a/4874)          | Energy monitoring, weather, motion sensors |
 | `InovelliCluster`                   | 0x122ffc31 | Inovelli (0x122f/4961)     | LED indicator controls                     |
 | `NeoCluster`                        | 0x125dfc11 | Neo (0x125d/4991)          | Power metering                             |

@@ -13,7 +13,7 @@ import {
     ClusterModel,
     command,
     DatatypeModel,
-    enum8,
+    endpointNo,
     event,
     field,
     FieldModel,
@@ -26,6 +26,8 @@ import {
     octstr,
     response,
     Semantics,
+    single,
+    string,
     uint8,
     uint16,
     uint32,
@@ -883,21 +885,615 @@ export class AqaraOccupantLocationCluster {
     location!: AqaraLocationEvent;
 }
 
-const enum AqaraMusicSyncEffect {
-    Stretch = 1,
-    Pulse = 2,
-    Dash = 3,
-    Flash = 4,
+const LightingStatusCodeEnum = enumeration("StatusCodeEnum", "enum8", {
+    Success: 0x00,
+    Failure: 0x01,
+    InvalidEffect: 0x02,
+    EffectNotActive: 0x03,
+    EffectNotFound: 0x04,
+    NotUserDefined: 0x05,
+    MaxEffectsReached: 0x06,
+    InvalidConfiguration: 0x07,
+});
+
+const EffectOperationStateEnum = enumeration("EffectOperationStateEnum", "enum8", {
+    Idle: 0x00,
+    Executing: 0x01,
+    Previewing: 0x02,
+});
+
+const LightTypeEnum = enumeration("LightTypeEnum", "enum8", {
+    GenericLight: 0x00,
+    CeilingLight: 0x01,
+    Bulb: 0x02,
+    EavesLight: 0x03,
+    FloorLamp: 0x04,
+    StringLight: 0x05,
+    DimmingDriver: 0x06,
+    LightStrip: 0x07,
+    TrackLight: 0x08,
+    PendantLight: 0x09,
+});
+
+const ActionTypeEnum = enumeration("ActionTypeEnum", "enum8", {
+    StaticEffect: 0x00,
+    DynamicEffect: 0x01,
+    SequenceEffect: 0x02,
+    SegmentStaticEffect: 0x03,
+    SegmentDynamicEffect: 0x04,
+    NaturalEffect: 0x05,
+});
+
+const DynamicEffectIdEnum = enumeration("DynamicEffectIdEnum", "enum8", {
+    Undefined: 0x00,
+    Breathe: 0x01,
+    Candle: 0x02,
+    Colorful: 0x03,
+    Blink: 0x04,
+    Gradient: 0x05,
+    AlternateBreath: 0x06,
+    ForwardFlow: 0x07,
+    ReverseFlow: 0x08,
+    Jump: 0x09,
+    Celebration: 0x0a,
+    BidirectionalCelebration: 0x0b,
+    Chase: 0x0c,
+    ReverseChase: 0x0d,
+    Firefly: 0x0e,
+    Starry: 0x0f,
+    Bounce: 0x10,
+    Meteor: 0x11,
+    ReverseMeteor: 0x12,
+    Stack: 0x13,
+    Fireworks: 0x14,
+    ColorBands: 0x15,
+    Wave: 0x16,
+    Morph: 0x17,
+    CloudDrift: 0x18,
+    Flame: 0x19,
+    Diffusion: 0x1a,
+});
+
+const NaturalEffectIdEnum = enumeration("NaturalEffectIdEnum", "enum8", {
+    NearThunder: 0x00,
+    DistantThunder: 0x01,
+    Meteor: 0x02,
+    Firefly: 0x03,
+    BlueSkyWhiteClouds: 0x04,
+    Overcast: 0x05,
+});
+
+const FlowModeEffectIdEnum = enumeration("FlowModeEffectIdEnum", "enum8", {
+    Undefined: 0x00,
+    Stretch: 0x01,
+    Pulse: 0x02,
+    Running: 0x03,
+    Blink: 0x04,
+});
+
+const SegmentPatternEnum = enumeration("SegmentPatternEnum", "enum8", {
+    Whole: 0x00,
+    UnitLoop: 0x01,
+    Even: 0x02,
+    Custom: 0x03,
+    DIY: 0x04,
+});
+
+const LightStripModelEnum = enumeration("LightStripModelEnum", "enum8", {
+    Undefined: 0x00,
+    DCLBDD01LM: 0x01,
+});
+
+const ColorTemperatureModeEnum = enumeration("ColorTemperatureModeEnum", "enum8", {
+    NaturalColorTemperature: 0x00,
+    TraditionalColorTemperature: 0x01,
+});
+
+/** The extension's shared BuiltInEffectLabelID. 0x0059 is named WakeUp in the extension too, so it is renamed here. */
+const BuiltInEffectLabelIdEnum = enumeration("BuiltInEffectLabelIdEnum", "enum16", {
+    MindfulnessBreath: 0x0009,
+    WakeUp: 0x000a,
+    SleepCompanion: 0x000b,
+    Security: 0x000c,
+    Colorful: 0x000d,
+    Candle: 0x000e,
+    Work: 0x000f,
+    GoodNight: 0x0010,
+    Leisure: 0x0011,
+    Reading: 0x0012,
+    Breathe: 0x0013,
+    Sunrise: 0x0014,
+    ClearSky: 0x0015,
+    Sunset: 0x0016,
+    FlowerSea: 0x0018,
+    Forest: 0x0019,
+    Aurora: 0x001a,
+    Christmas: 0x001b,
+    Halloween: 0x001c,
+    CandyCane: 0x001d,
+    IndependenceDay: 0x001e,
+    Thanksgiving: 0x001f,
+    NewYearsEve: 0x0020,
+    Cheer: 0x0021,
+    Tipsy: 0x0022,
+    Dopamine: 0x0023,
+    Neon: 0x0024,
+    SettingSun: 0x0025,
+    Blues: 0x0026,
+    Stream: 0x0027,
+    Ripple: 0x0028,
+    Firefly: 0x0029,
+    SecretRealm: 0x002a,
+    BlueSkyWhiteClouds: 0x002b,
+    GoldenBeach: 0x002c,
+    SunriseGlow: 0x002d,
+    SunsetGlow: 0x002e,
+    Beach: 0x002f,
+    Clouds: 0x0030,
+    Autumn: 0x0031,
+    Dawn: 0x0032,
+    EveningGlow: 0x0033,
+    Manor: 0x0034,
+    Welcome: 0x0035,
+    Companion: 0x0036,
+    Night: 0x0037,
+    NewYear: 0x0038,
+    Easter: 0x0039,
+    ValentinesDay: 0x003a,
+    FathersDay: 0x003b,
+    MothersDay: 0x003c,
+    Holiday: 0x003d,
+    FourLeafClover: 0x003e,
+    Highlight: 0x003f,
+    Zen: 0x0040,
+    Healing: 0x0041,
+    Sweet: 0x0042,
+    Joy: 0x0043,
+    Dream: 0x0044,
+    Dynamic: 0x0045,
+    EarlySpring: 0x0046,
+    Midsummer: 0x0047,
+    WinterSnow: 0x0048,
+    Twilight: 0x004a,
+    Ocean: 0x004c,
+    MorningMist: 0x004f,
+    Nebula: 0x0051,
+    DeepSpace: 0x0053,
+    Glacier: 0x0054,
+    SandDune: 0x0055,
+    Lava: 0x0056,
+    Warmth: 0x0057,
+    Focus: 0x0058,
+    WindowCoveringWakeUp: 0x0059,
+    SunsetSleep: 0x005a,
+});
+
+/** Planar position for visualization only; the origin and scale are product-defined. X grows right, Y grows down. */
+class AqaraLedLayoutPointStruct {
+    @field(0x0, uint8, mandatory)
+    x!: number;
+
+    @field(0x1, uint8, mandatory)
+    y!: number;
 }
 
+/** Only the fields of the current light type apply; the others are null or absent. */
+class AqaraInstallationConfigurationStruct {
+    @constraint("0 to 254")
+    @field(0x0, uint8, nullable)
+    eavesWhiteLightCount?: number | null;
+
+    @constraint("0 to 254")
+    @field(0x1, uint8, nullable)
+    eavesBlueLightCount?: number | null;
+
+    /** Meters. */
+    @constraint("0 to 254")
+    @field(0x2, uint8, nullable)
+    stringLightLengthSelection?: number | null;
+
+    /** Number of cut segments, not the strip length. */
+    @constraint("0 to 254")
+    @field(0x3, uint8, nullable)
+    lightStripTrimSegmentCount?: number | null;
+}
+
+class AqaraCieXyStruct {
+    @constraint("0 to 65279")
+    @field(0x0, uint16, mandatory)
+    x!: number;
+
+    @constraint("0 to 65279")
+    @field(0x1, uint16, mandatory)
+    y!: number;
+}
+
+class AqaraBuiltInEffectStruct {
+    @constraint("0 to 127")
+    @field(0x0, uint8, mandatory)
+    effectId!: number;
+
+    @field(0x1, BuiltInEffectLabelIdEnum, mandatory)
+    builtInEffectLabelId!: number;
+}
+
+class AqaraUserDefinedEffectStruct {
+    @constraint("128 to 254")
+    @field(0x0, uint8, mandatory)
+    effectId!: number;
+
+    /** UTF-8, at most {@link AqaraLightingCluster.maxEffectNameLength} bytes. */
+    @constraint("max 32")
+    @field(0x1, string, mandatory)
+    effectName!: string;
+}
+
+class AqaraEffectStatusStruct {
+    @field(0x0, LightingStatusCodeEnum, mandatory)
+    status!: number;
+
+    @field(0x1, uint8, mandatory)
+    effectId!: number;
+}
+
+class AqaraStartEffectRequest {
+    @constraint("0 to 254")
+    @field(0x0, uint8, mandatory)
+    effectId!: number;
+}
+
+class AqaraGetEffectDataRequest {
+    @field(0x0, uint8, mandatory)
+    effectId!: number;
+}
+
+class AqaraGetEffectDataResponse {
+    @field(0x0, LightingStatusCodeEnum, mandatory)
+    status!: number;
+
+    @field(0x1, uint8, mandatory)
+    effectId!: number;
+
+    /** Encoded as {@link AqaraAddUserDefinedEffectRequest.effectData}. Present only on Success. */
+    @field(0x2, octstr)
+    effectData?: Bytes;
+}
+
+class AqaraAddUserDefinedEffectRequest {
+    @constraint("max 32")
+    @field(0x0, string, mandatory)
+    effectName!: string;
+
+    /**
+     * ProtocolVersion byte ((version << 6) | 0x01), Flags byte, then PayloadLength and CRC-16/MODBUS (2 bytes each, big
+     * endian) when Flags bit 0 and bit 1 are set, then a CBOR payload with integer keys: a map for one light, an array
+     * of maps with a Channel key for several. See the extension's Lighting EffectData Encoding.
+     */
+    @field(0x1, octstr, mandatory)
+    effectData!: Bytes;
+}
+
+class AqaraAddUserDefinedEffectResponse {
+    @field(0x0, LightingStatusCodeEnum, mandatory)
+    status!: number;
+
+    /** The id the server assigned. Present only on Success. */
+    @field(0x1, uint8)
+    effectId?: number;
+}
+
+class AqaraUpdateUserDefinedEffectRequest {
+    @constraint("128 to 254")
+    @field(0x0, uint8, mandatory)
+    effectId!: number;
+
+    @constraint("max 32")
+    @field(0x1, string)
+    effectName?: string;
+
+    /** Encoded as {@link AqaraAddUserDefinedEffectRequest.effectData}. */
+    @field(0x2, octstr)
+    effectData?: Bytes;
+}
+
+class AqaraRemoveUserDefinedEffectRequest {
+    @constraint("128 to 254")
+    @field(0x0, uint8, mandatory)
+    effectId!: number;
+}
+
+/** EffectID echoes the request and is meaningful only on Success. */
+class AqaraEffectStatusResponse {
+    @field(0x0, LightingStatusCodeEnum, mandatory)
+    status!: number;
+
+    @field(0x1, uint8, mandatory)
+    effectId!: number;
+}
+
+class AqaraPreviewEffectRequest {
+    /** Encoded as {@link AqaraAddUserDefinedEffectRequest.effectData}. */
+    @field(0x0, octstr, mandatory)
+    effectData!: Bytes;
+}
+
+class AqaraLightingStatusResponse {
+    @field(0x0, LightingStatusCodeEnum, mandatory)
+    status!: number;
+}
+
+class AqaraPreviewTransitionRequest {
+    /** Tenths of a second. */
+    @field(0x0, uint16, mandatory)
+    onTransitionTime!: number;
+
+    /** Tenths of a second. */
+    @field(0x1, uint16, mandatory)
+    offTransitionTime!: number;
+
+    /** 0.1 to 10.0; see {@link AqaraLightingCluster.lightingCurvePower}. */
+    @field(0x2, single, mandatory)
+    lightingCurvePower!: number;
+
+    @constraint("0 to 50")
+    @field(0x3, uint8, mandatory)
+    initialBrightness!: number;
+}
+
+class AqaraEnterConfigurationModeRequest {
+    /** 0 ends configuration mode; 1 and up are product-defined stages. */
+    @field(0x0, uint8, mandatory)
+    stage!: number;
+}
+
+class AqaraRemoveUserDefinedEffectsRequest {
+    @constraint("max 32")
+    @field(0x0, listOf(uint8), mandatory)
+    effectIds!: number[];
+}
+
+class AqaraRemoveUserDefinedEffectsResponse {
+    /** One status per requested EffectID. */
+    @constraint("max 16")
+    @field(0x0, listOf(AqaraEffectStatusStruct), mandatory)
+    results!: AqaraEffectStatusStruct[];
+}
+
+/**
+ * Dynamic lighting effects and light configuration.
+ * Cluster 0x115FFC0F. Built-in EffectIDs are 0x00-0x7F, user-defined EffectIDs 0x80-0xFE.
+ */
+@revision(10)
+@withFeatures([
+    { code: "DL", bit: 0, title: "DynamicLighting" },
+    { code: "NL", bit: 1, title: "NaturalLight" },
+    { code: "LSM", bit: 2, title: "LightStripModel" },
+    { code: "LGC", bit: 3, title: "LedGridConfiguration" },
+    { code: "FM", bit: 4, title: "FlowMode" },
+    { code: "IC", bit: 5, title: "InstallationConfiguration" },
+    { code: "SE", bit: 6, title: "ShortcutEffects" },
+    { code: "DIM", bit: 7, title: "Dimming" },
+    { code: "EO", bit: 8, title: "EffectOwner" },
+    { code: "EC", bit: 9, title: "EffectCapability" },
+    { code: "LL", bit: 10, title: "LedLayout" },
+])
 @cluster(0x115ffc0f)
-export class AqaraLedStripCluster {
-    @attribute(0x0013, bool, writable)
-    musicSyncEnabled?: boolean;
+export class AqaraLightingCluster {
+    /** X code of the lighting device. 0 and 65535 mean no X code has been provisioned. */
+    @attribute(0x0000, uint16)
+    xCode?: number;
 
-    @attribute(0x0015, enum8, writable)
-    musicSyncEffect?: AqaraMusicSyncEffect;
+    /** Highest brightness the light dims to, in percent. */
+    @constraint("minBrightness to 100")
+    @attribute(0x0001, uint8, writable, manage)
+    maxBrightness?: number;
 
-    @attribute(0x0016, uint8, writable)
-    musicSyncSensitivity?: number;
+    /** Lowest brightness the light dims to, in percent. */
+    @constraint("1 to maxBrightness")
+    @attribute(0x0002, uint8, writable, manage)
+    minBrightness?: number;
+
+    /** Brightness in percent the light starts from at power on or reset, before it transitions to the target brightness. */
+    @constraint("0 to 50")
+    @attribute(0x0003, uint8, writable, manage)
+    initialBrightness?: number;
+
+    /** Dimming curve exponent, 0.1 to 10.0. 1.0 is linear; above 1.0 dwells longer at low brightness. */
+    @attribute(0x0004, single, writable)
+    lightingCurvePower?: number;
+
+    /** Factory-defined effects the device supports. An empty list means none. */
+    @attribute(0x0005, listOf(AqaraBuiltInEffectStruct))
+    builtInEffects?: AqaraBuiltInEffectStruct[];
+
+    /** EffectID of the active effect. Null when no effect is active. */
+    @attribute(0x0006, uint8, nullable)
+    currentEffectId?: number | null;
+
+    /** Maximum number of user-defined effects the device can store. */
+    @constraint("1 to 32")
+    @attribute(0x0007, uint8)
+    maxUserDefinedEffects?: number;
+
+    /** User-defined effects stored on the device. An empty list means none; null while the list is unavailable. */
+    @attribute(0x0008, listOf(AqaraUserDefinedEffectStruct), nullable)
+    userDefinedEffects?: AqaraUserDefinedEffectStruct[] | null;
+
+    /** Maximum UTF-8 byte length of an EffectName. */
+    @constraint("1 to 32")
+    @attribute(0x0009, uint8)
+    maxEffectNameLength?: number;
+
+    /** Idle, executing an effect, or previewing one. */
+    @attribute(0x000a, EffectOperationStateEnum)
+    effectOperationState?: number;
+
+    /** EffectData ActionTypes the device accepts. */
+    @attribute(0x000b, listOf(ActionTypeEnum))
+    supportedActionTypes?: number[];
+
+    /** Dynamic effect engines the device accepts in EffectData. */
+    @attribute(0x000c, listOf(DynamicEffectIdEnum))
+    supportedDynamicEffectIds?: number[];
+
+    /** Segment patterns the device accepts for a segmented static effect. */
+    @attribute(0x000d, listOf(SegmentPatternEnum))
+    supportedSegmentPatterns?: number[];
+
+    /** Configured light strip model. Null when no model is configured. */
+    @attribute(0x000e, LightStripModelEnum, writable, manage, nullable)
+    lightStripModel?: number | null;
+
+    /** Light strip models the device supports. An empty list means none. */
+    @attribute(0x000f, listOf(LightStripModelEnum))
+    supportedLightStripModels?: number[];
+
+    /** Physical form of the light. */
+    @attribute(0x0010, LightTypeEnum)
+    lightType?: number;
+
+    /** Bit n enables LED grid unit n. Only bits set in {@link supportedLedGridMask} can change. */
+    @constraint("16")
+    @attribute(0x0011, octstr, writable, manage)
+    ledGridEnableMask?: Bytes;
+
+    /** LED grid units clients can enable or disable. Bit n is LED grid unit n. */
+    @constraint("16")
+    @attribute(0x0012, octstr)
+    supportedLedGridMask?: Bytes;
+
+    /** Turns flow mode on or off. */
+    @attribute(0x0013, bool, writable, manage)
+    enableFlowMode?: boolean;
+
+    /** Flow mode effect engines the device supports. */
+    @attribute(0x0014, listOf(FlowModeEffectIdEnum))
+    supportedFlowModeEffects?: number[];
+
+    /** Selected flow mode effect engine. */
+    @attribute(0x0015, FlowModeEffectIdEnum, writable, manage)
+    flowModeEffect?: number;
+
+    /** Flow mode sensitivity, in percent. */
+    @constraint("1 to 100")
+    @attribute(0x0016, uint8, writable, manage)
+    flowModeSensitivity?: number;
+
+    /** Ordered colors flow mode uses, at most {@link maxFlowModeColors}. */
+    @constraint("max maxFlowModeColors")
+    @attribute(0x0017, listOf(AqaraCieXyStruct), writable, manage)
+    flowModeColorList?: AqaraCieXyStruct[];
+
+    /** Maximum number of entries in {@link flowModeColorList}. */
+    @constraint("1 to 32")
+    @attribute(0x0018, uint8)
+    maxFlowModeColors?: number;
+
+    /** Product layout parameters for the current light type. */
+    @attribute(0x0019, AqaraInstallationConfigurationStruct, writable, manage)
+    installationConfiguration?: AqaraInstallationConfigurationStruct;
+
+    /** EffectIDs the shortcut button cycles through. An empty list disables the button. */
+    @constraint("max maxShortcutEffects")
+    @attribute(0x001a, listOf(uint8), writable, manage)
+    shortcutEffects?: number[];
+
+    /** Maximum number of entries in {@link shortcutEffects}. */
+    @constraint("1 to 32")
+    @attribute(0x001b, uint8)
+    maxShortcutEffects?: number;
+
+    /** Longest transition the device supports when turning on, in tenths of a second. */
+    @attribute(0x001c, uint16)
+    maxOnTransitionTime?: number;
+
+    /** Longest transition the device supports when turning off, in tenths of a second. */
+    @attribute(0x001d, uint16)
+    maxOffTransitionTime?: number;
+
+    /** True swaps the two output channels, e.g. reverse-wired warm-white and cool-white. */
+    @attribute(0x001e, bool, writable, manage)
+    wireReversed?: boolean;
+
+    /** EO: the endpoints this instance owns effects for. EC: this endpoint and any others the light represents. */
+    @attribute(0x001f, listOf(endpointNo))
+    endpointList?: number[];
+
+    /** Natural effect engines the device accepts in EffectData. */
+    @attribute(0x0020, listOf(NaturalEffectIdEnum))
+    supportedNaturalEffectIds?: number[];
+
+    /** Entry i is LED grid unit i in wiring order. Null while the layout is not yet available. */
+    @constraint("max 256")
+    @attribute(0x0021, listOf(AqaraLedLayoutPointStruct), nullable)
+    ledLayoutPositions?: AqaraLedLayoutPointStruct[] | null;
+
+    /** Mixing mode for white light: natural (tracks the Planckian locus) or traditional cool/warm white. */
+    @attribute(0x0022, ColorTemperatureModeEnum, writable, manage)
+    colorTemperatureMode?: number;
+
+    /** Starts an effect from {@link builtInEffects} or {@link userDefinedEffects}. */
+    @command(0x00, AqaraStartEffectRequest, response(0x01, AqaraEffectStatusResponse))
+    startEffect(_request: AqaraStartEffectRequest): AqaraEffectStatusResponse {
+        return {} as AqaraEffectStatusResponse;
+    }
+
+    /** Returns the stored EffectData of one effect. */
+    @command(0x02, AqaraGetEffectDataRequest, response(0x03, AqaraGetEffectDataResponse))
+    getEffectData(_request: AqaraGetEffectDataRequest): AqaraGetEffectDataResponse {
+        return {} as AqaraGetEffectDataResponse;
+    }
+
+    /** Stores a new user-defined effect. The server assigns its EffectID. */
+    @command(0x04, AqaraAddUserDefinedEffectRequest, response(0x05, AqaraAddUserDefinedEffectResponse), manageCommand)
+    addUserDefinedEffect(_request: AqaraAddUserDefinedEffectRequest): AqaraAddUserDefinedEffectResponse {
+        return {} as AqaraAddUserDefinedEffectResponse;
+    }
+
+    /** Changes the name, the EffectData, or both of a user-defined effect. */
+    @command(0x06, AqaraUpdateUserDefinedEffectRequest, response(0x07, AqaraEffectStatusResponse), manageCommand)
+    updateUserDefinedEffect(_request: AqaraUpdateUserDefinedEffectRequest): AqaraEffectStatusResponse {
+        return {} as AqaraEffectStatusResponse;
+    }
+
+    /** Removes one user-defined effect. Built-in effects cannot be removed. */
+    @command(0x08, AqaraRemoveUserDefinedEffectRequest, response(0x09, AqaraEffectStatusResponse), manageCommand)
+    removeUserDefinedEffect(_request: AqaraRemoveUserDefinedEffectRequest): AqaraEffectStatusResponse {
+        return {} as AqaraEffectStatusResponse;
+    }
+
+    /** Plays EffectData without storing it. */
+    @command(0x0a, AqaraPreviewEffectRequest, response(0x0b, AqaraLightingStatusResponse))
+    previewEffect(_request: AqaraPreviewEffectRequest): AqaraLightingStatusResponse {
+        return {} as AqaraLightingStatusResponse;
+    }
+
+    /** Ends the running preview. EffectNotActive when no preview is running. */
+    @command(0x0c, response(0x0d, AqaraLightingStatusResponse))
+    stopPreview(): AqaraLightingStatusResponse {
+        return {} as AqaraLightingStatusResponse;
+    }
+
+    /** Plays an on/off transition with these timings and curve without storing them. */
+    @command(0x0e, AqaraPreviewTransitionRequest, response(0x0f, AqaraLightingStatusResponse))
+    previewTransition(_request: AqaraPreviewTransitionRequest): AqaraLightingStatusResponse {
+        return {} as AqaraLightingStatusResponse;
+    }
+
+    /** Enters a configuration stage, or ends configuration mode with stage 0. The device may time out a stage. */
+    @command(0x10, AqaraEnterConfigurationModeRequest, response(0x11, AqaraLightingStatusResponse))
+    enterConfigurationMode(_request: AqaraEnterConfigurationModeRequest): AqaraLightingStatusResponse {
+        return {} as AqaraLightingStatusResponse;
+    }
+
+    /** Removes several user-defined effects and returns one status per EffectID. */
+    @command(
+        0x12,
+        AqaraRemoveUserDefinedEffectsRequest,
+        response(0x13, AqaraRemoveUserDefinedEffectsResponse),
+        manageCommand,
+    )
+    removeUserDefinedEffects(_request: AqaraRemoveUserDefinedEffectsRequest): AqaraRemoveUserDefinedEffectsResponse {
+        return {} as AqaraRemoveUserDefinedEffectsResponse;
+    }
 }

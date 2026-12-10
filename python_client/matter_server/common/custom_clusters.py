@@ -2,7 +2,7 @@
 
 from chip.clusters.cluster_defs.AqaraAmbientSensingConfigurationCluster import AqaraAmbientSensingConfigurationCluster
 from chip.clusters.cluster_defs.AqaraAmbientSensingUnionCluster import AqaraAmbientSensingUnionCluster
-from chip.clusters.cluster_defs.AqaraLedStripCluster import AqaraLedStripCluster
+from chip.clusters.cluster_defs.AqaraLightingCluster import AqaraLightingCluster
 from chip.clusters.cluster_defs.AqaraOccupantLocationCluster import AqaraOccupantLocationCluster
 from chip.clusters.cluster_defs.DraftElectricalMeasurementCluster import DraftElectricalMeasurementCluster
 from chip.clusters.cluster_defs.EveCluster import EveCluster
@@ -25,7 +25,7 @@ from chip.clusters.cluster_defs.YeelightOverTheAirCluster import YeelightOverThe
 ALL_CUSTOM_CLUSTERS: dict = {
     AqaraAmbientSensingConfigurationCluster.id: AqaraAmbientSensingConfigurationCluster,
     AqaraAmbientSensingUnionCluster.id: AqaraAmbientSensingUnionCluster,
-    AqaraLedStripCluster.id: AqaraLedStripCluster,
+    AqaraLightingCluster.id: AqaraLightingCluster,
     AqaraOccupantLocationCluster.id: AqaraOccupantLocationCluster,
     DraftElectricalMeasurementCluster.id: DraftElectricalMeasurementCluster,
     EveCluster.id: EveCluster,
@@ -48,7 +48,7 @@ __all__ = [
     "ALL_CUSTOM_CLUSTERS",
     "AqaraAmbientSensingConfigurationCluster",
     "AqaraAmbientSensingUnionCluster",
-    "AqaraLedStripCluster",
+    "AqaraLightingCluster",
     "AqaraOccupantLocationCluster",
     "DraftElectricalMeasurementCluster",
     "EveCluster",

@@ -12,7 +12,7 @@ from .ApplicationBasic import ApplicationBasic
 from .ApplicationLauncher import ApplicationLauncher
 from .AqaraAmbientSensingConfigurationCluster import AqaraAmbientSensingConfigurationCluster
 from .AqaraAmbientSensingUnionCluster import AqaraAmbientSensingUnionCluster
-from .AqaraLedStripCluster import AqaraLedStripCluster
+from .AqaraLightingCluster import AqaraLightingCluster
 from .AqaraOccupantLocationCluster import AqaraOccupantLocationCluster
 from .AudioOutput import AudioOutput
 from .BasicInformation import BasicInformation
@@ -170,7 +170,7 @@ __all__ = [
     "ApplicationLauncher",
     "AqaraAmbientSensingConfigurationCluster",
     "AqaraAmbientSensingUnionCluster",
-    "AqaraLedStripCluster",
+    "AqaraLightingCluster",
     "AqaraOccupantLocationCluster",
     "AudioOutput",
     "BasicInformation",

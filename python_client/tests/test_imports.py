@@ -302,6 +302,33 @@ def test_aqara_ambient_sensing_clusters():
     assert decoded_event.location[1].targetPosture == location.Enums.PostureEnum.kSuspectedFall
 
 
+def test_aqara_lighting_cluster():
+    """The Aqara lighting cluster decodes the attribute values a Floor Lamp T1 reports."""
+    from chip.tlv import uint
+    from matter_server.common.custom_clusters import AqaraLightingCluster
+
+    lighting = AqaraLightingCluster
+    assert lighting.id == 0x115FFC0F
+    assert lighting.Attributes.MaxBrightness.attribute_id == 0x0001
+    assert lighting.Attributes.CurrentEffectID.attribute_id == 0x0006
+    assert lighting.Attributes.ColorTemperatureMode.attribute_id == 0x0022
+    assert lighting.Commands.StartEffect.command_id == 0x00
+    assert lighting.Commands.StartEffect.response_type == "StartEffectResponse"
+    assert lighting.Commands.RemoveUserDefinedEffects.response_type == "RemoveUserDefinedEffectsResponse"
+
+    labels = lighting.Enums.BuiltInEffectLabelIDEnum
+    built_in = lighting.Attributes.BuiltInEffects.FromTagDictOrRawValue([{0: uint(1), 1: uint(18)}])
+    assert built_in == [lighting.Structs.AqaraBuiltInEffectStruct(effectID=uint(1), builtInEffectLabelID=labels.kReading)]
+    assert labels.kUnknownEnumValue not in {label.value for label in labels if label is not labels.kUnknownEnumValue}
+
+    assert lighting.Attributes.CurrentEffectID.FromTagDictOrRawValue(None) is None
+    assert lighting.Attributes.UserDefinedEffects.FromTagDictOrRawValue([]) == []
+    assert lighting.Attributes.FlowModeEffect.FromTagDictOrRawValue(0) == lighting.Enums.FlowModeEffectIDEnum.kUndefined
+    assert lighting.Attributes.InstallationConfiguration.FromTagDictOrRawValue({}) == (
+        lighting.Structs.AqaraInstallationConfigurationStruct()
+    )
+
+
 def test_signed_custom_cluster_attributes():
     """int32 attributes of decorator-defined clusters are generated as signed ints."""
     from matter_server.common.custom_clusters import (
