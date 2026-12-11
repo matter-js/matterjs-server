@@ -62,7 +62,7 @@ docker run -d \
   ghcr.io/matter-js/matterjs-server:stable
 ```
 
-The image runs as the unprivileged user `1000:1000` and needs no capabilities and no writable root filesystem: it only writes to `/data`. The `--read-only`, `--cap-drop=ALL` and `--security-opt=no-new-privileges` flags enforce that, and are what the CI integration tests run with. Docker's default seccomp profile applies; do not run the container with `seccomp=unconfined` or `--privileged`.
+The `--read-only`, `--cap-drop=ALL` and `--security-opt=no-new-privileges` flags are optional but recommended, see [Security Hardening](#security-hardening).
 
 > [!NOTE]
 > The container uses environment variables for configuration by default (`STORAGE_PATH=/data`). You can override any setting using environment variables or CLI arguments.
@@ -73,6 +73,43 @@ The image runs as the unprivileged user `1000:1000` and needs no capabilities an
 > `LISTEN_ADDRESS=127.0.0.1` to restrict the WebSocket port to localhost, setting
 > `PRIMARY_INTERFACE=eth0` to control which interface Matter uses, or placing a firewall or
 > authenticating reverse proxy in front of the server.
+
+### Security Hardening
+
+The image is built to run with minimal privileges:
+
+- It is based on [distroless](https://github.com/GoogleContainerTools/distroless) (`nodejs24-debian13`): there is no shell, package manager or npm inside, only Node.js, the server and `ping`.
+- It runs as the unprivileged user `node` (`1000:1000`).
+- It needs no capabilities and no writable root filesystem; it only writes to `/data`.
+
+Enforce this with the flags from the example above, which the CI integration tests also run with:
+
+| Flag                                 | Effect                                                        |
+| ------------------------------------ | ------------------------------------------------------------- |
+| `--read-only`                        | Root filesystem is read-only; only the `/data` volume is writable |
+| `--cap-drop=ALL`                     | No Linux capabilities                                         |
+| `--security-opt=no-new-privileges`   | No privilege gain through setuid binaries or file capabilities |
+
+Docker's default seccomp profile (and AppArmor/SELinux policy, where enabled) applies; do not run the container with `--privileged` or `seccomp=unconfined`. The provided [docker-compose.yml](../docker/matterjs-server/docker-compose.yml) sets the same options.
+
+On Kubernetes, the equivalent container `securityContext` is:
+
+```yaml
+securityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+  seccompProfile:
+    type: RuntimeDefault
+```
+
+The pod needs `hostNetwork: true` (or a network with working mDNS and IPv6 to the Matter devices) and, for [ping](#pinging-device-fails), possibly `net.ipv4.ping_group_range` in the pod's `securityContext.sysctls`.
+
+Because the image has no shell, `docker exec … sh` does not work. Inspect the data in the host directory mounted at `/data`, use `docker cp`, or attach a throwaway tools container, e.g. `docker run --rm -it --volumes-from matterjs-server busybox ls -l /data`.
 
 ### Command Line Options
 
@@ -315,7 +352,7 @@ For security reasons, by default the matter.js server is run as an unprivileged 
 
 #### D-Bus / BlueZ backend (recommended)
 
-Set `NOBLE_BINDINGS=dbus` (in addition to selecting the adapter) to make noble talk to the host's BlueZ daemon over D-Bus instead of opening a raw HCI socket. This keeps the container unprivileged: the only host resource it needs is the system D-Bus socket, mounted read-only.
+Set `NOBLE_BINDINGS=dbus` (in addition to selecting the adapter) to make noble talk to the host's BlueZ daemon over D-Bus instead of opening a raw HCI socket. This keeps the container unprivileged and works with all [hardening flags](#security-hardening): the only host resource it needs is the system D-Bus socket, mounted read-only at `/run/dbus` (the image points `DBUS_SYSTEM_BUS_ADDRESS` there).
 
 ```bash
 docker run -d \
@@ -324,6 +361,9 @@ docker run -d \
   -v $(pwd)/data:/data \
   -v /run/dbus:/run/dbus:ro \
   --network=host \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
   -e NOBLE_BINDINGS=dbus \
   -e BLUETOOTH_ADAPTER=0 \
   ghcr.io/matter-js/matterjs-server:stable
@@ -342,8 +382,9 @@ The default (`NOBLE_BINDINGS=hci`) opens the HCI socket directly, which requires
 1. Stop the docker container
 2. Use `chown -R 0:0 /path-to-data-volume`
 3. Run docker with the root user `docker run --user=0:0 …` (for compose: `user: 0:0`)
+4. If you use `--cap-drop=ALL`, add back the capability raw HCI sockets need: `--cap-add=NET_RAW` (for compose: `cap_add: [NET_RAW]`)
 
-However, be aware this workaround effectively disables container isolation. For this reason, the D-Bus backend above (or other means of device commissioning such as the Home Assistant app) are preferred.
+However, be aware this workaround weakens container isolation considerably. For this reason, the D-Bus backend above (or other means of device commissioning such as the Home Assistant app) are preferred.
 
 ### Battery devices (Sleepy End Devices) drop subscriptions every 15–30 min
 
