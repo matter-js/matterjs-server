@@ -56,8 +56,13 @@ docker run -d \
   --restart=unless-stopped \
   -v $(pwd)/data:/data \
   --network=host \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
   ghcr.io/matter-js/matterjs-server:stable
 ```
+
+The image runs as the unprivileged user `1000:1000` and needs no capabilities and no writable root filesystem: it only writes to `/data`. The `--read-only`, `--cap-drop=ALL` and `--security-opt=no-new-privileges` flags enforce that, and are what the CI integration tests run with. Docker's default seccomp profile applies; do not run the container with `seccomp=unconfined` or `--privileged`.
 
 > [!NOTE]
 > The container uses environment variables for configuration by default (`STORAGE_PATH=/data`). You can override any setting using environment variables or CLI arguments.
