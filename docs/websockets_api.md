@@ -1639,7 +1639,8 @@ A track the caller *asked for* that the offer refuses is `reason: "offer"` inste
 - H.265: `level-id` (mapped through ITU-T H.265 Table A.8 MaxLumaPs and Table A.9 MaxLumaSr), plus `max-lps` and `max-lsr` in luma samples, `max-fps` in frames per 100 seconds and `max-br` in the same units (RFC 7798 §7.1).
 - Where a record states both a level and an explicit parameter, the explicit one wins: both RFCs define it as signalling a capability at or above the level's.
 - A name one codec defines is never read on another codec's record.
-- Every browser offers H.264 at level 3.1 with no `max-fs`, so an offer from a browser bounds the stream at 1280x720. A client that wants more offers a higher level.
+- The frame is counted in whole coding blocks, as the decoder counts it: 16x16 macroblocks for H.264, blocks of at least 8x8 samples for H.265.
+- Every browser offers H.264 at level 3.1 with no `max-fs`, so an offer from a browser bounds the stream at 1280x720 for a 16:9 camera and at 1104x830 for a 4:3 camera. A client that wants more offers a higher level.
 - A codec whose stated decode ceiling the server cannot read is not selectable for that session. That covers a level the tables do not map — a `profile-level-id` that is not three bytes of base16, or a level value the tables do not list — and a capability parameter whose value is not a whole number, such as `max-fs=8160px`. The parameter overrides the level, so the level does not bound the codec either, and treating the parameter as absent would leave the codec unbounded.
 - If that leaves no codec the camera and the peer share, the call fails with error 102 and `reason: "level"`, instead of serving a stream with no bound held against it.
 - A codec that states no level and no explicit parameter is unbounded by the offer. The RFC defaults for an absent level are not applied: H.264's is Baseline level 1, and inferring it would refuse offers no peer meant to restrict.
@@ -2046,6 +2047,8 @@ A value that fails is refused with error 8 naming the key as sent, instead of fa
 **import_test_node** - Import test node(s) from a diagnostic dump
 
 Import nodes from Home Assistant diagnostic dumps for testing purposes. Test nodes have node IDs >= 0xFFFFFFFE00000000.
+
+The dashboard's "Export node" button on a node page writes a dump in this format (`matter_<node id in hex>.json`); `@matter-server/ws-client` exports `createNodeDump(node)` for it. The dump writes `**REDACTED**`, the value a Home Assistant diagnostics download uses, for the attributes that identify a location, device or network, on every endpoint: NodeLabel, Location, SerialNumber and UniqueID (Basic Information), NodeLabel, SerialNumber and UniqueID (Bridged Device Basic Information), Networks and LastNetworkID (Network Commissioning), NetworkInterfaces (General Diagnostics), NetworkName, PanId, ExtendedPanId and MeshLocalPrefix (Thread Network Diagnostics), BSSID (Wi-Fi Network Diagnostics), PointOfDelivery and MeterSerialNumber (Meter Identification). This covers all attributes the Home Assistant download redacts, and more. The import gives the node a new test node ID and does not keep `matter_version`.
 
 ```json
 {

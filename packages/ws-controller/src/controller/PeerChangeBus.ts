@@ -42,6 +42,19 @@ export function attributeIdOf(
     return attributes[property]?.id ?? GLOBAL_ATTRIBUTES[property]?.id;
 }
 
+/**
+ * The peer owning `endpoint`; a peer is its own root endpoint. Found by class, not by device type: a peer's
+ * endpoint types carry the device types the peer reports, and a peer that breaks the specification can report
+ * Root Node on another endpoint, or an application device type on endpoint 0.
+ */
+function peerOf(endpoint: Endpoint): ClientNode | undefined {
+    for (let current: Endpoint | undefined = endpoint; current !== undefined; current = current.owner) {
+        if (current instanceof ClientNode) {
+            return current;
+        }
+    }
+}
+
 export type AttributeChange = {
     path: { endpointId: EndpointNumber; clusterId: ClusterId; attributeId: AttributeId };
     value: unknown;
@@ -68,10 +81,6 @@ export class PeerChangeBus {
     #observers = new ObserverGroup();
     /** Per-peer observers, closed when the peer goes away so its node does not stay reachable. */
     #peerObservers = new Map<ClientNode, ObserverGroup>();
-    /** Endpoint to owning peer, so the owner chain is walked once per endpoint rather than per change. */
-    #peerOfEndpoint = new WeakMap<Endpoint, ClientNode>();
-    /** Endpoints already resolved to the controller itself, so its own changes don't re-walk either. */
-    #notAPeer = new WeakSet<Endpoint>();
     /**
      * Peers whose changes are forwarded: from their first established subscription, or from the start with
      * `reportWithoutSubscription`. Latched, never cleared: the seeding read
@@ -100,14 +109,7 @@ export class PeerChangeBus {
      */
     constructor(controller: ServerNode, options: { reportWithoutSubscription?: boolean } = {}) {
         this.#reportWithoutSubscription = options.reportWithoutSubscription ?? false;
-        this.#observers.on(controller.env.get(ChangeNotificationService).change, change => {
-            // Shared Observable: an uncaught throw here aborts the emit, starving every later observer.
-            try {
-                this.#dispatch(controller, change);
-            } catch (error) {
-                logger.warn("Failed to dispatch a peer change:", error);
-            }
-        });
+        this.#observers.on(controller.env.get(ChangeNotificationService).change, change => this.#dispatch(change));
 
         for (const peer of controller.peers) {
             this.#watchSafely(peer);
@@ -171,8 +173,8 @@ export class PeerChangeBus {
         this.#observers.close();
     }
 
-    #dispatch(controller: ServerNode, change: ChangeNotificationService.Change) {
-        const peer = this.#peerOf(controller, change.endpoint);
+    #dispatch(change: ChangeNotificationService.Change) {
+        const peer = peerOf(change.endpoint);
         if (peer === undefined) {
             return;
         }
@@ -202,36 +204,6 @@ export class PeerChangeBus {
                 }
                 break;
         }
-    }
-
-    /**
-     * Resolve the peer owning `endpoint` by walking the owner chain; a peer node is its own root
-     * endpoint. Returns undefined for the controller's own endpoints.
-     */
-    #peerOf(controller: ServerNode, endpoint: Endpoint): ClientNode | undefined {
-        const cached = this.#peerOfEndpoint.get(endpoint);
-        if (cached !== undefined) {
-            return cached;
-        }
-        if (this.#notAPeer.has(endpoint)) {
-            return undefined;
-        }
-
-        let root: Endpoint = endpoint;
-        while (root.owner !== undefined && root.owner !== controller) {
-            root = root.owner;
-        }
-        if (!(root instanceof ClientNode)) {
-            // An endpoint not yet linked into a tree may still become a peer's, so only remember the
-            // answer once the walk reached a real root.
-            if (root === controller || root.owner === controller) {
-                this.#notAPeer.add(endpoint);
-            }
-            return undefined;
-        }
-
-        this.#peerOfEndpoint.set(endpoint, root);
-        return root;
     }
 
     #emitAttributeChanges(nodeId: NodeId, change: ChangeNotificationService.PropertyUpdate) {

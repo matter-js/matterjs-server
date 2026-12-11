@@ -8,17 +8,24 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
+- Enhancement: Update matter.js to the latest 0.18.2 nightly
+    - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
+    - Several optimizations and fixes
 - Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
 - Enhancement: (@lboue) Dashboard: The node label of a bridged device can be edited in its Bridged Device Basic Information panel
+- Enhancement: (@lboue) Dashboard: The Commodity Tariff panel shows the current and next price and the schedules of today and tomorrow also for a device that only reports its tariff calendar, and shows friendly credit, auxiliary load, peak period and power threshold of the current and next period
+- Enhancement: (@lboue) Dashboard: The Thermostat panel can create, edit, remove and activate schedules
+- Enhancement: Dashboard: Every node page has an "Export node" button. It saves the node as a file that the "Import node" button on the server page loads as a test node, like a Home Assistant diagnostics download
 - Enhancement: (@lboue) Adds Apple's manufacturer attributes of the Thermostat cluster, which back the Adaptive Temperature feature of Apple Home, to the custom cluster definitions
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
-- Adjustment: `@matter-server/ws-controller` library: `ClusterMap` lists only the commands a client can invoke; responses are reached through the request's `responseModel`
 - Fix: A group command with the name of a response command, such as `addGroupResponse`, is refused as an invalid argument instead of failing with an unknown error
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused
 - Fix: Dashboard: the camera live view now uses the connection candidates a camera sends before its answer
+- Fix: A camera stream for a browser stays within the decoding level the browser states, such as H.264 level 3.1, also when the frame size is not a multiple of 16 pixels (8 for H.265), as with a 4:3 image sensor
 - Fix: Dashboard: the Node Label field no longer jumps back to the stored label while you type it, and the panel stays visible (read only) while the node is offline
 - Fix: `device_command` and `batched_device_commands` with a `command_name` in snake_case return the command's response instead of an empty object, and no longer write the raw response to the warning log
 - Fix: The debug logs of the server and the TypeScript client mask secrets in command responses: Thread datasets, Wi-Fi passphrases, PINs, group keys and passcode verifiers
+- Fix: (@lboue) Dashboard: Thermostat schedule and preset handles made of readable text, such as `eco`, are shown as text instead of hex
 
 ## 1.6.1 (2026-11-25)
 
