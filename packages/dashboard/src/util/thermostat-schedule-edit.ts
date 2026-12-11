@@ -146,8 +146,8 @@ function toTransitionDraft(t: ThermostatScheduleTransition): TransitionDraft {
         source: t.presetHandle !== null ? "preset" : ownsSetpoints ? "setpoint" : "default",
         presetHandle: t.presetHandle,
         systemMode: t.systemMode,
-        heating: formatSetpointInput(t.heatingSetpoint ?? DEFAULT_TRANSITION_HEATING),
-        cooling: formatSetpointInput(t.coolingSetpoint ?? DEFAULT_TRANSITION_COOLING),
+        heating: formatSetpointInput(t.heatingSetpoint),
+        cooling: formatSetpointInput(t.coolingSetpoint),
     };
 }
 
