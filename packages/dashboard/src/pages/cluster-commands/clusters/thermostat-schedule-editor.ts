@@ -20,6 +20,7 @@ import {
     type TransitionDraft,
     type TransitionSource,
     transitionModeOptions,
+    type ThermostatModeFeatures,
     transitionSetpointFields,
     type ThermostatScheduleType,
 } from "../../../util/thermostat-schedule-edit.js";
@@ -29,7 +30,7 @@ export interface ScheduleEditorProps {
     draft: ScheduleDraft;
     types: ThermostatScheduleType[];
     presets: ThermostatPreset[];
-    features: { heat: boolean; cool: boolean };
+    features: ThermostatModeFeatures;
     errors: string[];
     busy: boolean;
     onChange: (draft: ScheduleDraft) => void;

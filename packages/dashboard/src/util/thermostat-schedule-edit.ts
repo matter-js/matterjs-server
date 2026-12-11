@@ -38,6 +38,8 @@ const SYSTEM_MODE_AUTO = 1;
 const SYSTEM_MODE_COOL = 3;
 const SYSTEM_MODE_HEAT = 4;
 
+const SCHEDULE_NAME_MAX_BYTES = 64;
+
 /** ScheduleDayOfWeekBitmap with Sunday..Saturday set; bit 7 (Away) is never valid on a transition. */
 export const ALL_DAYS = 0x7f;
 
@@ -218,15 +220,22 @@ export function hasDay(dayOfWeek: number, day: number): boolean {
     return (dayOfWeek & (1 << DAY_BIT[day])) !== 0;
 }
 
+/** The Thermostat HEAT, COOL and AUTO features; SystemMode Auto needs AUTO, not just HEAT and COOL. */
+export interface ThermostatModeFeatures {
+    heat: boolean;
+    cool: boolean;
+    auto: boolean;
+}
+
 /** SystemModes a transition may switch to instead of its schedule's (§4.3.10.26.4). */
 export function transitionModeOptions(
     type: ThermostatScheduleType | undefined,
     scheduleMode: number,
-    features: { heat: boolean; cool: boolean },
+    features: ThermostatModeFeatures,
 ): number[] {
     const modes = new Array<number>();
     if (type?.supportsOff) modes.push(SYSTEM_MODE_OFF);
-    if (features.heat && features.cool) modes.push(SYSTEM_MODE_AUTO);
+    if (features.auto) modes.push(SYSTEM_MODE_AUTO);
     if (features.cool) modes.push(SYSTEM_MODE_COOL);
     if (features.heat) modes.push(SYSTEM_MODE_HEAT);
     return modes.filter(mode => mode !== scheduleMode);
@@ -293,6 +302,7 @@ export interface ScheduleValidationContext {
     presets: ThermostatPreset[];
     /** The device's schedules other than the one edited, for the per-mode and total schedule limits. */
     otherSchedules: ThermostatSchedule[];
+    features: ThermostatModeFeatures;
 }
 
 /**
@@ -308,8 +318,12 @@ export function validateScheduleDraft(draft: ScheduleDraft, ctx: ScheduleValidat
     }
     const presetExists = (handle: string | null) => handle !== null && ctx.presets.some(p => p.handle === handle);
 
-    if (draft.name.trim().length > 0 && !type.supportsNames) {
+    const name = draft.name.trim();
+    if (name.length > 0 && !type.supportsNames) {
         errors.push(`${formatSystemMode(draft.systemMode)} schedules cannot have a name`);
+    }
+    if (new TextEncoder().encode(name).length > SCHEDULE_NAME_MAX_BYTES) {
+        errors.push(`The name is longer than ${SCHEDULE_NAME_MAX_BYTES} bytes`);
     }
     if (draft.presetHandle !== null) {
         if (!type.supportsPresets) {
@@ -364,6 +378,9 @@ export function validateScheduleDraft(draft: ScheduleDraft, ctx: ScheduleValidat
                 }
                 if (t.systemMode === SYSTEM_MODE_OFF && !type.supportsOff) {
                     errors.push(`${row}: this schedule type cannot turn the thermostat off`);
+                }
+                if (t.systemMode === SYSTEM_MODE_AUTO && !ctx.features.auto) {
+                    errors.push(`${row}: the thermostat has no Auto mode`);
                 }
                 const fields = transitionSetpointFields(draft, t);
                 const hasDefault = draft.presetHandle !== null;

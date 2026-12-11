@@ -141,9 +141,14 @@ export function presetNameConflict(
         : `Another preset of this scenario is already named "${name}"`;
 }
 
-/** Whether a schedule transition refers to the preset; the device refuses to remove such a preset (§4.3.11.50). */
+/**
+ * Whether a schedule refers to the preset, as its default preset or from a transition; the device refuses to remove
+ * such a preset (§4.3.11.50 names transitions, the CHIP SDK and matter.js also check the schedule's PresetHandle).
+ */
 export function isPresetUsedBySchedule(schedules: ThermostatSchedule[], presetHandle: string): boolean {
-    return schedules.some(s => s.transitions.some(t => t.presetHandle === presetHandle));
+    return schedules.some(
+        s => s.presetHandle === presetHandle || s.transitions.some(t => t.presetHandle === presetHandle),
+    );
 }
 
 /**

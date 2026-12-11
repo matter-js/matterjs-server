@@ -124,6 +124,7 @@ function ctx(overrides: Partial<ScheduleValidationContext> = {}): ScheduleValida
         limits: { numberOfSchedules: 4, numberOfScheduleTransitions: 6, numberOfScheduleTransitionPerDay: 3 },
         presets: [presetA],
         otherSchedules: [],
+        features: { heat: true, cool: true, auto: true },
         ...overrides,
     };
 }
@@ -259,6 +260,23 @@ describe("thermostat-schedule-edit util", () => {
     });
 
     describe("validateScheduleDraft", () => {
+        it("refuses an Auto transition when the thermostat lacks the AUTO feature", () => {
+            const d = draft({ transitions: [transition({ systemMode: AUTO, heating: "20", cooling: "26" })] });
+            expect(validateScheduleDraft(d, ctx())).to.deep.equal([]);
+            expect(validateScheduleDraft(d, ctx({ features: { heat: true, cool: true, auto: false } }))).to.deep.equal([
+                "Transition 1: the thermostat has no Auto mode",
+            ]);
+        });
+
+        it("limits the name to 64 bytes, not 64 characters", () => {
+            const named = (name: string) => draft({ name });
+            const types = [{ ...heatType, supportsNames: true }];
+            expect(validateScheduleDraft(named("a".repeat(64)), ctx({ types }))).to.deep.equal([]);
+            expect(validateScheduleDraft(named("ä".repeat(40)), ctx({ types }))).to.deep.equal([
+                "The name is longer than 64 bytes",
+            ]);
+        });
+
         it("accepts a valid draft", () => {
             expect(validateScheduleDraft(draft(), ctx())).to.deep.equal([]);
         });
@@ -391,10 +409,23 @@ describe("thermostat-schedule-edit util", () => {
         });
 
         it("offers the other modes a transition may switch to", () => {
-            expect(transitionModeOptions(heatType, HEAT, { heat: true, cool: true })).to.deep.equal([AUTO, COOL]);
+            expect(transitionModeOptions(heatType, HEAT, { heat: true, cool: true, auto: true })).to.deep.equal([
+                AUTO,
+                COOL,
+            ]);
             expect(
-                transitionModeOptions({ ...heatType, supportsOff: true }, HEAT, { heat: true, cool: false }),
+                transitionModeOptions({ ...heatType, supportsOff: true }, HEAT, {
+                    heat: true,
+                    cool: false,
+                    auto: false,
+                }),
             ).to.deep.equal([OFF]);
+        });
+
+        it("offers Auto only with the AUTO feature, not for HEAT and COOL alone", () => {
+            expect(transitionModeOptions(heatType, HEAT, { heat: true, cool: true, auto: false })).to.deep.equal([
+                COOL,
+            ]);
         });
     });
 

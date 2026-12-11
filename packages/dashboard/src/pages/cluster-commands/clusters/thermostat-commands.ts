@@ -336,11 +336,17 @@ class ThermostatClusterCommands extends BaseClusterCommands {
         busy: boolean,
     ): TemplateResult {
         const types = readScheduleTypes(this.node, this.endpoint) ?? [];
+        const features = {
+            heat: isFeatureActive(this.node, this.endpoint, "HEAT"),
+            cool: isFeatureActive(this.node, this.endpoint, "COOL"),
+            auto: isFeatureActive(this.node, this.endpoint, "AUTO"),
+        };
         const errors = validateScheduleDraft(draft, {
             types,
             limits: readScheduleLimits(this.node, this.endpoint),
             presets,
             otherSchedules: schedules.filter(s => s.handle !== draft.handle),
+            features,
         });
         const preview = draftToSchedule(draft);
         return html`
@@ -349,10 +355,7 @@ class ThermostatClusterCommands extends BaseClusterCommands {
                 draft,
                 types,
                 presets,
-                features: {
-                    heat: isFeatureActive(this.node, this.endpoint, "HEAT"),
-                    cool: isFeatureActive(this.node, this.endpoint, "COOL"),
-                },
+                features,
                 errors,
                 busy,
                 onChange: next => {
