@@ -376,11 +376,17 @@ function decodeHandleBytes(base64: string): Uint8Array {
     return bytes;
 }
 
-/** Short hex label for a base64-encoded schedule/preset handle (e.g. a single-byte handle -> "0x01"). */
+/**
+ * Short label for a base64-encoded schedule/preset handle: printable ASCII of two bytes or more as text
+ * (e.g. "hotwater"), anything else as hex (e.g. a single-byte handle -> "0x01").
+ */
 export function formatHandleShort(handle: string | null): string {
     if (!handle) return "";
     try {
         const bytes = decodeHandleBytes(handle);
+        if (bytes.length >= 2 && bytes.every(b => b >= 0x20 && b <= 0x7e)) {
+            return String.fromCharCode(...bytes);
+        }
         return `0x${Array.from(bytes)
             .map(b => b.toString(16).padStart(2, "0"))
             .join("")
