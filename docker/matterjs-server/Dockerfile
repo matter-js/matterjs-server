@@ -1,3 +1,6 @@
+# Keep in step with the node:*-trixie-slim stages (Debian release, Node.js major): native addons and libraries are taken from there
+FROM gcr.io/distroless/nodejs24-debian13@sha256:51e7a46572a894c9c7be64145d557fc3f9ae167d52b86aa9dcf8daea99d06e55 AS runtime
+
 # Replaced by `--build-context npm-packages=<dir>` with the release tarballs; empty by default
 FROM scratch AS npm-packages
 
@@ -44,19 +47,33 @@ RUN --mount=type=bind,from=npm-packages,target=/npm-packages \
     && find ./node_modules -type f -name "LICENSE*" -delete \
     && find ./node_modules -type f -name "CHANGELOG*" -delete
 
-FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7
+# What the distroless runtime lacks: ping (ping_node) with its libraries, the
+# libraries of the usb addon, and the passwd entry for uid 1000. The packages'
+# dpkg status is kept so image scanners and SBOMs see them.
+FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS runtime-files
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# iputils-ping: used by the ping_node command
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends iputils-ping \
-    && rm -rf /var/lib/apt/lists/* \
-    && npm uninstall -g corepack \
-    && npm cache clean --force \
-    && rm -rf /tmp/* /var/tmp/* /root/.npm /root/.cache \
-    && install -d -o 1000 -g 1000 /data
+COPY --from=runtime /etc/passwd /etc/group /rootfs/etc/
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends iputils-ping libudev1 \
+    && mkdir -p /rootfs/var/lib/dpkg/status.d \
+    && for pkg in iputils-ping libcap2 libidn2-0 libunistring5 libudev1; do \
+        dpkg-query -L "$pkg" \
+            | grep -E '^/usr/(bin|lib)/|^/usr/share/doc/[^/]+/copyright$' \
+            | while read -r path; do \
+                [ -d "$path" ] && [ ! -L "$path" ] || cp -a --parents "$path" /rootfs; \
+            done; \
+        dpkg-query -s "$pkg" > "/rootfs/var/lib/dpkg/status.d/$pkg"; \
+    done \
+    && echo "node:x:1000:1000::/home/node:/sbin/nologin" >> /rootfs/etc/passwd \
+    && echo "node:x:1000:" >> /rootfs/etc/group \
+    && install -d -o 1000 -g 1000 /rootfs/data /rootfs/home/node
+
+FROM runtime
+
+COPY --from=runtime-files /rootfs/ /
 COPY --from=build /app /app
 COPY --chmod=0644 healthcheck.mjs /app/healthcheck.mjs
 
@@ -65,6 +82,8 @@ COPY --chmod=0644 healthcheck.mjs /app/healthcheck.mjs
 ENV LOG_LEVEL=info
 ENV STORAGE_PATH=/data
 ENV MATTER_LOG_FORMAT=ansi
+# Distroless /var/run is not a symlink to /run, where the docs mount the host's D-Bus
+ENV DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
 
 VOLUME ["/data"]
 
@@ -74,8 +93,8 @@ EXPOSE 5580
 # Healthcheck script honours LISTEN_ADDRESS / PORT so it still works when the
 # server is bound to a non-localhost address. See script for limitations.
 HEALTHCHECK --interval=60s --timeout=10s --start-period=900s --start-interval=5s --retries=6 \
-    CMD ["node", "/app/healthcheck.mjs"]
+    CMD ["/nodejs/bin/node", "/app/healthcheck.mjs"]
 
 USER 1000:1000
-ENTRYPOINT ["node", "--enable-source-maps", "/app/node_modules/matter-server/dist/esm/MatterServer.js"]
+ENTRYPOINT ["/nodejs/bin/node", "--enable-source-maps", "/app/node_modules/matter-server/dist/esm/MatterServer.js"]
 CMD []
