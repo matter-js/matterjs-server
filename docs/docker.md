@@ -346,13 +346,11 @@ This is almost always caused by a stateful firewall somewhere on the path — th
 
 ### Pinging device fails
 
-When pinging a Matter device (e.g. via the Home Assistant UI) the matter.js server uses the system `ping` or `ping6` command to send an ICMP echo request to the device and listen for its response.
+When pinging a Matter device (e.g. via the Home Assistant UI) the matter.js server runs the system `ping` command to send an ICMP echo request to each of the device's IP addresses. Ping is a diagnostic only; Matter communication does not depend on it.
 
-To allow this, modern Linux distributions use a sysctl `net.ipv4.ping_group_range` with a value of `0 2147483647`, meaning all user groups may send echo requests and responses (but _not_ any other ICMP packet, see below).
+The container user is unprivileged and the image grants no capabilities, so `ping` uses unprivileged ICMP sockets. The kernel only allows these for groups listed in the sysctl `net.ipv4.ping_group_range` (it covers IPv4 and IPv6). The container runs with group id 1000, which must be inside that range:
 
-If your host still has the old value of `1 0` (no pings allowed for anyone), it is recommended to either
+- **Host networking (`--network=host`)**: the host's value applies. Most current distributions set it to `0 2147483647` (all groups). If yours still has the old `1 0` (nobody), set it on the host, e.g. `sysctl -w net.ipv4.ping_group_range="0 2147483647"`, and persist it in `/etc/sysctl.d/`.
+- **Own network namespace (bridge, macvlan, ipvlan)**: Docker already sets `0 2147483647` for such containers. Other runtimes may not; set it per container with `--sysctl net.ipv4.ping_group_range="0 2147483647"` (Compose: `sysctls:`, Kubernetes: the pod's `securityContext.sysctls`).
 
-- update the value to include group id 1000, or to
-- grant the kernel capability `CAP_NET_RAW` instead: `docker run --cap-add NET_RAW` (for compose: `cap_add: NET_RAW`)
-
-Note that the latter is a broader permission: it could be exploited to craft malicious network packets of any form.
+Adding `CAP_NET_RAW` (`--cap-add NET_RAW`) does not help: Docker does not raise capabilities for a non-root container user.
