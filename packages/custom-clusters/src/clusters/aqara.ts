@@ -1167,7 +1167,7 @@ class AqaraAddUserDefinedEffectRequest {
     /**
      * ProtocolVersion byte ((version << 6) | 0x01), Flags byte, then PayloadLength and CRC-16/MODBUS (2 bytes each, big
      * endian) when Flags bit 0 and bit 1 are set, then a CBOR payload with integer keys: a map for one light, an array
-     * of maps with a Channel key for several. See the extension's Lighting EffectData Encoding.
+     * of maps with a Channel key for several. Full layout: packages/custom-clusters/docs/aqara-lighting-effect-data.md.
      */
     @field(0x1, octstr, mandatory)
     effectData!: Bytes;

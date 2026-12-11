@@ -29,6 +29,9 @@ Custom clusters are used by device manufacturers to expose proprietary functiona
 | `YeelightOverTheAirCluster`         | 0x1312fc11 | Yeelight (0x1312/4882)     | Cube Lite firmware update state            |
 | `DraftElectricalMeasurementCluster` | 0x00000b04 | Various                    | Draft Matter 1.0 electrical measurement    |
 
+`effectData` on `AqaraLightingCluster` is an octet string. Its byte layout is
+[aqara-lighting-effect-data.md](docs/aqara-lighting-effect-data.md).
+
 FP400 firmware before 1.2.0.6 answers reads, writes and commands on its clusters with `UnsupportedAttribute` unless the
 controller's fabric uses a vendor id the device trusts (the test vendor id 0xfff1 works, 0x134b does not). Firmware
 1.2.0.6, planned for release by the end of November 2026, removes this restriction.
