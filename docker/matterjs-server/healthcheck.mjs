@@ -8,36 +8,49 @@ import { fileURLToPath } from "node:url";
 
 const TIMEOUT_MS = 5_000;
 
-/** @returns {{ socketPath: string, url: string } | { url: string }} */
+/** @returns {{ socketPath: string } | { host: string, port: number }} */
 export function healthTarget(env = process.env) {
-    const port = env.PORT || "5580";
+    const port = Number(env.PORT || "5580");
     const address =
         (env.LISTEN_ADDRESS ?? "")
             .split(",")
             .map(entry => entry.trim())
             .find(entry => entry !== "") ?? "localhost";
 
-    if (address.startsWith("/")) {
-        return { socketPath: address, url: "http://localhost/health" };
-    }
-    const host = address.includes(":") ? `[${address}]` : address;
-    return { url: `http://${host}:${port}/health` };
+    return address.startsWith("/") ? { socketPath: address } : { host: address, port };
+}
+
+function describeTarget(target) {
+    if (target.socketPath !== undefined) return target.socketPath;
+    const host = target.host.includes(":") ? `[${target.host}]` : target.host;
+    return `http://${host}:${target.port}/health`;
 }
 
 /** @returns {Promise<boolean>} */
 export function probe(target, timeoutMs = TIMEOUT_MS) {
+    const fail = reason => {
+        console.error(`${describeTarget(target)}: ${reason}`);
+        return false;
+    };
     return new Promise(resolve => {
-        const req = request(target.url, { socketPath: target.socketPath, timeout: timeoutMs }, res => {
-            res.resume();
-            const ok = res.statusCode !== undefined && res.statusCode < 400;
-            if (!ok) console.error(`${target.socketPath ?? target.url}: HTTP ${res.statusCode}`);
-            resolve(ok);
-        });
+        // Options instead of a URL: a URL cannot carry a scoped IPv6 literal such as fe80::1%eth0
+        const options =
+            target.socketPath !== undefined
+                ? { socketPath: target.socketPath }
+                : { hostname: target.host, port: target.port };
+        let req;
+        try {
+            req = request({ ...options, path: "/health", timeout: timeoutMs }, res => {
+                res.resume();
+                const ok = res.statusCode !== undefined && res.statusCode < 400;
+                resolve(ok || fail(`HTTP ${res.statusCode}`));
+            });
+        } catch (error) {
+            resolve(fail(error.message || error.code));
+            return;
+        }
         req.on("timeout", () => req.destroy(new Error(`no response within ${timeoutMs} ms`)));
-        req.on("error", error => {
-            console.error(`${target.socketPath ?? target.url}: ${error.message || error.code}`);
-            resolve(false);
-        });
+        req.on("error", error => resolve(fail(error.message || error.code)));
         req.end();
     });
 }

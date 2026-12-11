@@ -8,14 +8,14 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, Server } from "node:http";
 import { AddressInfo, ListenOptions } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseListenAddressList } from "../src/cli.js";
 
 const SCRIPT = resolve(import.meta.dirname, "../../../../../docker/matterjs-server/healthcheck.mjs");
 
-type HealthTarget = { url: string; socketPath?: string };
+type HealthTarget = { socketPath: string } | { host: string; port: number };
 
 interface HealthcheckModule {
     healthTarget(env: Record<string, string | undefined>): HealthTarget;
@@ -76,9 +76,10 @@ describe("docker healthcheck.mjs", function () {
                 "\r\n,::1",
             ];
             for (const value of cases) {
-                const first = parseListenAddressList(value)[0];
-                const host = first.includes(":") ? `[${first}]` : first;
-                expect(target(value), JSON.stringify(value)).to.deep.equal({ url: `http://${host}:5580/health` });
+                expect(target(value), JSON.stringify(value)).to.deep.equal({
+                    host: parseListenAddressList(value)[0],
+                    port: 5580,
+                });
             }
         });
 
@@ -86,28 +87,27 @@ describe("docker healthcheck.mjs", function () {
             for (const value of ["/data/ws.sock", " /data/my ws.sock ,127.0.0.1", "/data/ws.sock\r\n"]) {
                 expect(target(value), JSON.stringify(value)).to.deep.equal({
                     socketPath: parseListenAddressList(value)[0],
-                    url: "http://localhost/health",
                 });
             }
         });
 
         it("falls back to localhost when LISTEN_ADDRESS holds no address", () => {
             for (const value of [undefined, "", " , ", "\r\n"]) {
-                expect(target(value), JSON.stringify(value)).to.deep.equal({ url: "http://localhost:5580/health" });
+                expect(target(value), JSON.stringify(value)).to.deep.equal({ host: "localhost", port: 5580 });
             }
         });
 
         it("defaults the port to 5580", () => {
-            expect(healthcheck.healthTarget({})).to.deep.equal({ url: "http://localhost:5580/health" });
+            expect(healthcheck.healthTarget({})).to.deep.equal({ host: "localhost", port: 5580 });
         });
     });
 
     describe("probe", () => {
         it("succeeds on a 2xx response and fails on an error status", async () => {
-            const url = `http://127.0.0.1:${port}/health`;
-            expect(await healthcheck.probe({ url })).to.be.true;
+            const healthy = { host: "127.0.0.1", port };
+            expect(await healthcheck.probe(healthy)).to.be.true;
             statusCode = 500;
-            expect(await healthcheck.probe({ url })).to.be.false;
+            expect(await healthcheck.probe(healthy)).to.be.false;
         });
 
         it("fails when nothing listens", async () => {
@@ -115,7 +115,7 @@ describe("docker healthcheck.mjs", function () {
             await listen(closed, { port: 0, host: "127.0.0.1" });
             const closedPort = (closed.address() as AddressInfo).port;
             await close(closed);
-            expect(await healthcheck.probe({ url: `http://127.0.0.1:${closedPort}/health` })).to.be.false;
+            expect(await healthcheck.probe({ host: "127.0.0.1", port: closedPort })).to.be.false;
         });
 
         it("fails when the server does not answer in time", async () => {
@@ -123,11 +123,32 @@ describe("docker healthcheck.mjs", function () {
             await listen(silent, { port: 0, host: "127.0.0.1" });
             const silentPort = (silent.address() as AddressInfo).port;
             try {
-                expect(await healthcheck.probe({ url: `http://127.0.0.1:${silentPort}/health` }, 200)).to.be.false;
+                expect(await healthcheck.probe({ host: "127.0.0.1", port: silentPort }, 200)).to.be.false;
             } finally {
                 silent.closeAllConnections();
                 await close(silent);
             }
+        });
+
+        it("queries a scoped IPv6 link-local address", async function () {
+            const scoped = Object.entries(networkInterfaces())
+                .flatMap(([name, addresses]) =>
+                    (addresses ?? []).filter(a => a.family === "IPv6" && a.scopeid).map(a => `${a.address}%${name}`),
+                )
+                .at(0);
+            if (scoped === undefined) this.skip();
+            const scopedServer = createServer((_req, res) => res.end());
+            await listen(scopedServer, { port: 0, host: scoped });
+            try {
+                const scopedPort = (scopedServer.address() as AddressInfo).port;
+                expect(await healthcheck.probe({ host: scoped, port: scopedPort })).to.be.true;
+            } finally {
+                await close(scopedServer);
+            }
+        });
+
+        it("fails instead of throwing on an unusable host", async () => {
+            expect(await healthcheck.probe({ host: "not a host", port })).to.be.false;
         });
 
         it("queries a unix socket", async () => {
@@ -135,7 +156,7 @@ describe("docker healthcheck.mjs", function () {
             const socketServer = createServer((_req, res) => res.end());
             await listen(socketServer, { path: socketPath });
             try {
-                expect(await healthcheck.probe({ socketPath, url: "http://localhost/health" })).to.be.true;
+                expect(await healthcheck.probe({ socketPath })).to.be.true;
             } finally {
                 await close(socketServer);
             }
