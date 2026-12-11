@@ -15,7 +15,6 @@ ARG MATTERJS_SERVER_VERSION
 # Runtime dependencies:
 # - iputils-ping: Required for node ping functionality
 # - curl: For health checks and general utility
-# - bluez: Bluetooth stack for BLE commissioning
 # Build dependencies (removed after npm install):
 # - python3: Required by node-gyp for native module compilation
 # - make, gcc, g++: C/C++ toolchain for native module compilation
@@ -30,7 +29,6 @@ RUN --mount=type=bind,from=npm-packages,target=/npm-packages \
         make \
         gcc \
         g++ \
-        bluez \
         libbluetooth-dev \
         libudev-dev \
     # Install matter-server and optimize image size
