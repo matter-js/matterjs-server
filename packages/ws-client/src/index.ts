@@ -33,6 +33,9 @@ export * from "./logging-redaction.js";
 export * from "./models/model.js";
 export * from "./models/node.js";
 
+// Export the node dump that import_test_node reads back
+export * from "./node-dump.js";
+
 // Export network topology derivation (shared by dashboard + server)
 export * from "./topology/topology-types.js";
 export * from "./topology/topology-utils.js";
