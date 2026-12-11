@@ -328,6 +328,10 @@ describe("Aqara lighting cluster", () => {
         const add = command("addUserDefinedEffectResponse");
         expect((add?.operationalBase?.children[1] as ValueModel | undefined)?.mandatory).to.equal(false);
 
+        const effectIds = (name: string) => command(name)?.operationalBase?.children[0] as ValueModel;
+        expect(effectIds("removeUserDefinedEffects").constraint.toString()).to.equal("max 32");
+        expect(effectIds("removeUserDefinedEffectsResponse").constraint.toString()).to.equal("max 32");
+
         const manageCommands = [...lighting().commands]
             .filter(item => item.isRequest && item.effectiveAccess.writePriv === Access.Privilege.Manage)
             .map(item => item.name);

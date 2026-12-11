@@ -1253,8 +1253,8 @@ class AqaraRemoveUserDefinedEffectsRequest {
 }
 
 class AqaraRemoveUserDefinedEffectsResponse {
-    /** One status per requested EffectID. */
-    @constraint("max 16")
+    /** One status per requested EffectID. MaxUserDefinedEffects is at most 32. */
+    @constraint("max 32")
     @field(0x0, listOf(AqaraEffectStatusStruct), mandatory)
     results!: AqaraEffectStatusStruct[];
 }
