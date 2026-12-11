@@ -17,8 +17,11 @@ RUN apt-get update \
         g++ \
         libbluetooth-dev \
         libudev-dev \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o node -g node /app
 
+# Dependency install scripts run unprivileged
+USER node
 WORKDIR /app
 
 # Version of matter-server to install from npm when no npm-packages build context is given
@@ -74,7 +77,8 @@ RUN apt-get update \
 FROM runtime
 
 COPY --from=runtime-files /rootfs/ /
-COPY --from=build /app /app
+# Root-owned, so the server cannot modify its own code
+COPY --from=build --chown=0:0 /app /app
 COPY --chmod=0644 healthcheck.mjs /app/healthcheck.mjs
 
 # Environment variables with defaults (all CLI options can be set via env vars)
