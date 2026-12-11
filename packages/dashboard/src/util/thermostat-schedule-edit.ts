@@ -135,6 +135,8 @@ export interface ScheduleDraft {
     presetHandle: string | null;
     builtIn: boolean | null;
     transitions: TransitionDraft[];
+    /** The schedule as it was when editing started; null for a new schedule. */
+    original: ThermostatSchedule | null;
 }
 
 /** A schedule as it is written: a new one has no handle yet. */
@@ -161,6 +163,7 @@ export function toScheduleDraft(schedule: ThermostatSchedule): ScheduleDraft {
         presetHandle: schedule.presetHandle,
         builtIn: schedule.builtIn,
         transitions: schedule.transitions.map(toTransitionDraft),
+        original: schedule,
     };
 }
 
@@ -173,6 +176,7 @@ export function newScheduleDraft(type: ThermostatScheduleType, presets: Thermost
         presetHandle: null,
         builtIn: false,
         transitions: [],
+        original: null,
     };
     draft.transitions.push(newTransitionDraft(draft, type, presets));
     return draft;
@@ -460,6 +464,45 @@ export async function writeThermostatSchedules(
     await writeThermostatAtomicList(client, nodeId, endpoint, ATTR_SCHEDULES, "schedules", decodeSchedules, current =>
         buildNext(current).map(toScheduleStruct),
     );
+}
+
+function sameTransition(a: ThermostatScheduleTransition, b: ThermostatScheduleTransition): boolean {
+    return (
+        a.dayOfWeek === b.dayOfWeek &&
+        a.transitionTimeMin === b.transitionTimeMin &&
+        a.presetHandle === b.presetHandle &&
+        a.systemMode === b.systemMode &&
+        a.coolingSetpoint === b.coolingSetpoint &&
+        a.heatingSetpoint === b.heatingSetpoint
+    );
+}
+
+function sameSchedule(a: ThermostatSchedule, b: ThermostatSchedule): boolean {
+    return (
+        a.handle === b.handle &&
+        a.systemMode === b.systemMode &&
+        a.name === b.name &&
+        a.presetHandle === b.presetHandle &&
+        a.builtIn === b.builtIn &&
+        a.transitions.length === b.transitions.length &&
+        a.transitions.every((t, i) => sameTransition(t, b.transitions[i]))
+    );
+}
+
+/**
+ * The Schedules list to write for a saved draft: `current` with the edited schedule replaced, or the new one appended.
+ * Throws when the device's schedule is gone or differs from the one the edit started from, so another client's change
+ * made while editing is not overwritten.
+ */
+export function applyScheduleDraft(current: ThermostatSchedule[], draft: ScheduleDraft): ScheduleWrite[] {
+    const written = draftToSchedule(draft);
+    if (draft.original === null) return [...current, written];
+    const fresh = current.find(s => s.handle === draft.original?.handle);
+    if (fresh === undefined) throw new Error("The schedule no longer exists on the device");
+    if (!sameSchedule(fresh, draft.original)) {
+        throw new Error("The schedule changed on the device while you edited it; cancel and edit it again");
+    }
+    return current.map(s => (s === fresh ? written : s));
 }
 
 /** Sets the thermostat's active schedule (SetActiveScheduleRequest, §4.3.12.2). */

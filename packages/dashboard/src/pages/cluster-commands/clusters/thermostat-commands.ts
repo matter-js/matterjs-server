@@ -44,6 +44,7 @@ import {
     writeThermostatPresets,
 } from "../../../util/thermostat-preset-edit.js";
 import {
+    applyScheduleDraft,
     availableScheduleTypes,
     draftToSchedule,
     newScheduleDraft,
@@ -1040,16 +1041,9 @@ class ThermostatClusterCommands extends BaseClusterCommands {
     }
 
     private async _handleSaveSchedule(draft: ScheduleDraft) {
-        const written = draftToSchedule(draft);
         await this._runScheduleWrite(
-            draft.handle === null ? "Creating schedule failed" : "Saving schedule failed",
-            current => {
-                if (written.handle === null) return [...current, written];
-                if (!current.some(s => s.handle === written.handle)) {
-                    throw new Error("The schedule no longer exists on the device");
-                }
-                return current.map(s => (s.handle === written.handle ? written : s));
-            },
+            draft.original === null ? "Creating schedule failed" : "Saving schedule failed",
+            current => applyScheduleDraft(current, draft),
             () => {
                 if (this._scheduleDraft === draft) this._scheduleDraft = null;
             },

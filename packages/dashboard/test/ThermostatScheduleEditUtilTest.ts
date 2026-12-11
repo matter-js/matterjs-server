@@ -7,6 +7,7 @@
 import { MatterNode, type MatterClient, type MatterNodeData } from "@matter-server/ws-client";
 import {
     ALL_DAYS,
+    applyScheduleDraft,
     availableScheduleTypes,
     draftToSchedule,
     newScheduleDraft,
@@ -114,6 +115,7 @@ function draft(overrides: Partial<ScheduleDraft> = {}): ScheduleDraft {
         presetHandle: null,
         builtIn: false,
         transitions: [transition()],
+        original: null,
         ...overrides,
     };
 }
@@ -426,6 +428,38 @@ describe("thermostat-schedule-edit util", () => {
             expect(transitionModeOptions(heatType, HEAT, { heat: true, cool: true, auto: false })).to.deep.equal([
                 COOL,
             ]);
+        });
+    });
+
+    describe("applyScheduleDraft", () => {
+        const edited = (s: ThermostatSchedule) => ({ ...toScheduleDraft(s), name: "Renamed" });
+
+        it("replaces the edited schedule and keeps the others", () => {
+            const mine = schedule(HANDLE_1);
+            const other = schedule(HANDLE_2);
+            const next = applyScheduleDraft([other, mine], edited(mine));
+            expect(next[0]).to.equal(other);
+            expect(next[1]).to.deep.include({ handle: HANDLE_1, name: "Renamed" });
+        });
+
+        it("appends a new schedule", () => {
+            const next = applyScheduleDraft([schedule(HANDLE_1)], draft({ handle: null }));
+            expect(next).to.have.length(2);
+            expect(next[1].handle).to.equal(null);
+        });
+
+        it("refuses when the schedule changed on the device during editing", () => {
+            const mine = schedule(HANDLE_1);
+            const changed = schedule(HANDLE_1, {
+                transitions: [{ ...mine.transitions[0], heatingSetpoint: 2200 }],
+            });
+            expect(() => applyScheduleDraft([changed], edited(mine))).to.throw("changed on the device");
+        });
+
+        it("refuses when the schedule was removed from the device", () => {
+            expect(() => applyScheduleDraft([schedule(HANDLE_2)], edited(schedule(HANDLE_1)))).to.throw(
+                "no longer exists",
+            );
         });
     });
 
