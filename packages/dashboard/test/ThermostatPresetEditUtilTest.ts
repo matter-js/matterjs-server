@@ -231,8 +231,12 @@ describe("thermostat-preset-edit util", () => {
             expect(isPresetUsedBySchedule([schedule(null, HANDLE_1)], HANDLE_1)).to.equal(true);
         });
 
-        it("ignores a schedule's own PresetHandle, which does not block removal", () => {
-            expect(isPresetUsedBySchedule([schedule(HANDLE_1, HANDLE_2)], HANDLE_1)).to.equal(false);
+        it("finds a preset used as a schedule's default preset", () => {
+            expect(isPresetUsedBySchedule([schedule(HANDLE_1, HANDLE_2)], HANDLE_1)).to.equal(true);
+        });
+
+        it("ignores a schedule that refers to other presets only", () => {
+            expect(isPresetUsedBySchedule([schedule(HANDLE_2, HANDLE_2)], HANDLE_1)).to.equal(false);
         });
     });
 
