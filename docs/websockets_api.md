@@ -2048,6 +2048,8 @@ A value that fails is refused with error 8 naming the key as sent, instead of fa
 
 Import nodes from Home Assistant diagnostic dumps for testing purposes. Test nodes have node IDs >= 0xFFFFFFFE00000000.
 
+The dashboard's "Export node" button on a node page writes a dump in this format (`matter_<node id in hex>.json`); `@matter-server/ws-client` exports `createNodeDump(node)` for it. The dump writes `**REDACTED**`, the value a Home Assistant diagnostics download uses, for the attributes that identify a location, device or network, on every endpoint: NodeLabel, Location, SerialNumber and UniqueID (Basic Information), NodeLabel, SerialNumber and UniqueID (Bridged Device Basic Information), Networks and LastNetworkID (Network Commissioning), NetworkInterfaces (General Diagnostics), NetworkName, PanId, ExtendedPanId and MeshLocalPrefix (Thread Network Diagnostics), BSSID (Wi-Fi Network Diagnostics), PointOfDelivery and MeterSerialNumber (Meter Identification). This covers all attributes the Home Assistant download redacts, and more. The import gives the node a new test node ID and does not keep `matter_version`.
+
 ```json
 {
   "message_id": "1",
