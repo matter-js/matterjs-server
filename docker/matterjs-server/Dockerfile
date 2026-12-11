@@ -14,7 +14,6 @@ ARG MATTERJS_SERVER_VERSION
 # Install required system dependencies
 # Runtime dependencies:
 # - iputils-ping: Required for node ping functionality
-# - curl: For health checks and general utility
 # Build dependencies (removed after npm install):
 # - python3: Required by node-gyp for native module compilation
 # - make, gcc, g++: C/C++ toolchain for native module compilation
@@ -24,7 +23,6 @@ RUN --mount=type=bind,from=npm-packages,target=/npm-packages \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
         iputils-ping \
-        curl \
         python3 \
         make \
         gcc \
@@ -88,11 +86,11 @@ EXPOSE 5580
 
 # Healthcheck script honours LISTEN_ADDRESS / PORT so it still works when the
 # server is bound to a non-localhost address. See script for limitations.
-COPY --chmod=0755 healthcheck.sh /usr/local/bin/healthcheck.sh
+COPY --chmod=0644 healthcheck.mjs /app/healthcheck.mjs
 
 # Health check - verify the server is responding
 HEALTHCHECK --interval=60s --timeout=10s --start-period=900s --start-interval=5s --retries=6 \
-    CMD ["/usr/local/bin/healthcheck.sh"]
+    CMD ["node", "/app/healthcheck.mjs"]
 
 # Run the matter server directly (all config via environment variables)
 USER 1000:1000
