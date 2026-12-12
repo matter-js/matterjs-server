@@ -17,6 +17,7 @@ This page shows a detailed overview of the changes between versions without the 
 - Enhancement: (@lboue) Dashboard: The Thermostat panel can create, edit, remove and activate schedules
 - Enhancement: Dashboard: Every node page has an "Export node" button. It saves the node as a file that the "Import node" button on the server page loads as a test node, like a Home Assistant diagnostics download
 - Enhancement: (@lboue) Adds Apple's manufacturer attributes of the Thermostat cluster, which back the Adaptive Temperature feature of Apple Home, to the custom cluster definitions
+- Enhancement: (@lboue) Two of Apple's Thermostat attributes are named after the Apple Home Adaptive Temperature options they hold: `AppleAllowSystemModeChange` (0x13490012, "Change thermostat mode") and `AppleArrivalPredictionDisabled` (0x13490013, "Arrival prediction", true while it is off)
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
 - Fix: A group command with the name of a response command, such as `addGroupResponse`, is refused as an invalid argument instead of failing with an unknown error
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused

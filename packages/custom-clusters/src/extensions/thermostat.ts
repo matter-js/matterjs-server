@@ -105,7 +105,7 @@ clusterExtension(
             access: "RW VO",
             quality: "T N",
             details:
-                "Per-preset Adaptive Temperature participation; written as one atomic replace (AtomicRequest BeginWrite/Write/CommitWrite).",
+                "Per-preset Adaptive Temperature participation; written as one atomic replace (AtomicRequest BeginWrite/Write/CommitWrite). An entry's enabled field is true while its preset takes part, e.g. Apple Home's Sleep mode toggle.",
             children: [new FieldModel({ name: "entry", type: "ApplePresetParticipationStruct" })],
         },
         {
@@ -119,22 +119,23 @@ clusterExtension(
         },
         {
             id: 0x13490012,
-            name: "AppleAttr0012",
+            name: "AppleAllowSystemModeChange",
             type: "bool",
             access: "RW VO",
             quality: "N",
             default: false,
-            // No known semantics: the write-up only confirms this is a persisted flag written during setup.
-            details: "Persisted writable flag written during Adaptive Temperature setup; purpose unconfirmed.",
+            // Confirmed live on an Aqara W200 by toggling the Apple Home option.
+            details: 'Apple Home\'s "Change thermostat mode" Adaptive Temperature option: true while it is enabled.',
         },
         {
             id: 0x13490013,
-            name: "AppleAttr0013",
+            name: "AppleArrivalPredictionDisabled",
             type: "bool",
             access: "RW VO",
             quality: "N",
             default: false,
-            details: "Persisted writable flag written during Adaptive Temperature setup; purpose unconfirmed.",
+            // Confirmed live on an Aqara W200 by toggling the Apple Home option.
+            details: 'Apple Home\'s "Arrival prediction" Adaptive Temperature option: true while it is disabled.',
         },
     ],
     [],

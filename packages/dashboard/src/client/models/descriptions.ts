@@ -11224,14 +11224,14 @@ export const clusters: Record<number, ClusterDescription> = {
             "323551250": {
                 "id": 323551250,
                 "cluster_id": 513,
-                "label": "AppleAttr0012",
+                "label": "AppleAllowSystemModeChange",
                 "type": "Optional[bool]",
                 "writable": true
             },
             "323551251": {
                 "id": 323551251,
                 "cluster_id": 513,
-                "label": "AppleAttr0013",
+                "label": "AppleArrivalPredictionDisabled",
                 "type": "Optional[bool]",
                 "writable": true
             }

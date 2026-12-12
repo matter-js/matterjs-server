@@ -96,8 +96,8 @@ describe("clusterExtension", () => {
                 [0x1349000f, "AppleScheduledPresetScenario", "uint8", "O", false],
                 [0x13490010, "ApplePresetParticipationList", "list", "O", true],
                 [0x13490011, "AppleAdaptiveTemperatureState", "AppleAdaptiveTemperatureStateStruct", "O", true],
-                [0x13490012, "AppleAttr0012", "bool", "O", true],
-                [0x13490013, "AppleAttr0013", "bool", "O", true],
+                [0x13490012, "AppleAllowSystemModeChange", "bool", "O", true],
+                [0x13490013, "AppleArrivalPredictionDisabled", "bool", "O", true],
             ]);
         });
 
