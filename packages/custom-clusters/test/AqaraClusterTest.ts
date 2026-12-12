@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClusterModel, Matter, ValueModel } from "@matter/main/model";
+import { Access, ClusterModel, Matter, ValueModel } from "@matter/main/model";
 import "../src/register.js";
 
 function cluster(id: number) {
@@ -165,6 +165,181 @@ describe("Aqara ambient sensing clusters", () => {
             "largeMotionState",
             "fallState",
             "activityState",
+        ]);
+    });
+});
+
+describe("Aqara lighting cluster", () => {
+    const lighting = () => cluster(0x115ffc0f);
+    const attr = (id: number) => [...lighting().attributes].find(attribute => attribute.id === id);
+
+    it("follows revision 10 of the lighting extension", () => {
+        const model = lighting();
+
+        expect(model.name).to.equal("AqaraLightingCluster");
+        expect(model.revision).to.equal(10);
+        expect(model.features.map(feature => [Number(feature.key), feature.name])).to.deep.equal([
+            [0, "DL"],
+            [1, "NL"],
+            [2, "LSM"],
+            [3, "LGC"],
+            [4, "FM"],
+            [5, "IC"],
+            [6, "SE"],
+            [7, "DIM"],
+            [8, "EO"],
+            [9, "EC"],
+            [10, "LL"],
+        ]);
+
+        expect(
+            [...model.attributes]
+                .filter(attribute => attribute.id !== undefined && attribute.id < 0x1000)
+                .map(attribute => [attribute.id, attribute.name]),
+        ).to.deep.equal([
+            [0x0000, "xCode"],
+            [0x0001, "maxBrightness"],
+            [0x0002, "minBrightness"],
+            [0x0003, "initialBrightness"],
+            [0x0004, "lightingCurvePower"],
+            [0x0005, "builtInEffects"],
+            [0x0006, "currentEffectId"],
+            [0x0007, "maxUserDefinedEffects"],
+            [0x0008, "userDefinedEffects"],
+            [0x0009, "maxEffectNameLength"],
+            [0x000a, "effectOperationState"],
+            [0x000b, "supportedActionTypes"],
+            [0x000c, "supportedDynamicEffectIds"],
+            [0x000d, "supportedSegmentPatterns"],
+            [0x000e, "lightStripModel"],
+            [0x000f, "supportedLightStripModels"],
+            [0x0010, "lightType"],
+            [0x0011, "ledGridEnableMask"],
+            [0x0012, "supportedLedGridMask"],
+            [0x0013, "enableFlowMode"],
+            [0x0014, "supportedFlowModeEffects"],
+            [0x0015, "flowModeEffect"],
+            [0x0016, "flowModeSensitivity"],
+            [0x0017, "flowModeColorList"],
+            [0x0018, "maxFlowModeColors"],
+            [0x0019, "installationConfiguration"],
+            [0x001a, "shortcutEffects"],
+            [0x001b, "maxShortcutEffects"],
+            [0x001c, "maxOnTransitionTime"],
+            [0x001d, "maxOffTransitionTime"],
+            [0x001e, "wireReversed"],
+            [0x001f, "endpointList"],
+            [0x0020, "supportedNaturalEffectIds"],
+            [0x0021, "ledLayoutPositions"],
+            [0x0022, "colorTemperatureMode"],
+        ]);
+
+        const requests = [
+            "startEffect",
+            "getEffectData",
+            "addUserDefinedEffect",
+            "updateUserDefinedEffect",
+            "removeUserDefinedEffect",
+            "previewEffect",
+            "stopPreview",
+            "previewTransition",
+            "enterConfigurationMode",
+            "removeUserDefinedEffects",
+        ];
+        expect([...model.commands].map(command => [command.id, command.name, command.isRequest])).to.deep.equal(
+            requests.flatMap((name, index) => [
+                [index * 2, name, true],
+                [index * 2 + 1, `${name}Response`, false],
+            ]),
+        );
+    });
+
+    it("bounds brightness by the other brightness limit and requires Manage to write it", () => {
+        const max = attr(0x0001);
+        const min = attr(0x0002);
+
+        expect(max?.constraint.toString()).to.equal("minBrightness to 100");
+        expect(min?.constraint.toString()).to.equal("1 to maxBrightness");
+        for (const limit of [max, min]) {
+            expect(limit?.operationalBase?.name).to.equal("uint8");
+            expect(limit?.effectiveAccess.writable).to.equal(true);
+            expect(limit?.effectiveAccess.writePriv).to.equal(Access.Privilege.Manage);
+        }
+        expect(attr(0x0004)?.operationalBase?.name).to.equal("single");
+        expect(attr(0x0004)?.effectiveAccess.writePriv).to.not.equal(Access.Privilege.Manage);
+    });
+
+    it("types effects as built-in labels, nullable user-defined names and a nullable current id", () => {
+        const builtIn = attr(0x0005)?.listEntry?.operationalBase;
+        expect(builtIn?.name).to.equal("AqaraBuiltInEffectStruct");
+        expect(names(builtIn)).to.deep.equal(["effectId", "builtInEffectLabelId"]);
+        const label = builtIn?.children[1].operationalBase;
+        expect(label?.type).to.equal("enum16");
+        expect(new Set(names(label)).size).to.equal(label?.children.length);
+
+        const current = attr(0x0006);
+        expect(current?.effectiveQuality.nullable).to.equal(true);
+        expect(current?.effectiveAccess.writable).to.equal(false);
+
+        const userDefined = attr(0x0008);
+        expect(userDefined?.effectiveQuality.nullable).to.equal(true);
+        expect(userDefined?.listEntry?.operationalBase?.name).to.equal("AqaraUserDefinedEffectStruct");
+        expect(names(userDefined?.listEntry?.operationalBase)).to.deep.equal(["effectId", "effectName"]);
+    });
+
+    it("models flow mode with the FlowModeEffectId engines", () => {
+        const engines = attr(0x0015)?.operationalBase;
+        expect(engines?.name).to.equal("FlowModeEffectIdEnum");
+        expect([...(engines?.children ?? [])].map(value => [value.id, value.name])).to.deep.equal([
+            [0, "Undefined"],
+            [1, "Stretch"],
+            [2, "Pulse"],
+            [3, "Running"],
+            [4, "Blink"],
+        ]);
+        expect(attr(0x0013)?.effectiveAccess.writePriv).to.equal(Access.Privilege.Manage);
+        expect(attr(0x0016)?.constraint.toString()).to.equal("1 to 100");
+    });
+
+    it("leaves every installation configuration field optional and nullable", () => {
+        const struct = attr(0x0019)?.operationalBase;
+        expect(names(struct)).to.deep.equal([
+            "eavesWhiteLightCount",
+            "eavesBlueLightCount",
+            "stringLightLengthSelection",
+            "lightStripTrimSegmentCount",
+        ]);
+        for (const fieldModel of struct?.children ?? []) {
+            expect(fieldModel instanceof ValueModel && fieldModel.mandatory, fieldModel.name).to.equal(false);
+            expect(fieldModel instanceof ValueModel && fieldModel.effectiveQuality.nullable, fieldModel.name).to.equal(
+                true,
+            );
+        }
+    });
+
+    it("answers effect commands with a StatusCodeEnum and requires Manage to edit user-defined effects", () => {
+        const command = (name: string) => [...lighting().commands].find(item => item.name === name);
+
+        const start = command("startEffectResponse");
+        expect(names(start?.operationalBase)).to.deep.equal(["status", "effectId"]);
+        expect(start?.operationalBase?.children[0].operationalBase?.name).to.equal("StatusCodeEnum");
+        expect((start?.operationalBase?.children[1] as ValueModel | undefined)?.mandatory).to.equal(true);
+
+        const add = command("addUserDefinedEffectResponse");
+        expect((add?.operationalBase?.children[1] as ValueModel | undefined)?.mandatory).to.equal(false);
+
+        const effectIds = (name: string) => command(name)?.operationalBase?.children[0] as ValueModel;
+        expect(effectIds("removeUserDefinedEffects").constraint.toString()).to.equal("max 32");
+        expect(effectIds("removeUserDefinedEffectsResponse").constraint.toString()).to.equal("max 32");
+
+        const manageCommands = [...lighting().commands]
+            .filter(item => item.isRequest && item.effectiveAccess.writePriv === Access.Privilege.Manage)
+            .map(item => item.name);
+        expect(manageCommands).to.deep.equal([
+            "addUserDefinedEffect",
+            "updateUserDefinedEffect",
+            "removeUserDefinedEffect",
+            "removeUserDefinedEffects",
         ]);
     });
 });

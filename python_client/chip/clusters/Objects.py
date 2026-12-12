@@ -44,7 +44,7 @@ __all__ = [
     "ApplicationLauncher",
     "AqaraAmbientSensingConfigurationCluster",
     "AqaraAmbientSensingUnionCluster",
-    "AqaraLedStripCluster",
+    "AqaraLightingCluster",
     "AqaraOccupantLocationCluster",
     "AudioOutput",
     "BasicInformation",
