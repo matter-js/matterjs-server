@@ -92,8 +92,8 @@ class Thermostat(Cluster):
                 ClusterObjectFieldDescriptor(Label="appleAdaptiveTemperatureVersion", Tag=0x1349000D, Type=typing.Optional[uint]),
                 ClusterObjectFieldDescriptor(Label="appleAutoResumeToSchedule", Tag=0x1349000E, Type=typing.Optional[bool]),
                 ClusterObjectFieldDescriptor(Label="appleScheduledPresetScenario", Tag=0x1349000F, Type=typing.Optional[uint]),
-                ClusterObjectFieldDescriptor(Label="applePresetParticipationList", Tag=0x13490010, Type=typing.Optional[typing.List[Globals.Structs.struct]]),
-                ClusterObjectFieldDescriptor(Label="appleAdaptiveTemperatureState", Tag=0x13490011, Type=typing.Optional[Globals.Structs.struct]),
+                ClusterObjectFieldDescriptor(Label="applePresetParticipationList", Tag=0x13490010, Type=typing.Optional[typing.List[Thermostat.Structs.ApplePresetParticipationStruct]]),
+                ClusterObjectFieldDescriptor(Label="appleAdaptiveTemperatureState", Tag=0x13490011, Type=typing.Optional[Thermostat.Structs.AppleAdaptiveTemperatureStateStruct]),
                 ClusterObjectFieldDescriptor(Label="appleAttr0012", Tag=0x13490012, Type=typing.Optional[bool]),
                 ClusterObjectFieldDescriptor(Label="appleAttr0013", Tag=0x13490013, Type=typing.Optional[bool]),
                 ClusterObjectFieldDescriptor(Label="generatedCommandList", Tag=0x0000FFF8, Type=typing.List[uint]),
@@ -172,8 +172,8 @@ class Thermostat(Cluster):
     appleAdaptiveTemperatureVersion: typing.Optional[uint] = None
     appleAutoResumeToSchedule: typing.Optional[bool] = None
     appleScheduledPresetScenario: typing.Optional[uint] = None
-    applePresetParticipationList: typing.Optional[typing.List[Globals.Structs.struct]] = None
-    appleAdaptiveTemperatureState: typing.Optional[Globals.Structs.struct] = None
+    applePresetParticipationList: typing.Optional[typing.List[Thermostat.Structs.ApplePresetParticipationStruct]] = None
+    appleAdaptiveTemperatureState: typing.Optional[Thermostat.Structs.AppleAdaptiveTemperatureStateStruct] = None
     appleAttr0012: typing.Optional[bool] = None
     appleAttr0013: typing.Optional[bool] = None
     generatedCommandList: typing.List[uint] = field(default_factory=lambda: [])
@@ -541,6 +541,34 @@ class Thermostat(Cluster):
             effectiveTime: uint = 0
             expirationTime: uint = 0
 
+        @dataclass
+        class ApplePresetParticipationStruct(ClusterObject):
+            @ChipUtility.classproperty
+            def descriptor(cls) -> ClusterObjectDescriptor:
+                return ClusterObjectDescriptor(
+                    Fields=[
+                        ClusterObjectFieldDescriptor(Label="presetHandle", Tag=0, Type=bytes),
+                        ClusterObjectFieldDescriptor(Label="participationMode", Tag=1, Type=uint),
+                        ClusterObjectFieldDescriptor(Label="enabled", Tag=2, Type=bool),
+                    ])
+
+            presetHandle: bytes = b""
+            participationMode: uint = 0
+            enabled: bool = False
+
+        @dataclass
+        class AppleAdaptiveTemperatureStateStruct(ClusterObject):
+            @ChipUtility.classproperty
+            def descriptor(cls) -> ClusterObjectDescriptor:
+                return ClusterObjectDescriptor(
+                    Fields=[
+                        ClusterObjectFieldDescriptor(Label="field0", Tag=0, Type=bool),
+                        ClusterObjectFieldDescriptor(Label="field1", Tag=1, Type=typing.Union[None, Nullable, uint]),
+                    ])
+
+            field0: bool = False
+            field1: typing.Union[None, Nullable, uint] = None
+
     class Commands:
         @dataclass
         class SetpointRaiseLower(ClusterCommand):
@@ -639,12 +667,12 @@ class Thermostat(Cluster):
             def descriptor(cls) -> ClusterObjectDescriptor:
                 return ClusterObjectDescriptor(
                     Fields=[
-                        ClusterObjectFieldDescriptor(Label="requestType", Tag=0, Type=Globals.Enums.enum8),
+                        ClusterObjectFieldDescriptor(Label="requestType", Tag=0, Type=Globals.Enums.AtomicRequestTypeEnum),
                         ClusterObjectFieldDescriptor(Label="attributeRequests", Tag=1, Type=typing.List[uint]),
                         ClusterObjectFieldDescriptor(Label="timeout", Tag=2, Type=typing.Optional[uint]),
                     ])
 
-            requestType: Globals.Enums.enum8 = 0
+            requestType: Globals.Enums.AtomicRequestTypeEnum = 0
             attributeRequests: typing.List[uint] = field(default_factory=lambda: [])
             timeout: typing.Optional[uint] = None
 
@@ -676,12 +704,12 @@ class Thermostat(Cluster):
                 return ClusterObjectDescriptor(
                     Fields=[
                         ClusterObjectFieldDescriptor(Label="statusCode", Tag=0, Type=Globals.Enums.status),
-                        ClusterObjectFieldDescriptor(Label="attributeStatus", Tag=1, Type=typing.List[Globals.Structs.struct]),
+                        ClusterObjectFieldDescriptor(Label="attributeStatus", Tag=1, Type=typing.List[Globals.Structs.AtomicAttributeStatusStruct]),
                         ClusterObjectFieldDescriptor(Label="timeout", Tag=2, Type=typing.Optional[uint]),
                     ])
 
             statusCode: Globals.Enums.status = 0
-            attributeStatus: typing.List[Globals.Structs.struct] = field(default_factory=lambda: [])
+            attributeStatus: typing.List[Globals.Structs.AtomicAttributeStatusStruct] = field(default_factory=lambda: [])
             timeout: typing.Optional[uint] = None
 
     class Attributes:
@@ -1801,9 +1829,9 @@ class Thermostat(Cluster):
 
             @ChipUtility.classproperty
             def attribute_type(cls) -> ClusterObjectFieldDescriptor:
-                return ClusterObjectFieldDescriptor(Type=typing.Optional[typing.List[Globals.Structs.struct]])
+                return ClusterObjectFieldDescriptor(Type=typing.Optional[typing.List[Thermostat.Structs.ApplePresetParticipationStruct]])
 
-            value: typing.Optional[typing.List[Globals.Structs.struct]] = None
+            value: typing.Optional[typing.List[Thermostat.Structs.ApplePresetParticipationStruct]] = None
 
         @dataclass
         class AppleAdaptiveTemperatureState(ClusterAttributeDescriptor):
@@ -1817,9 +1845,9 @@ class Thermostat(Cluster):
 
             @ChipUtility.classproperty
             def attribute_type(cls) -> ClusterObjectFieldDescriptor:
-                return ClusterObjectFieldDescriptor(Type=typing.Optional[Globals.Structs.struct])
+                return ClusterObjectFieldDescriptor(Type=typing.Optional[Thermostat.Structs.AppleAdaptiveTemperatureStateStruct])
 
-            value: typing.Optional[Globals.Structs.struct] = None
+            value: typing.Optional[Thermostat.Structs.AppleAdaptiveTemperatureStateStruct] = None
 
         @dataclass
         class AppleAttr0012(ClusterAttributeDescriptor):

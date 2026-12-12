@@ -11211,14 +11211,14 @@ export const clusters: Record<number, ClusterDescription> = {
                 "id": 323551248,
                 "cluster_id": 513,
                 "label": "ApplePresetParticipationList",
-                "type": "List[struct]",
+                "type": "List[ApplePresetParticipationStruct]",
                 "writable": true
             },
             "323551249": {
                 "id": 323551249,
                 "cluster_id": 513,
                 "label": "AppleAdaptiveTemperatureState",
-                "type": "Optional[struct]",
+                "type": "Optional[AppleAdaptiveTemperatureStateStruct]",
                 "writable": true
             },
             "323551250": {

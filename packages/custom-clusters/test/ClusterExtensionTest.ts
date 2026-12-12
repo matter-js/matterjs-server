@@ -6,13 +6,34 @@
 
 import { Thermostat } from "@matter/main/clusters/thermostat";
 import { WindowCovering } from "@matter/main/clusters/window-covering";
-import { ClusterModel, CommandModel, Matter, SchemaImplementationError } from "@matter/main/model";
+import {
+    AttributeModel,
+    ClusterModel,
+    CommandModel,
+    DatatypeModel,
+    Matter,
+    SchemaImplementationError,
+} from "@matter/main/model";
 import { ClusterType, TlvOfModel } from "@matter/main/types";
-import { clusterExtension, extendCluster, ExtensionAttribute, ExtensionCommand } from "../src/extensions/extension.js";
+import {
+    clusterExtension,
+    extendCluster,
+    ExtensionAttribute,
+    ExtensionCommand,
+    ExtensionDatatype,
+} from "../src/extensions/extension.js";
 import "../src/register.js";
 
 const VALID: ExtensionAttribute = { id: 0x15340101, name: "VendorValid", type: "uint32" };
 const VALID_COMMAND: ExtensionCommand = { id: 0x15340010, name: "VendorCommandValid", direction: "request" };
+const VALID_DATATYPE: ExtensionDatatype = {
+    name: "VendorEntryStruct",
+    type: "struct",
+    children: [
+        { tag: "field", id: 0, name: "Handle", type: "octstr", conformance: "M" },
+        { tag: "field", id: 1, name: "Enabled", type: "bool", conformance: "M" },
+    ],
+};
 
 // Extensions of the global model leak into every other test file of the run, so validation works on a local cluster
 function testCluster() {
@@ -74,10 +95,37 @@ describe("clusterExtension", () => {
                 [0x1349000e, "AppleAutoResumeToSchedule", "bool", "O", true],
                 [0x1349000f, "AppleScheduledPresetScenario", "uint8", "O", false],
                 [0x13490010, "ApplePresetParticipationList", "list", "O", true],
-                [0x13490011, "AppleAdaptiveTemperatureState", "struct", "O", true],
+                [0x13490011, "AppleAdaptiveTemperatureState", "AppleAdaptiveTemperatureStateStruct", "O", true],
                 [0x13490012, "AppleAttr0012", "bool", "O", true],
                 [0x13490013, "AppleAttr0013", "bool", "O", true],
             ]);
+        });
+
+        it("refers to the Apple Thermostat structs by name", () => {
+            const thermostat = Matter.clusters(Thermostat.id);
+            const attribute = (name: string) => thermostat?.attributes.find(candidate => candidate.name === name);
+
+            expect(attribute("ApplePresetParticipationList")?.listEntry?.type).to.equal(
+                "ApplePresetParticipationStruct",
+            );
+            expect(attribute("AppleAdaptiveTemperatureState")?.base?.name).to.equal(
+                "AppleAdaptiveTemperatureStateStruct",
+            );
+        });
+
+        // Characterization: matter.js decodes inline structs too, so this passes for either definition
+        it("decodes the fields of the Apple Thermostat structs", () => {
+            const tlvOf = (name: string) => {
+                const model = Matter.clusters(Thermostat.id)?.attributes.find(attribute => attribute.name === name);
+                if (!(model instanceof AttributeModel)) throw new Error(`${name} is missing`);
+                return TlvOfModel(model);
+            };
+            const participation = tlvOf("ApplePresetParticipationList");
+            const state = tlvOf("AppleAdaptiveTemperatureState");
+            const entries = [{ presetHandle: new Uint8Array([1]), participationMode: 2, enabled: true }];
+
+            expect(participation.decode(participation.encode(entries))).to.deep.equal(entries);
+            expect(state.decode(state.encode({ field0: true, field1: 3 }))).to.deep.equal({ field0: true, field1: 3 });
         });
     });
 
@@ -96,6 +144,14 @@ describe("clusterExtension", () => {
             extendCluster(cluster, [], [VALID_COMMAND]);
 
             expect(extensionCommandsOf(cluster)).to.deep.equal(["VendorCommandValid"]);
+        });
+
+        it("adds the datatypes of an extension", () => {
+            const cluster = testCluster();
+
+            extendCluster(cluster, [], [], [VALID_DATATYPE]);
+
+            expect(cluster.datatypes.map(datatype => datatype.name)).to.deep.equal(["VendorEntryStruct"]);
         });
 
         it("rejects an unknown cluster", () => {
@@ -162,6 +218,29 @@ describe("clusterExtension", () => {
 
             expect(request.decode(request.encode({ mode: 3 }))).to.deep.equal({ mode: 3 });
             expect(response.decode(response.encode({ accepted: true }))).to.deep.equal({ accepted: true });
+        });
+
+        it("encodes and decodes an attribute that refers to an extension datatype", () => {
+            const cluster = testCluster();
+            extendCluster(
+                cluster,
+                [
+                    {
+                        id: 0x15340101,
+                        name: "VendorEntries",
+                        type: "list",
+                        children: [{ tag: "field", name: "entry", type: "VendorEntryStruct" }],
+                    },
+                ],
+                [],
+                [VALID_DATATYPE],
+            );
+            const model = cluster.attributes.find(attribute => attribute.name === "VendorEntries");
+            if (model === undefined) throw new Error("VendorEntries is missing");
+            const tlv = TlvOfModel(model);
+            const entries = [{ handle: new Uint8Array([7]), enabled: false }];
+
+            expect(tlv.decode(tlv.encode(entries))).to.deep.equal(entries);
         });
     });
 
@@ -384,6 +463,131 @@ describe("clusterExtension", () => {
             ).to.throw(SchemaImplementationError);
 
             expect(extensionCommandsOf(cluster)).to.deep.equal([]);
+        });
+
+        it("rejects a datatype name that the cluster already has", () => {
+            const cluster = testCluster();
+            cluster.children.push(new DatatypeModel({ name: "VendorEntryStruct", type: "struct" }));
+
+            expect(() => extendCluster(cluster, [], [], [VALID_DATATYPE])).to.throw(
+                SchemaImplementationError,
+                `Extension datatype "VendorEntryStruct" conflicts`,
+            );
+        });
+
+        it("rejects datatypes with the same name within one extension", () => {
+            expect(() => extendCluster(testCluster(), [], [], [VALID_DATATYPE, VALID_DATATYPE])).to.throw(
+                SchemaImplementationError,
+                `Extension datatype "VendorEntryStruct" conflicts`,
+            );
+        });
+
+        it("adds no attribute or datatype at all when a datatype is invalid", () => {
+            const cluster = testCluster();
+
+            expect(() => extendCluster(cluster, [VALID], [], [VALID_DATATYPE, VALID_DATATYPE])).to.throw(
+                SchemaImplementationError,
+            );
+
+            expect(extensionAttributesOf(cluster)).to.deep.equal([]);
+            expect(cluster.datatypes.map(datatype => datatype.name)).to.deep.equal([]);
+        });
+
+        it("rejects an attribute that defines a struct inline", () => {
+            const inline: ExtensionAttribute = {
+                ...VALID,
+                type: "list",
+                children: [{ tag: "field", name: "entry", type: "struct", children: VALID_DATATYPE.children }],
+            };
+
+            expect(() => extendCluster(testCluster(), [inline])).to.throw(
+                SchemaImplementationError,
+                `"entry" of extension element "VendorValid" defines a struct inline`,
+            );
+        });
+
+        it("rejects an attribute that is an inline struct without fields", () => {
+            expect(() => extendCluster(testCluster(), [{ ...VALID, type: "struct" }])).to.throw(
+                SchemaImplementationError,
+                `"VendorValid" of extension element "VendorValid" defines a struct inline`,
+            );
+        });
+
+        it("rejects a command field that defines a struct inline", () => {
+            const inline: ExtensionCommand = {
+                ...VALID_COMMAND,
+                children: [{ tag: "field", id: 0, name: "Entry", type: "struct", children: VALID_DATATYPE.children }],
+            };
+
+            expect(() => extendCluster(testCluster(), [], [inline])).to.throw(
+                SchemaImplementationError,
+                `"Entry" of extension element "VendorCommandValid" defines a struct inline`,
+            );
+        });
+
+        it("rejects an attribute type that is not a known datatype, and adds nothing", () => {
+            const cluster = testCluster();
+
+            expect(() =>
+                extendCluster(cluster, [{ ...VALID, type: "VendorEntryStrcut" }], [], [VALID_DATATYPE]),
+            ).to.throw(SchemaImplementationError, `Type "VendorEntryStrcut" of "VendorValid"`);
+
+            expect(extensionAttributesOf(cluster)).to.deep.equal([]);
+            expect(cluster.datatypes.map(datatype => datatype.name)).to.deep.equal([]);
+        });
+
+        it("rejects a datatype field type that is not a known datatype", () => {
+            const datatype: ExtensionDatatype = {
+                ...VALID_DATATYPE,
+                children: [{ tag: "field", id: 0, name: "Handle", type: "octstring", conformance: "M" }],
+            };
+
+            expect(() => extendCluster(testCluster(), [], [], [datatype])).to.throw(
+                SchemaImplementationError,
+                `Type "octstring" of "Handle" in extension element "VendorEntryStruct"`,
+            );
+        });
+
+        it("rejects a struct field without ID or with an ID in the global range", () => {
+            const withField = (field: object): ExtensionDatatype => ({
+                ...VALID_DATATYPE,
+                children: [{ tag: "field", name: "Handle", type: "octstr", conformance: "M", ...field }],
+            });
+
+            for (const datatype of [withField({}), withField({ id: 0xe0 })]) {
+                expect(() => extendCluster(testCluster(), [], [], [datatype])).to.throw(
+                    SchemaImplementationError,
+                    `Field "Handle" of extension datatype "VendorEntryStruct" must use an ID of 0x00 - 0xdf`,
+                );
+            }
+        });
+
+        it("rejects a global field ID in a datatype derived from another struct", () => {
+            const derived: ExtensionDatatype = {
+                name: "VendorDerivedStruct",
+                type: "VendorEntryStruct",
+                children: [{ tag: "field", id: 0xe5, name: "Extra", type: "bool", conformance: "M" }],
+            };
+
+            expect(() => extendCluster(testCluster(), [], [], [VALID_DATATYPE, derived])).to.throw(
+                SchemaImplementationError,
+                `Field "Extra" of extension datatype "VendorDerivedStruct" must use an ID of 0x00 - 0xdf`,
+            );
+        });
+
+        it("rejects a datatype without type", () => {
+            const { type: _type, ...untyped } = VALID_DATATYPE;
+
+            expect(() => extendCluster(testCluster(), [], [], [untyped])).to.throw(
+                SchemaImplementationError,
+                `Extension datatype "VendorEntryStruct" needs a type`,
+            );
+        });
+
+        it("rejects a datatype name of the global model", () => {
+            expect(() =>
+                extendCluster(testCluster(), [], [], [{ ...VALID_DATATYPE, name: "AtomicAttributeStatusStruct" }]),
+            ).to.throw(SchemaImplementationError, `Extension datatype "AtomicAttributeStatusStruct" conflicts`);
         });
 
         it("adds no attribute or command at all when a command is invalid", () => {
