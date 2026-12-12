@@ -20116,6 +20116,197 @@ export const clusters: Record<number, ClusterDescription> = {
         "commands": {},
         "features": {}
     },
+    "323615749": {
+        "id": 323615749,
+        "label": "AppleEnergyEfficiencyCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0000",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0001",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0002",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "3": {
+                "id": 3,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0003",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "4": {
+                "id": 4,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0004",
+                "type": "Optional[bool]",
+                "writable": false
+            },
+            "5": {
+                "id": 5,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0005",
+                "type": "Optional[Nullable[uint8]]",
+                "writable": false
+            },
+            "6": {
+                "id": 6,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0006",
+                "type": "Optional[bool]",
+                "writable": false
+            },
+            "7": {
+                "id": 7,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0007",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "8": {
+                "id": 8,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0008",
+                "type": "Optional[Nullable[uint8]]",
+                "writable": false
+            },
+            "9": {
+                "id": 9,
+                "cluster_id": 323615749,
+                "label": "AppleAttr0009",
+                "type": "Optional[Nullable[uint8]]",
+                "writable": false
+            },
+            "4096": {
+                "id": 4096,
+                "cluster_id": 323615749,
+                "label": "AppleAttr1000",
+                "type": "Optional[uint16]",
+                "writable": false
+            },
+            "4097": {
+                "id": 4097,
+                "cluster_id": 323615749,
+                "label": "AppleAttr1001",
+                "type": "Optional[uint16]",
+                "writable": false
+            },
+            "4098": {
+                "id": 4098,
+                "cluster_id": 323615749,
+                "label": "AppleAttr1002",
+                "type": "Optional[bool]",
+                "writable": false
+            },
+            "4099": {
+                "id": 4099,
+                "cluster_id": 323615749,
+                "label": "AppleAttr1003",
+                "type": "Optional[uint16]",
+                "writable": false
+            },
+            "4100": {
+                "id": 4100,
+                "cluster_id": 323615749,
+                "label": "AppleAttr1004",
+                "type": "Optional[uint16]",
+                "writable": false
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 323615749,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 323615749,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 323615749,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 323615749,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 323615749,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
+    "323615750": {
+        "id": 323615750,
+        "label": "AppleEnergyEfficiencyClientCluster",
+        "attributes": {
+            "65528": {
+                "id": 65528,
+                "cluster_id": 323615750,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 323615750,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 323615750,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 323615750,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 323615750,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
     "355793920": {
         "id": 355793920,
         "label": "WagoCluster",
