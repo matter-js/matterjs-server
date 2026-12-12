@@ -63,13 +63,12 @@ clusterExtension(
         {
             id: 0x1349000c,
             name: "AppleManualHoldState",
-            type: "epoch-s",
+            type: "uint8",
             access: "R V",
             quality: "X",
             default: null,
-            // Confirmed live on a tested thermostat: changing the setpoint in Apple Home set this to 2 in the same batch
-            // as the standard TemperatureSetpointHold (0x0023) turning on, so despite the epoch-s wire type this carries a
-            // small state value, not a timestamp.
+            // Confirmed live on a tested thermostat: 2 alongside TemperatureSetpointHold (0x0023) on, null once it ends;
+            // a timed hold's expiry is in the standard SetpointHoldExpiryTimestamp (0x0052), not here.
             details: "Null while following the schedule; observed as 2 while a manual hold is active.",
         },
         {
