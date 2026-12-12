@@ -116,7 +116,7 @@ Some vendors do not define an entirely new cluster but instead add manufacturer-
 | Extended cluster | Attribute IDs              | Vendor                 | Description                                              |
 |------------------|----------------------------|------------------------|----------------------------------------------------------|
 | Thermostat       | 0x13490002–0x13490013      | Apple (0x1349/4937)    | Apple Home Adaptive Temperature state and options        |
-| Window Covering  | 0x15340001–0x15340005      | WAGO (0x1534/5428)     | Travel times and blind type of the WAGO Home Blind Control |
+| Window Covering  | 0x15340001–0x15340005      | WAGO (0x1534/5428)     | Travel times, slat rotation time, manual mode and blind type of the WAGO Home Blind Control |
 
 Such extensions are defined in `src/extensions/` using the `clusterExtension()` helper, which adds the attributes to the standard cluster in the matter.js model. One file per extended cluster, named after that cluster, holds the attributes of all vendors, so that colliding attribute IDs or names are visible in one place:
 
@@ -142,7 +142,7 @@ Prefix attribute names with the vendor name to avoid collisions with standard at
 ### Apple Adaptive Temperature (Thermostat)
 
 Apple has not published these attributes. The definitions follow a community write-up, and the parts below were
-confirmed against a live Aqara Thermostat Hub W200 driven from Apple Home. Attributes still named or described as
+confirmed against a tested thermostat driven live from Apple Home. Attributes still named or described as
 unconfirmed in `src/extensions/thermostat.ts` are best guesses.
 
 | Apple Home setting                        | Attribute                                         | Observed values                                        |
