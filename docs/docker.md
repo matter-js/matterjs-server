@@ -56,8 +56,13 @@ docker run -d \
   --restart=unless-stopped \
   -v $(pwd)/data:/data \
   --network=host \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
   ghcr.io/matter-js/matterjs-server:stable
 ```
+
+The `--read-only`, `--cap-drop=ALL` and `--security-opt=no-new-privileges` flags are optional but recommended, see [Security Hardening](#security-hardening).
 
 > [!NOTE]
 > The container uses environment variables for configuration by default (`STORAGE_PATH=/data`). You can override any setting using environment variables or CLI arguments.
@@ -68,6 +73,43 @@ docker run -d \
 > `LISTEN_ADDRESS=127.0.0.1` to restrict the WebSocket port to localhost, setting
 > `PRIMARY_INTERFACE=eth0` to control which interface Matter uses, or placing a firewall or
 > authenticating reverse proxy in front of the server.
+
+### Security Hardening
+
+The image is built to run with minimal privileges:
+
+- It is based on [distroless](https://github.com/GoogleContainerTools/distroless) (`nodejs24-debian13`): there is no shell, package manager or npm inside, only Node.js, the server and `ping`.
+- It runs as the unprivileged user `node` (`1000:1000`).
+- It needs no capabilities and no writable root filesystem; it only writes to `/data`.
+
+Enforce this with the flags from the example above, which the CI integration tests also run with:
+
+| Flag                                 | Effect                                                        |
+| ------------------------------------ | ------------------------------------------------------------- |
+| `--read-only`                        | Root filesystem is read-only; only the `/data` volume is writable |
+| `--cap-drop=ALL`                     | No Linux capabilities                                         |
+| `--security-opt=no-new-privileges`   | No privilege gain through setuid binaries or file capabilities |
+
+Docker's default seccomp profile (and AppArmor/SELinux policy, where enabled) applies; do not run the container with `--privileged` or `seccomp=unconfined`. The provided [docker-compose.yml](../docker/matterjs-server/docker-compose.yml) sets the same options.
+
+On Kubernetes, the equivalent container `securityContext` is:
+
+```yaml
+securityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+  seccompProfile:
+    type: RuntimeDefault
+```
+
+The pod needs `hostNetwork: true` (or a network with working mDNS and IPv6 to the Matter devices) and, for [ping](#pinging-device-fails), possibly `net.ipv4.ping_group_range` in the pod's `securityContext.sysctls`.
+
+Because the image has no shell, `docker exec … sh` does not work. Inspect the data in the host directory mounted at `/data`, use `docker cp`, or attach a throwaway tools container, e.g. `docker run --rm -it --volumes-from matterjs-server busybox ls -l /data`.
 
 ### Command Line Options
 
@@ -310,7 +352,7 @@ For security reasons, by default the matter.js server is run as an unprivileged 
 
 #### D-Bus / BlueZ backend (recommended)
 
-Set `NOBLE_BINDINGS=dbus` (in addition to selecting the adapter) to make noble talk to the host's BlueZ daemon over D-Bus instead of opening a raw HCI socket. This keeps the container unprivileged: the only host resource it needs is the system D-Bus socket, mounted read-only.
+Set `NOBLE_BINDINGS=dbus` (in addition to selecting the adapter) to make noble talk to the host's BlueZ daemon over D-Bus instead of opening a raw HCI socket. This keeps the container unprivileged and works with all [hardening flags](#security-hardening): the only host resource it needs is the system D-Bus socket, mounted read-only at `/run/dbus` (the image points `DBUS_SYSTEM_BUS_ADDRESS` there).
 
 ```bash
 docker run -d \
@@ -319,6 +361,9 @@ docker run -d \
   -v $(pwd)/data:/data \
   -v /run/dbus:/run/dbus:ro \
   --network=host \
+  --read-only \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
   -e NOBLE_BINDINGS=dbus \
   -e BLUETOOTH_ADAPTER=0 \
   ghcr.io/matter-js/matterjs-server:stable
@@ -337,8 +382,9 @@ The default (`NOBLE_BINDINGS=hci`) opens the HCI socket directly, which requires
 1. Stop the docker container
 2. Use `chown -R 0:0 /path-to-data-volume`
 3. Run docker with the root user `docker run --user=0:0 …` (for compose: `user: 0:0`)
+4. If you use `--cap-drop=ALL`, add back the capability raw HCI sockets need: `--cap-add=NET_RAW` (for compose: `cap_add: [NET_RAW]`)
 
-However, be aware this workaround effectively disables container isolation. For this reason, the D-Bus backend above (or other means of device commissioning such as the Home Assistant app) are preferred.
+However, be aware this workaround weakens container isolation considerably. For this reason, the D-Bus backend above (or other means of device commissioning such as the Home Assistant app) are preferred.
 
 ### Battery devices (Sleepy End Devices) drop subscriptions every 15–30 min
 
@@ -346,13 +392,11 @@ This is almost always caused by a stateful firewall somewhere on the path — th
 
 ### Pinging device fails
 
-When pinging a Matter device (e.g. via the Home Assistant UI) the matter.js server uses the system `ping` or `ping6` command to send an ICMP echo request to the device and listen for its response.
+When pinging a Matter device (e.g. via the Home Assistant UI) the matter.js server runs the system `ping` command to send an ICMP echo request to each of the device's IP addresses. Ping is a diagnostic only; Matter communication does not depend on it.
 
-To allow this, modern Linux distributions use a sysctl `net.ipv4.ping_group_range` with a value of `0 2147483647`, meaning all user groups may send echo requests and responses (but _not_ any other ICMP packet, see below).
+The container user is unprivileged and the image grants no capabilities, so `ping` uses unprivileged ICMP sockets. The kernel only allows these for groups listed in the sysctl `net.ipv4.ping_group_range` (it covers IPv4 and IPv6). The container runs with group id 1000, which must be inside that range:
 
-If your host still has the old value of `1 0` (no pings allowed for anyone), it is recommended to either
+- **Host networking (`--network=host`)**: the host's value applies. Most current distributions set it to `0 2147483647` (all groups). If yours still has the old `1 0` (nobody), set it on the host, e.g. `sysctl -w net.ipv4.ping_group_range="0 2147483647"`, and persist it in `/etc/sysctl.d/`.
+- **Own network namespace (bridge, macvlan, ipvlan)**: Docker already sets `0 2147483647` for such containers. Other runtimes may not; set it per container with `--sysctl net.ipv4.ping_group_range="0 2147483647"` (Compose: `sysctls:`, Kubernetes: the pod's `securityContext.sysctls`).
 
-- update the value to include group id 1000, or to
-- grant the kernel capability `CAP_NET_RAW` instead: `docker run --cap-add NET_RAW` (for compose: `cap_add: NET_RAW`)
-
-Note that the latter is a broader permission: it could be exploited to craft malicious network packets of any form.
+Adding `CAP_NET_RAW` (`--cap-add NET_RAW`) does not help: Docker does not raise capabilities for a non-root container user.

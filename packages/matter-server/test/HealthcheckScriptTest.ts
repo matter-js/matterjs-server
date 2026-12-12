@@ -4,63 +4,187 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { spawnSync } from "node:child_process";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, Server } from "node:http";
+import { AddressInfo, ListenOptions } from "node:net";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseListenAddressList } from "../src/cli.js";
 
-const SCRIPT = resolve(import.meta.dirname, "../../../../../docker/matterjs-server/healthcheck.sh");
+const SCRIPT = resolve(import.meta.dirname, "../../../../../docker/matterjs-server/healthcheck.mjs");
 
-describe("docker healthcheck.sh", function () {
+type HealthTarget = { socketPath: string } | { host: string; port: number };
+
+interface HealthcheckModule {
+    healthTarget(env: Record<string, string | undefined>): HealthTarget;
+    probe(target: HealthTarget, timeoutMs?: number): Promise<boolean>;
+}
+
+function listen(server: Server, options: ListenOptions): Promise<void> {
+    return new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(options, () => resolve());
+    });
+}
+
+function close(server: Server): Promise<void> {
+    return new Promise(resolve => server.close(() => resolve()));
+}
+
+describe("docker healthcheck.mjs", function () {
     this.timeout(20_000);
-    let stubDir: string;
+    let healthcheck: HealthcheckModule;
+    let tempDir: string;
+    let statusCode: number;
+    let server: Server;
+    let port: number;
 
     before(async () => {
-        stubDir = await mkdtemp(join(tmpdir(), "hc-"));
-        const curl = join(stubDir, "curl");
-        await writeFile(curl, '#!/bin/sh\nfor arg; do printf "%s\\n" "$arg"; done\n');
-        await chmod(curl, 0o755);
+        healthcheck = (await import(pathToFileURL(SCRIPT).href)) as HealthcheckModule;
+        tempDir = await mkdtemp(join(tmpdir(), "hc-"));
+        server = createServer((req, res) => {
+            res.statusCode = req.url === "/health" ? statusCode : 404;
+            res.end();
+        });
+        await listen(server, { port: 0, host: "127.0.0.1" });
+        port = (server.address() as AddressInfo).port;
+    });
+
+    beforeEach(() => {
+        statusCode = 200;
     });
 
     after(async () => {
-        await rm(stubDir, { recursive: true, force: true });
+        await close(server);
+        await rm(tempDir, { recursive: true, force: true });
     });
 
-    function curlArgs(listenAddress: string): string[] {
-        const result = spawnSync("sh", [SCRIPT], {
-            env: { PATH: `${stubDir}:${process.env.PATH}`, LISTEN_ADDRESS: listenAddress, PORT: "5580" },
-            encoding: "utf8",
+    function target(listenAddress: string | undefined) {
+        return healthcheck.healthTarget({ LISTEN_ADDRESS: listenAddress, PORT: "5580" });
+    }
+
+    describe("target", () => {
+        it("probes the first address the server binds from LISTEN_ADDRESS", () => {
+            const cases = [
+                "127.0.0.1",
+                " ::1,127.0.0.1",
+                ",192.168.1.10",
+                "127.0.0.1 ,eth0",
+                "127.0.0.1\r\n",
+                "\r\n,::1",
+            ];
+            for (const value of cases) {
+                expect(target(value), JSON.stringify(value)).to.deep.equal({
+                    host: parseListenAddressList(value)[0],
+                    port: 5580,
+                });
+            }
         });
-        expect(result.status, result.stderr).to.equal(0);
-        return result.stdout.split("\n").slice(0, -1);
-    }
 
-    function probedUrl(listenAddress: string): string {
-        return curlArgs(listenAddress).at(-1) ?? "";
-    }
+        it("queries a unix socket path through the socket, keeping inner spaces", () => {
+            for (const value of ["/data/ws.sock", " /data/my ws.sock ,127.0.0.1", "/data/ws.sock\r\n"]) {
+                expect(target(value), JSON.stringify(value)).to.deep.equal({
+                    socketPath: parseListenAddressList(value)[0],
+                });
+            }
+        });
 
-    it("probes the first address the server binds from LISTEN_ADDRESS", () => {
-        const cases = ["127.0.0.1", " ::1,127.0.0.1", ",192.168.1.10", "127.0.0.1 ,eth0", "127.0.0.1\r\n", "\r\n,::1"];
-        for (const value of cases) {
-            const first = parseListenAddressList(value)[0];
-            const host = first.includes(":") ? `[${first}]` : first;
-            expect(probedUrl(value), JSON.stringify(value)).to.equal(`http://${host}:5580/health`);
-        }
+        it("falls back to localhost when LISTEN_ADDRESS holds no address", () => {
+            for (const value of [undefined, "", " , ", "\r\n"]) {
+                expect(target(value), JSON.stringify(value)).to.deep.equal({ host: "localhost", port: 5580 });
+            }
+        });
+
+        it("defaults the port to 5580", () => {
+            expect(healthcheck.healthTarget({})).to.deep.equal({ host: "localhost", port: 5580 });
+        });
     });
 
-    it("queries a unix socket path through the socket, keeping inner spaces", () => {
-        for (const value of ["/data/ws.sock", " /data/my ws.sock ,127.0.0.1", "/data/ws.sock\r\n"]) {
-            const socketPath = parseListenAddressList(value)[0];
-            const args = curlArgs(value);
-            expect(args[args.indexOf("--unix-socket") + 1], JSON.stringify(value)).to.equal(socketPath);
-            expect(args.at(-1)).to.equal("http://localhost/health");
-        }
+    describe("probe", () => {
+        it("succeeds on a 2xx response and fails on an error status", async () => {
+            const healthy = { host: "127.0.0.1", port };
+            expect(await healthcheck.probe(healthy)).to.be.true;
+            statusCode = 500;
+            expect(await healthcheck.probe(healthy)).to.be.false;
+        });
+
+        it("fails when nothing listens", async () => {
+            const closed = createServer();
+            await listen(closed, { port: 0, host: "127.0.0.1" });
+            const closedPort = (closed.address() as AddressInfo).port;
+            await close(closed);
+            expect(await healthcheck.probe({ host: "127.0.0.1", port: closedPort })).to.be.false;
+        });
+
+        it("fails when the server does not answer in time", async () => {
+            const silent = createServer(() => {});
+            await listen(silent, { port: 0, host: "127.0.0.1" });
+            const silentPort = (silent.address() as AddressInfo).port;
+            try {
+                expect(await healthcheck.probe({ host: "127.0.0.1", port: silentPort }, 200)).to.be.false;
+            } finally {
+                silent.closeAllConnections();
+                await close(silent);
+            }
+        });
+
+        it("queries a scoped IPv6 link-local address", async function () {
+            const scoped = Object.entries(networkInterfaces())
+                .flatMap(([name, addresses]) =>
+                    (addresses ?? []).filter(a => a.family === "IPv6" && a.scopeid).map(a => `${a.address}%${name}`),
+                )
+                .at(0);
+            if (scoped === undefined) this.skip();
+            const scopedServer = createServer((_req, res) => res.end());
+            await listen(scopedServer, { port: 0, host: scoped });
+            try {
+                const scopedPort = (scopedServer.address() as AddressInfo).port;
+                expect(await healthcheck.probe({ host: scoped, port: scopedPort })).to.be.true;
+            } finally {
+                await close(scopedServer);
+            }
+        });
+
+        it("fails instead of throwing on an unusable host", async () => {
+            expect(await healthcheck.probe({ host: "not a host", port })).to.be.false;
+        });
+
+        it("queries a unix socket", async () => {
+            const socketPath = join(tempDir, "ws.sock");
+            const socketServer = createServer((_req, res) => res.end());
+            await listen(socketServer, { path: socketPath });
+            try {
+                expect(await healthcheck.probe({ socketPath })).to.be.true;
+            } finally {
+                await close(socketServer);
+            }
+        });
     });
 
-    it("falls back to localhost when LISTEN_ADDRESS holds no address", () => {
-        for (const value of ["", " , ", "\r\n"]) {
-            expect(probedUrl(value), JSON.stringify(value)).to.equal("http://localhost:5580/health");
+    describe("script", () => {
+        // Async: the test server runs on this process's event loop.
+        function run(env: Record<string, string>): Promise<{ status: number | null; stderr: string }> {
+            return new Promise((resolve, reject) => {
+                const child = spawn(process.execPath, [SCRIPT], { env, stdio: ["ignore", "ignore", "pipe"] });
+                let stderr = "";
+                child.stderr.on("data", chunk => (stderr += chunk));
+                child.on("error", reject);
+                child.on("close", status => resolve({ status, stderr }));
+            });
         }
+
+        it("exits 0 when the server is healthy", async () => {
+            const result = await run({ LISTEN_ADDRESS: "127.0.0.1", PORT: `${port}` });
+            expect(result.status, result.stderr).to.equal(0);
+        });
+
+        it("exits 1 and names the target when the server is unhealthy", async () => {
+            statusCode = 503;
+            const result = await run({ LISTEN_ADDRESS: "127.0.0.1", PORT: `${port}` });
+            expect(result.status).to.equal(1);
+            expect(result.stderr).to.contain(`http://127.0.0.1:${port}/health: HTTP 503`);
+        });
     });
 });

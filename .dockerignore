@@ -1,2 +1,17 @@
 # matter.js checkout and evidence of npm run cert
 .cert/
+
+# Build context of Dockerfile.dev is the repo root; it installs and builds itself
+.git/
+**/node_modules/
+**/build/
+**/dist/
+**/*.tsbuildinfo
+**/.venv/
+**/__pycache__/
+.claude/
+.idea/
+.vscode/
+.env*
+data/
+docs/plans/
