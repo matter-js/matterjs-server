@@ -293,9 +293,18 @@ export function planBitRateFloor(plan: VideoPlan, resolution: Resolution): numbe
     return bitRateFloor(plan.bitRatePoints, resolution, plan.envelope.maxBitRate) ?? plan.envelope.minBitRate;
 }
 
-/** `limit` is the ceiling in force after every narrowing (sensor, offer or caller). */
+/** The largest frame size and frame rate a video window may ask for. */
+export interface VideoCeiling {
+    readonly maxResolution: Resolution;
+    readonly maxFrameRate: number;
+}
+
+/**
+ * `beforeOffer` is the ceiling before the offer's decode limits; set only when those limits lower the plan's
+ * envelope below it. `limit` is the ceiling in force after every narrowing (sensor, offer or caller).
+ */
 export type VideoSelection =
-    | { readonly plan: VideoPlan }
+    | { readonly plan: VideoPlan; readonly beforeOffer?: VideoCeiling }
     | {
           readonly unsatisfiable: "bounds";
           readonly field: "min_resolution" | "min_frame_rate" | "min_bit_rate";
@@ -403,7 +412,17 @@ export function computeVideoEnvelope(args: VideoEnvelopeArgs): VideoSelection {
         keyFrameInterval: KEY_FRAME_INTERVAL_MS,
     };
     const frameRateFloor = hints?.minFrameRate ?? Math.min(1, maxFrameRate);
+    const beforeOffer: VideoCeiling = {
+        maxResolution:
+            hints?.maxResolution === undefined
+                ? capabilities.sensor
+                : clampDown(capabilities.sensor, hints.maxResolution),
+        maxFrameRate: frameRateCeiling,
+    };
+    const offerNarrowed =
+        !fitsUnder(beforeOffer.maxResolution, maxResolution) || beforeOffer.maxFrameRate > maxFrameRate;
     return {
+        ...(offerNarrowed ? { beforeOffer } : {}),
         plan: {
             envelope,
             frameRateFloor,

@@ -180,6 +180,73 @@ describe("streamPolicy", () => {
             expect(envelope.maxResolution).to.deep.equal({ width: 1280, height: 720 });
         });
 
+        describe("the ceiling before the offer's limits", () => {
+            const SENSOR_4K = { ...CAPABILITIES, sensor: { width: 3840, height: 2160 }, maxFrameRate: 20 };
+
+            const SENSOR_60_FPS = { ...CAPABILITIES, maxFrameRate: 60 };
+
+            function beforeOffer(args: Omit<VideoEnvelopeArgs, "overlays">) {
+                const selection = videoSelection(args);
+                if ("unsatisfiable" in selection) throw new Error(`unsatisfiable: ${selection.field}`);
+                return selection.beforeOffer;
+            }
+
+            it("states the camera's ceiling when H.264 level 3.1 lowers the frame size", () => {
+                const args = {
+                    capabilities: SENSOR_4K,
+                    limits: videoCodecLimits(parseSdpVideoConstraints(OFFER_H264_LEVEL_3_1_ONLY), H264),
+                    hints: undefined,
+                };
+                expect(beforeOffer(args)).to.deep.equal({
+                    maxResolution: { width: 3840, height: 2160 },
+                    maxFrameRate: 20,
+                });
+                const envelope = videoEnvelope(args);
+                expect(envelope.maxResolution).to.deep.equal({ width: 1280, height: 720 });
+                expect(envelope.maxFrameRate).to.equal(20);
+            });
+
+            it("is absent when only the default frame rate cap is below the offer's frame rate", () => {
+                expect(
+                    beforeOffer({
+                        capabilities: SENSOR_60_FPS,
+                        limits: { codec: H264, maxFrameRate: 40 },
+                        hints: undefined,
+                    }),
+                ).to.equal(undefined);
+            });
+
+            it("states the default frame rate cap when the offer's frame rate is below it", () => {
+                expect(
+                    beforeOffer({
+                        capabilities: SENSOR_60_FPS,
+                        limits: { codec: H264, maxFrameRate: 25 },
+                        hints: undefined,
+                    }),
+                ).to.deep.equal({ maxResolution: { width: 2560, height: 1440 }, maxFrameRate: 30 });
+            });
+
+            it("states the caller's ceiling when only the offer's frame rate is lower", () => {
+                expect(
+                    beforeOffer({
+                        capabilities: SENSOR_4K,
+                        limits: { codec: H264, maxFrameRate: 10 },
+                        hints: { maxResolution: { width: 1920, height: 1080 } },
+                    }),
+                ).to.deep.equal({ maxResolution: { width: 1920, height: 1080 }, maxFrameRate: 20 });
+            });
+
+            it("is absent when the caller's ceiling is already within the offer's limits", () => {
+                expect(
+                    beforeOffer({
+                        capabilities: SENSOR_4K,
+                        limits: videoCodecLimits(parseSdpVideoConstraints(OFFER_H264_LEVEL_3_1_ONLY), H264),
+                        hints: { maxResolution: { width: 1280, height: 720 } },
+                    }),
+                ).to.equal(undefined);
+            });
+        });
+
         describe("the coded frame against the offer's limits", () => {
             const SENSOR_4_3 = { ...CAPABILITIES, sensor: { width: 2560, height: 1920 } };
             const SENSOR_1080P = { ...CAPABILITIES, sensor: { width: 1920, height: 1080 } };
