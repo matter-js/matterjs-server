@@ -36,6 +36,8 @@ import type { VideoHints } from "../src/camera/streamPolicy.js";
 import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
 import { DEVICE_CLEANUP_BUDGET_MS } from "../src/util/deviceCleanupBudget.js";
 import { NO_OVERLAYS, cameraFeatures } from "./cameraFixtures.js";
+import { captureLogs } from "./support/LogCapture.js";
+import type { LogCapture } from "./support/LogCapture.js";
 
 /** ResolvedStream.envelope is a union; a result from resolveVideoStream is always the video shape. */
 function requireVideoEnvelope(envelope: VideoEnvelope | AudioEnvelope): VideoEnvelope {
@@ -547,6 +549,39 @@ describe("CameraStreamManager", () => {
             expect(resolved.streamId).to.equal(9);
             expect(resolved.provenance).to.equal("allocated");
             expect(invokes.map(invoke => invoke.command)).to.deep.equal(["videoStreamAllocate"]);
+        });
+
+        describe("the offer's decode limits", () => {
+            let logs: LogCapture;
+            beforeEach(() => {
+                logs = captureLogs("CameraStreamManager", /decode limits/);
+            });
+            afterEach(() => logs.stop());
+
+            it("logs how the offer lowers the video window", async () => {
+                const { manager } = managerWith(withStreams([]), async () => ({ videoStreamId: 9 }));
+                await manager.resolveVideoStream({
+                    nodeId: NODE,
+                    endpointId: ENDPOINT,
+                    streamUsage: LIVE_VIEW,
+                    limits: { codec: H265, maxPixels: 1280 * 720 },
+                });
+                expect(logs.lines).to.have.length(1);
+                expect(logs.lines[0]).to.contain(
+                    "the offer's H265 decode limits (frame size 921600 px) lower the video ceiling from 2560x1440 at 30 fps to 1280x720 at 30 fps",
+                );
+            });
+
+            it("logs nothing when the offer allows the full window", async () => {
+                const { manager } = managerWith(withStreams([]), async () => ({ videoStreamId: 9 }));
+                await manager.resolveVideoStream({
+                    nodeId: NODE,
+                    endpointId: ENDPOINT,
+                    streamUsage: LIVE_VIEW,
+                    limits: { codec: H265, maxPixels: 2560 * 1440 },
+                });
+                expect(logs.lines).to.deep.equal([]);
+            });
         });
 
         it("records a newly allocated stream as owned by the server", async () => {
