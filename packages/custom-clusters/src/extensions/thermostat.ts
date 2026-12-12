@@ -15,8 +15,8 @@ import { clusterExtension } from "./extension.js";
  * by HomeKit-bridged thermostats (for example via home-assistant-matter-hub). Apple has not published these
  * attributes; names and the "inferred"/"unobserved" notes below follow a community reverse-engineering write-up,
  * not a specification, so treat anything marked that way as a best guess rather than a documented contract. A few
- * names were since confirmed by watching an Aqara Thermostat Hub W200 live while driving it from Apple Home; those
- * have an attribute-level comment saying so.
+ * names were since confirmed by watching a tested thermostat live while driving it from Apple Home; those have an
+ * attribute-level comment saying so.
  */
 clusterExtension(
     Thermostat.id,
@@ -67,8 +67,8 @@ clusterExtension(
             access: "R V",
             quality: "X",
             default: null,
-            // Confirmed live on an Aqara W200: changing the setpoint in Apple Home set this to 2 in the same batch as
-            // the standard TemperatureSetpointHold (0x0023) turning on, so despite the epoch-s wire type this carries a
+            // Confirmed live on a tested thermostat: changing the setpoint in Apple Home set this to 2 in the same batch
+            // as the standard TemperatureSetpointHold (0x0023) turning on, so despite the epoch-s wire type this carries a
             // small state value, not a timestamp.
             details: "Null while following the schedule; observed as 2 while a manual hold is active.",
         },
