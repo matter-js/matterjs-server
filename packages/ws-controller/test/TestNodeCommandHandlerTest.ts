@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { createNodeDump } from "@matter-server/ws-client";
 import { AttributeId, ClusterId, EndpointNumber, NodeId } from "@matter/main";
 import { TestNodeCommandHandler } from "../src/controller/TestNodeCommandHandler.js";
 
@@ -49,6 +50,37 @@ describe("TestNodeCommandHandler", () => {
             const node = await importOne(undefined);
 
             expect(node.endpoint_parents).to.equal(undefined);
+        });
+
+        it("imports a createNodeDump output as a test node with a new node id", async function () {
+            const exported = {
+                node_id: 0x1an,
+                date_commissioned: "2026-01-01T00:00:00",
+                last_interview: "2026-01-02T00:00:00",
+                interview_version: 6,
+                available: true,
+                is_bridge: true,
+                attributes: { "0/40/3": "Light", "1/1029/0": 18446744073709551615n, "2/29/3": [] },
+                attribute_subscriptions: [] as const,
+                matter_version: "1.4.0",
+                endpoint_parents: { 1: 0, 2: 1 },
+            };
+            const handler = new TestNodeCommandHandler();
+
+            const [nodeId] = handler.importTestNodes(createNodeDump(exported));
+            const node = await handler.getNodeDetails(NodeId(nodeId));
+
+            expect(node).to.deep.equal({
+                node_id: BigInt(nodeId),
+                date_commissioned: exported.date_commissioned,
+                last_interview: exported.last_interview,
+                interview_version: exported.interview_version,
+                available: exported.available,
+                is_bridge: exported.is_bridge,
+                attributes: exported.attributes,
+                attribute_subscriptions: [],
+                endpoint_parents: exported.endpoint_parents,
+            });
         });
     });
 

@@ -284,6 +284,8 @@ import {
     // Utilities
     toBigIntAwareJson,
     parseBigIntAwareJson,
+    createNodeDump, // a node as the diagnostics dump import_test_node reads, identifying attributes redacted
+    REDACTED, // the value createNodeDump writes for a redacted attribute
 
     // WebSocket types
     WebSocketLike,

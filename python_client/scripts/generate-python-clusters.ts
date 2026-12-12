@@ -376,6 +376,16 @@ function typeNameOf(model: ValueModel): string | undefined {
 }
 
 /**
+ * A struct needs a named datatype to get a Python class. An inline struct would resolve to the empty
+ * `Globals.Structs.struct`, and the client would decode every value of it to an empty object.
+ */
+function assertNoInlineStruct(model: ValueModel) {
+    if (model.tag !== "datatype" && typeNameOf(model) === "struct" && model.children.length > 0) {
+        throw new Error(`${model.path} defines a struct inline; declare it as a named datatype instead`);
+    }
+}
+
+/**
  * Resolve a Matter.js ValueModel to its Python type, taking into account
  * nullable/optional qualifiers, lists, enums, structs, etc.
  */
@@ -384,6 +394,7 @@ function resolvePythonType(
     clusterName: string,
     knownDatatypes: Map<string, { metatype: string; clusterName: string }>,
 ): PythonType {
+    assertNoInlineStruct(model);
     const type = typeNameOf(model);
     const metatype = model.effectiveMetatype;
     const isNullable = model.effectiveQuality?.nullable === true;
@@ -396,6 +407,7 @@ function resolvePythonType(
         const entryModel = model.listEntry;
         let entryType = "uint";
         if (entryModel) {
+            assertNoInlineStruct(entryModel);
             // Resolve the base scalar type directly for list entries.
             // CHIP SDK does NOT wrap list element types in Optional/Nullable.
             const entryScalarType = typeNameOf(entryModel);
@@ -1929,26 +1941,18 @@ function main(): void {
 
     console.log(`Generating ${clusters.length} cluster files...`);
     for (const cluster of clusters) {
-        try {
-            const result = generateClusterFile(cluster, datatypeRegistry);
-            results.push(result);
-            writeFileSync(join(objectsDir, result.fileName), result.content);
-        } catch (e) {
-            console.error(`Error generating ${cluster.name}:`, e);
-        }
+        const result = generateClusterFile(cluster, datatypeRegistry);
+        results.push(result);
+        writeFileSync(join(objectsDir, result.fileName), result.content);
     }
 
     const definitionsClusters = Matter.clusters.filter(isDefinitionsCluster);
     if (definitionsClusters.length > 0) {
         console.log(`Generating ${definitionsClusters.length} definitions cluster file(s)...`);
         for (const cluster of definitionsClusters) {
-            try {
-                const result = generateDefinitionsClusterFile(cluster, datatypeRegistry);
-                results.push(result);
-                writeFileSync(join(objectsDir, result.fileName), result.content);
-            } catch (e) {
-                console.error(`Error generating ${cluster.name}:`, e);
-            }
+            const result = generateDefinitionsClusterFile(cluster, datatypeRegistry);
+            results.push(result);
+            writeFileSync(join(objectsDir, result.fileName), result.content);
         }
     }
 

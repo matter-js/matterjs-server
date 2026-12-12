@@ -37,7 +37,7 @@
         "@material/web": "^2.5.0",
         "@matter-server/custom-clusters": "*",
         "@matter-server/ws-client": "*",
-        "@matter/main": "0.18.2-alpha.0-20261204-cadd436a9",
+        "@matter/main": "0.18.2-alpha.0-20261212-612c71938",
         "@mdi/js": "^7.4.47",
         "@rollup/plugin-babel": "^7.2.0",
         "@rollup/plugin-commonjs": "^29.0.3",

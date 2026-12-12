@@ -83,7 +83,7 @@ import {
     usageRank,
     videoCallerBounds,
 } from "./streamPolicy.js";
-import type { AudioHints, RateDistortionPoint, TrackRequest, VideoHints } from "./streamPolicy.js";
+import type { AudioHints, RateDistortionPoint, TrackRequest, VideoCeiling, VideoHints } from "./streamPolicy.js";
 import { firstVideoWindow, MAX_VIDEO_ASKS, VideoWindowSearch } from "./videoWindowSearch.js";
 import type { VideoRefusal } from "./videoWindowSearch.js";
 import {
@@ -294,6 +294,19 @@ function refusalText(refusal: MediaRefusal, kind: "video" | "audio"): string {
         default:
             return `states a=${refusal.direction} on the ${kind} section`;
     }
+}
+
+function videoCeilingText(ceiling: VideoCeiling): string {
+    return `${ceiling.maxResolution.width}x${ceiling.maxResolution.height} at ${ceiling.maxFrameRate} fps`;
+}
+
+/** Frame size and pixel rate count the coded frame (each side rounded up to the codec's block size). */
+function decodeLimitsText(limits: SelectedVideoCodecLimits): string {
+    const parts = new Array<string>();
+    if (limits.maxPixels !== undefined) parts.push(`frame size ${limits.maxPixels} px`);
+    if (limits.maxPixelsPerSecond !== undefined) parts.push(`pixel rate ${limits.maxPixelsPerSecond} px/s`);
+    if (limits.maxFrameRate !== undefined) parts.push(`frame rate ${limits.maxFrameRate} fps`);
+    return parts.join(", ");
 }
 
 function occupyingStream(kind: StreamKind, streamId: number, referenceCount: number): CameraOccupyingStreamDetail {
@@ -1158,6 +1171,11 @@ export class CameraStreamManager {
                 requested: [videoCodecName(codec)],
                 bound: { field: selection.field, requested: selection.requested, limit: selection.limit },
             });
+        }
+        if (selection.beforeOffer !== undefined) {
+            logger.info(
+                `Node ${nodeId} endpoint ${endpointId}: the offer's ${videoCodecName(codec)} decode limits (${decodeLimitsText(args.limits)}) lower the video ceiling from ${videoCeilingText(selection.beforeOffer)} to ${videoCeilingText(selection.plan.envelope)}`,
+            );
         }
         // Ladder-local copies; freeing updates these, never `state`. Unreported snapshot streams count
         // because the report lags a `camera_snapshot` followed by `camera_start_stream`.

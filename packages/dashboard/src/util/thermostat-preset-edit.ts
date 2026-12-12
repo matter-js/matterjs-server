@@ -25,23 +25,29 @@ const PRESET_TYPE_SUPPORTS_NAMES = 0x2;
 /** PresetScenarioEnum UserDefined (§4.3.10.17): a preset of this scenario must carry a Name. */
 const PRESET_SCENARIO_USER_DEFINED = 254;
 
-/** First server schema with `write_atomic_attribute`; older servers cannot write presets for the dashboard. */
-export const PRESET_WRITE_MIN_SCHEMA = 15;
+/** First server schema with `write_atomic_attribute`; older servers cannot write presets or schedules. */
+export const THERMOSTAT_WRITE_MIN_SCHEMA = 15;
 
 /**
- * How often a preset write is tried. A DATA_VERSION_MISMATCH mostly comes from another attribute of the cluster, such as
- * the measured temperature, so the next read usually succeeds.
+ * How often an atomic list write is tried. A DATA_VERSION_MISMATCH mostly comes from another attribute of the cluster,
+ * such as the measured temperature, so the next read usually succeeds.
  */
-const PRESET_WRITE_ATTEMPTS = 2;
+const ATOMIC_WRITE_ATTEMPTS = 2;
 
-/** What a failed preset write means for the user, for the statuses that point at a change made elsewhere. */
 const DATA_VERSION_MISMATCH = 0x92;
 
-const PRESET_WRITE_HINTS: Record<number, string> = {
-    [DATA_VERSION_MISMATCH]: "the thermostat changed since its presets were read, try again",
-    0x9c: "another change of the presets is still running, try again",
-    0xcb: "the thermostat ended or refused the edit, try again",
-};
+/** What a failed atomic write means for the user, for the statuses that point at a change made elsewhere. */
+function atomicWriteHint(status: number, noun: string): string | undefined {
+    switch (status) {
+        case DATA_VERSION_MISMATCH:
+            return `the thermostat changed since its ${noun} were read, try again`;
+        case 0x9c:
+            return `another change of the ${noun} is still running, try again`;
+        case 0xcb:
+            return "the thermostat ended or refused the edit, try again";
+    }
+    return undefined;
+}
 
 export interface ThermostatPresetType {
     scenario: number;
@@ -135,9 +141,14 @@ export function presetNameConflict(
         : `Another preset of this scenario is already named "${name}"`;
 }
 
-/** Whether a schedule transition refers to the preset; the device refuses to remove such a preset (§4.3.11.50). */
+/**
+ * Whether a schedule refers to the preset, as its default preset or from a transition; the device refuses to remove
+ * such a preset (§4.3.11.50 names transitions, the CHIP SDK and matter.js also check the schedule's PresetHandle).
+ */
 export function isPresetUsedBySchedule(schedules: ThermostatSchedule[], presetHandle: string): boolean {
-    return schedules.some(s => s.transitions.some(t => t.presetHandle === presetHandle));
+    return schedules.some(
+        s => s.presetHandle === presetHandle || s.transitions.some(t => t.presetHandle === presetHandle),
+    );
 }
 
 /**
@@ -170,13 +181,8 @@ export function formatSetpointInput(centidegrees: number | null): string {
 /**
  * Replaces the device's Presets list with the list `buildNext` derives from the device's current one. The result is
  * the full intended list, not a diff: per §4.3.11.50 a handle missing from it is a removal (rejected if that preset is
- * built-in, active or used by a schedule transition) and `presetHandle: null` is an addition.
- *
- * Presets may only be written inside an atomic write (§7.15.3), which `write_atomic_attribute` runs on the server. The
- * current list is read from the device just before, with the cluster's data version. The write carries that version,
- * so the device refuses it when anything in the cluster changed since the read (status 146) instead of overwriting a
- * change made elsewhere; the read and the write are then tried once more. The committed list arrives with the next
- * report. Needs {@link PRESET_WRITE_MIN_SCHEMA}.
+ * built-in, active or used by a schedule transition) and `presetHandle: null` is an addition. See
+ * {@link writeThermostatAtomicList} for how the write is made.
  */
 export async function writeThermostatPresets(
     client: MatterClient,
@@ -184,29 +190,48 @@ export async function writeThermostatPresets(
     endpoint: number,
     buildNext: (current: ThermostatPreset[]) => ThermostatPresetEdit[],
 ): Promise<void> {
-    const path = presetsPath(endpoint);
+    await writeThermostatAtomicList(client, nodeId, endpoint, ATTR_PRESETS, "presets", decodePresets, current =>
+        buildNext(current).map(toPresetStruct),
+    );
+}
+
+/**
+ * Writes a Thermostat list attribute with the Atomic quality (Presets, Schedules), which may only be written inside an
+ * atomic write (§7.15.3) that `write_atomic_attribute` runs on the server. The current list is read from the device
+ * just before, with the cluster's data version. The write carries that version, so the device refuses it when anything
+ * in the cluster changed since the read (status 146) instead of overwriting a change made elsewhere; the read and the
+ * write are then tried once more. The committed list arrives with the next report. Needs
+ * {@link THERMOSTAT_WRITE_MIN_SCHEMA}.
+ */
+export async function writeThermostatAtomicList<T>(
+    client: MatterClient,
+    nodeId: number | bigint,
+    endpoint: number,
+    attributeId: number,
+    noun: string,
+    decode: (raw: unknown) => T[] | undefined,
+    buildNext: (current: T[]) => unknown[],
+): Promise<void> {
+    const path = `${endpoint}/${THERMOSTAT_CLUSTER_ID}/${attributeId}`;
+    const failure = `Writing ${noun} failed`;
     let results: Array<{ Status: number }>;
     let attempt = 0;
     do {
         attempt++;
         const report = await client.read({ node_id: nodeId, attribute_paths: [path] });
-        const current = decodePresets(report.attributes[path]);
+        const current = decode(report.attributes[path]);
         const dataVersion = report.data_versions?.[`${endpoint}/${THERMOSTAT_CLUSTER_ID}`];
         if (current === undefined || dataVersion === undefined) {
-            throw new Error("The device did not report its presets");
+            throw new Error(`The device did not report its ${noun}`);
         }
-        results = await client.writeAtomicAttribute(nodeId, path, buildNext(current).map(toPresetStruct), dataVersion);
-    } while (results[0]?.Status === DATA_VERSION_MISMATCH && attempt < PRESET_WRITE_ATTEMPTS);
+        results = await client.writeAtomicAttribute(nodeId, path, buildNext(current), dataVersion);
+    } while (results[0]?.Status === DATA_VERSION_MISMATCH && attempt < ATOMIC_WRITE_ATTEMPTS);
     const status = results[0]?.Status;
-    const hint = status === undefined ? undefined : PRESET_WRITE_HINTS[status];
+    const hint = status === undefined ? undefined : atomicWriteHint(status, noun);
     if (status !== undefined && hint !== undefined) {
-        throw new Error(`Writing presets failed: ${hint} (${getMatterStatusName(status)}, ${status})`);
+        throw new Error(`${failure}: ${hint} (${getMatterStatusName(status)}, ${status})`);
     }
-    requireAttributeWriteSuccess(results, "Writing presets failed");
-}
-
-function presetsPath(endpoint: number): string {
-    return `${endpoint}/${THERMOSTAT_CLUSTER_ID}/${ATTR_PRESETS}`;
+    requireAttributeWriteSuccess(results, failure);
 }
 
 /** Sets the thermostat's active preset (SetActivePresetRequest, §4.3.12.3); `presetHandle: null` clears it. */

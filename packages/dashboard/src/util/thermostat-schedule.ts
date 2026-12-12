@@ -15,14 +15,14 @@ export const THERMOSTAT_CLUSTER_ID = 513; // 0x0201
 const ATTR_ACTIVE_PRESET_HANDLE = 0x4e;
 const ATTR_ACTIVE_SCHEDULE_HANDLE = 0x4f;
 const ATTR_PRESETS = 0x50;
-const ATTR_SCHEDULES = 0x51;
+export const ATTR_SCHEDULES = 0x51;
 const ATTR_FEATURE_MAP = 0xfffc;
 
 /** Days in display order (Mon..Sun) mapped to their ScheduleDayOfWeekBitmap bit (Sunday=0 .. Saturday=6). */
-const DAY_BIT = [1, 2, 3, 4, 5, 6, 0];
+export const DAY_BIT = [1, 2, 3, 4, 5, 6, 0];
 export const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const SYSTEM_MODE_LABELS: Record<number, string> = {
+export const SYSTEM_MODE_LABELS: Record<number, string> = {
     0: "Off",
     1: "Auto",
     3: "Cool",
@@ -175,7 +175,11 @@ export function readActivePresetHandle(node: MatterNode, endpoint: number): stri
 
 /** Decoded Schedules, or undefined when the attribute is not in the node's attribute cache. */
 export function readSchedules(node: MatterNode, endpoint: number): ThermostatSchedule[] | undefined {
-    const raw = readThermostatAttribute(node, endpoint, ATTR_SCHEDULES);
+    return decodeSchedules(readThermostatAttribute(node, endpoint, ATTR_SCHEDULES));
+}
+
+/** Decodes a tag-keyed Schedules attribute value; undefined when it is not a list. */
+export function decodeSchedules(raw: unknown): ThermostatSchedule[] | undefined {
     if (!Array.isArray(raw)) return undefined;
     return raw.map(decodeSchedule).filter((s): s is ThermostatSchedule => s !== null);
 }
@@ -376,11 +380,17 @@ function decodeHandleBytes(base64: string): Uint8Array {
     return bytes;
 }
 
-/** Short hex label for a base64-encoded schedule/preset handle (e.g. a single-byte handle -> "0x01"). */
+/**
+ * Short label for a base64-encoded schedule/preset handle: printable ASCII of two bytes or more as text
+ * (e.g. "hotwater"), anything else as hex (e.g. a single-byte handle -> "0x01").
+ */
 export function formatHandleShort(handle: string | null): string {
     if (!handle) return "";
     try {
         const bytes = decodeHandleBytes(handle);
+        if (bytes.length >= 2 && bytes.every(b => b >= 0x20 && b <= 0x7e)) {
+            return String.fromCharCode(...bytes);
+        }
         return `0x${Array.from(bytes)
             .map(b => b.toString(16).padStart(2, "0"))
             .join("")

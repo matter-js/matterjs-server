@@ -40,9 +40,23 @@ import {
     type ThermostatPresetEdit,
     type ThermostatPresetType,
     toPresetEdit,
-    PRESET_WRITE_MIN_SCHEMA,
+    THERMOSTAT_WRITE_MIN_SCHEMA,
     writeThermostatPresets,
 } from "../../../util/thermostat-preset-edit.js";
+import {
+    applyScheduleDraft,
+    availableScheduleTypes,
+    draftToSchedule,
+    newScheduleDraft,
+    readScheduleLimits,
+    readScheduleTypes,
+    type ScheduleDraft,
+    scheduleRemoveBlockedReason,
+    setActiveSchedule,
+    toScheduleDraft,
+    validateScheduleDraft,
+    writeThermostatSchedules,
+} from "../../../util/thermostat-schedule-edit.js";
 import {
     buildDaySegments,
     compareTransitionsForDisplay,
@@ -68,6 +82,7 @@ import {
     setpointColorMixPercent,
     THERMOSTAT_CLUSTER_ID,
     type ThermostatPreset,
+    type ThermostatSchedule,
 } from "../../../util/thermostat-schedule.js";
 import {
     clampExpirationMinutes,
@@ -83,6 +98,7 @@ import {
 import { formatEpochTime } from "../../../util/time.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
+import { renderScheduleEditor, scheduleEditorStyles } from "./thermostat-schedule-editor.js";
 
 const HOUR_TICKS = [0, 4, 8, 12, 16, 20, 24];
 
@@ -97,6 +113,8 @@ class ThermostatClusterCommands extends BaseClusterCommands {
     @state() private _selectedHandle: string | null = null;
     @state() private _colorMode: ScheduleColorMode = "heat";
     private _scheduleContext?: string;
+
+    @state() private _scheduleDraft: ScheduleDraft | null = null;
 
     @state() private _addPresetHandle: string | null = null;
     @state() private _addExpirationMinutes = DEFAULT_EXPIRATION_MINUTES;
@@ -121,6 +139,8 @@ class ThermostatClusterCommands extends BaseClusterCommands {
     @state() private _removeOperations: Record<number, number> = {};
     @state() private _presetWriteOperation: number | null = null;
     @state() private _activateOperation: number | null = null;
+    @state() private _scheduleWriteOperation: number | null = null;
+    @state() private _activateScheduleOperation: number | null = null;
     private _operationCounter = 0;
 
     override willUpdate(changedProperties: Map<string, unknown>) {
@@ -143,6 +163,9 @@ class ThermostatClusterCommands extends BaseClusterCommands {
             this._newPresetCooling = "";
             this._presetWriteOperation = null;
             this._activateOperation = null;
+            this._scheduleDraft = null;
+            this._scheduleWriteOperation = null;
+            this._activateScheduleOperation = null;
         }
         this._scheduleContext = context;
     }
@@ -161,22 +184,14 @@ class ThermostatClusterCommands extends BaseClusterCommands {
         const schedules = readSchedules(this.node, this.endpoint);
         const activeHandle = readActiveScheduleHandle(this.node, this.endpoint);
         const presets = readPresets(this.node, this.endpoint) ?? [];
+        const draft = this._scheduleDraft;
+        const editable = (this.client?.serverInfo?.schema_version ?? 0) >= THERMOSTAT_WRITE_MIN_SCHEMA;
+        const busy = this._scheduleWriteOperation !== null;
 
         const pickedSchedule =
             (this._selectedHandle !== null ? schedules?.find(s => s.handle === this._selectedHandle) : undefined) ??
             (activeHandle !== null ? schedules?.find(s => s.handle === activeHandle) : undefined) ??
             schedules?.[0];
-        const selectedSchedule =
-            pickedSchedule !== undefined ? resolveScheduleDefaults(pickedSchedule, presets) : undefined;
-        const resolvedTransitions = selectedSchedule?.transitions ?? [];
-        const transitionRows = resolvedTransitions
-            .map((resolved, index) => ({ resolved, reported: pickedSchedule?.transitions[index] }))
-            .sort((a, b) => compareTransitionsForDisplay(a.resolved, b.resolved));
-
-        const range = selectedSchedule ? computeSetpointRange(selectedSchedule, this._colorMode) : undefined;
-        const hasDualSetpoints =
-            resolvedTransitions.some(t => t.heatingSetpoint !== null) &&
-            resolvedTransitions.some(t => t.coolingSetpoint !== null);
 
         return html`
             <details class="command-panel" open>
@@ -187,177 +202,285 @@ class ThermostatClusterCommands extends BaseClusterCommands {
                 </summary>
                 <div class="command-content">
                     ${
+                        editable
+                            ? nothing
+                            : html`<p class="empty">
+                                  Editing schedules needs a server with schema ${THERMOSTAT_WRITE_MIN_SCHEMA} or newer.
+                              </p>`
+                    }
+                    ${
                         schedules === undefined
                             ? html`<p class="empty">Schedules attribute not available.</p>`
-                            : schedules.length === 0
-                              ? html`<p class="empty">No schedules configured.</p>`
-                              : html`
-                                    <ul class="schedule-chips">
-                                        ${schedules.map((s, index) => {
-                                            const isActive = s.handle === activeHandle;
-                                            return html`
-                                                <li>
-                                                    <button
-                                                        class="schedule-chip ${isActive ? "active" : ""} ${
-                                                            selectedSchedule?.handle === s.handle ? "selected" : ""
-                                                        }"
-                                                        @click=${() => {
-                                                            this._selectedHandle = s.handle;
-                                                        }}
-                                                    >
-                                                        <span>${s.name ?? `Schedule ${index + 1}`}</span>
-                                                        <span class="chip-handle">${formatHandleShort(s.handle)}</span>
-                                                        ${
-                                                            isActive
-                                                                ? html`<span class="active-badge">
-                                                                      <ha-svg-icon .path=${mdiCheck}></ha-svg-icon>
-                                                                      Active
-                                                                  </span>`
-                                                                : nothing
-                                                        }
-                                                    </button>
-                                                </li>
-                                            `;
-                                        })}
-                                    </ul>
-
-                                    ${
-                                        selectedSchedule
-                                            ? html`
-                                                  ${
-                                                      hasDualSetpoints
-                                                          ? html`
-                                                                <div class="grid-toolbar">
-                                                                    <span class="grid-toolbar-label">Color by</span>
-                                                                    <button
-                                                                        class="mode-toggle ${
-                                                                            this._colorMode === "heat" ? "active" : ""
-                                                                        }"
-                                                                        @click=${() => {
-                                                                            this._colorMode = "heat";
-                                                                        }}
-                                                                    >
-                                                                        <ha-svg-icon .path=${mdiFire}></ha-svg-icon>
-                                                                        Heat
-                                                                    </button>
-                                                                    <button
-                                                                        class="mode-toggle ${
-                                                                            this._colorMode === "cool" ? "active" : ""
-                                                                        }"
-                                                                        @click=${() => {
-                                                                            this._colorMode = "cool";
-                                                                        }}
-                                                                    >
-                                                                        <ha-svg-icon
-                                                                            .path=${mdiSnowflake}
-                                                                        ></ha-svg-icon>
-                                                                        Cool
-                                                                    </button>
-                                                                </div>
-                                                            `
-                                                          : nothing
-                                                  }
-                                                  <div class="schedule-grid">
-                                                      <div class="grid-ticks">
-                                                          ${HOUR_TICKS.map(
-                                                              h => html`<span>${String(h).padStart(2, "0")}:00</span>`,
-                                                          )}
-                                                      </div>
-                                                      ${DAY_LABELS.map((label, day) => {
-                                                          const segments = buildDaySegments(selectedSchedule, day);
-                                                          return html`
-                                                              <div
-                                                                  class="grid-row ${segments.length > 0 ? "" : "dimmed"}"
-                                                              >
-                                                                  <span class="day-label">${label}</span>
-                                                                  <div class="day-timeline">
-                                                                      ${segments.map(
-                                                                          seg => html`
-                                                                              <span
-                                                                                  class="segment"
-                                                                                  style=${`left:${(seg.startMin / 1440) * 100}%;width:${
-                                                                                      ((seg.endMin - seg.startMin) /
-                                                                                          1440) *
-                                                                                      100
-                                                                                  }%;background:${this._segmentColor(
-                                                                                      seg,
-                                                                                      range,
-                                                                                      this._colorMode,
-                                                                                  )}`}
-                                                                                  title=${formatSegmentTooltip(seg, presets)}
-                                                                              ></span>
-                                                                          `,
-                                                                      )}
-                                                                  </div>
-                                                              </div>
-                                                          `;
-                                                      })}
-                                                  </div>
-
-                                                  ${
-                                                      range
-                                                          ? html`
-                                                                <div class="legend">
+                            : html`
+                                  ${
+                                      schedules.length === 0
+                                          ? html`<p class="empty">No schedules configured.</p>`
+                                          : html`
+                                                <ul class="schedule-chips">
+                                                    ${schedules.map((s, index) => {
+                                                        const isActive = s.handle === activeHandle;
+                                                        const isSelected =
+                                                            draft === null
+                                                                ? pickedSchedule?.handle === s.handle
+                                                                : draft.handle === s.handle;
+                                                        return html`
+                                                            <li>
+                                                                <button
+                                                                    class="schedule-chip ${isActive ? "active" : ""} ${
+                                                                        isSelected ? "selected" : ""
+                                                                    }"
+                                                                    ?disabled=${draft !== null}
+                                                                    @click=${() => {
+                                                                        this._selectedHandle = s.handle;
+                                                                    }}
+                                                                >
+                                                                    <span>${s.name ?? `Schedule ${index + 1}`}</span>
+                                                                    <span class="chip-handle">
+                                                                        ${formatHandleShort(s.handle)}
+                                                                    </span>
                                                                     ${
-                                                                        range.min === range.max
-                                                                            ? html`<span>
-                                                                                  ${formatSetpoint(range.min)}
+                                                                        isActive
+                                                                            ? html`<span class="active-badge">
+                                                                                  <ha-svg-icon
+                                                                                      .path=${mdiCheck}
+                                                                                  ></ha-svg-icon>
+                                                                                  Active
                                                                               </span>`
-                                                                            : html`<span>
-                                                                                      ${formatSetpoint(range.min)}
-                                                                                  </span>
-                                                                                  <span class="legend-bar"></span>
-                                                                                  <span>
-                                                                                      ${formatSetpoint(range.max)}
-                                                                                  </span>`
+                                                                            : nothing
                                                                     }
-                                                                </div>
-                                                            `
-                                                          : nothing
-                                                  }
-
-                                                  <div class="transitions">
-                                                      <div class="transitions-header">
-                                                          TRANSITIONS ·
-                                                          ${selectedSchedule.name ?? formatHandleShort(selectedSchedule.handle)}
-                                                      </div>
-                                                      <ul class="transitions-list">
-                                                          ${transitionRows.map(
-                                                              ({ resolved: t, reported }) => html`
-                                                                  <li class="transition-row">
-                                                                      <span class="transition-days">
-                                                                          ${formatDayOfWeek(t.dayOfWeek)}
-                                                                      </span>
-                                                                      <span class="transition-time">
-                                                                          ${formatMinutes(t.transitionTimeMin)}
-                                                                      </span>
-                                                                      <span class="transition-label">
-                                                                          ${resolveTransitionLabel(t, presets)}
-                                                                      </span>
-                                                                      <span class="transition-setpoint">
-                                                                          ${this._setpointCell(
-                                                                              mdiFire,
-                                                                              t.heatingSetpoint,
-                                                                              reported?.heatingSetpoint ?? null,
-                                                                          )}
-                                                                          ${this._setpointCell(
-                                                                              mdiSnowflake,
-                                                                              t.coolingSetpoint,
-                                                                              reported?.coolingSetpoint ?? null,
-                                                                          )}
-                                                                      </span>
-                                                                  </li>
-                                                              `,
-                                                          )}
-                                                      </ul>
-                                                  </div>
-                                              `
+                                                                </button>
+                                                            </li>
+                                                        `;
+                                                    })}
+                                                </ul>
+                                            `
+                                  }
+                                  ${
+                                      editable && draft === null
+                                          ? this._renderScheduleActions(
+                                                schedules,
+                                                pickedSchedule,
+                                                activeHandle,
+                                                presets,
+                                            )
+                                          : nothing
+                                  }
+                                  ${
+                                      draft !== null
+                                          ? this._renderScheduleDraft(draft, schedules, presets, busy)
+                                          : pickedSchedule !== undefined
+                                            ? this._renderScheduleView(pickedSchedule, presets)
                                             : nothing
-                                    }
-                                `
+                                  }
+                              `
                     }
                 </div>
             </details>
+        `;
+    }
+
+    private _renderScheduleActions(
+        schedules: ThermostatSchedule[],
+        selected: ThermostatSchedule | undefined,
+        activeHandle: string | null,
+        presets: ThermostatPreset[],
+    ): TemplateResult {
+        const types = readScheduleTypes(this.node, this.endpoint) ?? [];
+        const addableTypes = availableScheduleTypes(types, schedules, readScheduleLimits(this.node, this.endpoint));
+        const removeBlockedReason = selected ? scheduleRemoveBlockedReason(selected, activeHandle) : null;
+        const activating = this._activateScheduleOperation !== null;
+        return html`
+            <div class="schedule-actions">
+                ${
+                    selected
+                        ? html`
+                              <md-outlined-button
+                                  ?disabled=${activating || selected.handle === activeHandle}
+                                  @click=${handleAsync(() => this._handleSetActiveSchedule(selected.handle))}
+                              >
+                                  <ha-svg-icon slot="icon" .path=${mdiCheckCircleOutline}></ha-svg-icon>
+                                  Set active
+                              </md-outlined-button>
+                              <md-outlined-button @click=${() => this._startEditSchedule(selected)}>
+                                  <ha-svg-icon slot="icon" .path=${mdiPencilOutline}></ha-svg-icon>
+                                  Edit
+                              </md-outlined-button>
+                              <md-outlined-button
+                                  title=${removeBlockedReason ?? nothing}
+                                  ?disabled=${removeBlockedReason !== null}
+                                  @click=${handleAsync(() => this._handleDeleteSchedule(selected))}
+                              >
+                                  <ha-svg-icon slot="icon" .path=${mdiTrashCanOutline}></ha-svg-icon>
+                                  Remove
+                              </md-outlined-button>
+                          `
+                        : nothing
+                }
+                <md-outlined-button
+                    title=${addableTypes.length === 0 ? "The device has no room left for another schedule" : nothing}
+                    ?disabled=${addableTypes.length === 0}
+                    @click=${() => {
+                        this._scheduleDraft = newScheduleDraft(addableTypes[0], presets);
+                    }}
+                >
+                    <ha-svg-icon slot="icon" .path=${mdiPlus}></ha-svg-icon>
+                    New schedule
+                </md-outlined-button>
+            </div>
+        `;
+    }
+
+    private _renderScheduleDraft(
+        draft: ScheduleDraft,
+        schedules: ThermostatSchedule[],
+        presets: ThermostatPreset[],
+        busy: boolean,
+    ): TemplateResult {
+        const types = readScheduleTypes(this.node, this.endpoint) ?? [];
+        const features = {
+            heat: isFeatureActive(this.node, this.endpoint, "HEAT"),
+            cool: isFeatureActive(this.node, this.endpoint, "COOL"),
+            auto: isFeatureActive(this.node, this.endpoint, "AUTO"),
+        };
+        const errors = validateScheduleDraft(draft, {
+            types,
+            limits: readScheduleLimits(this.node, this.endpoint),
+            presets,
+            otherSchedules: schedules.filter(s => s.handle !== draft.handle),
+            features,
+        });
+        const preview = draftToSchedule(draft);
+        return html`
+            ${this._renderScheduleGrid({ ...preview, handle: preview.handle ?? "" }, presets)}
+            ${renderScheduleEditor({
+                draft,
+                types,
+                presets,
+                features,
+                errors,
+                busy,
+                onChange: next => {
+                    this._scheduleDraft = next;
+                },
+                onSave: handleAsync(() => this._handleSaveSchedule(draft)),
+                onCancel: () => {
+                    this._scheduleDraft = null;
+                },
+            })}
+        `;
+    }
+
+    private _renderScheduleView(picked: ThermostatSchedule, presets: ThermostatPreset[]): TemplateResult {
+        const selectedSchedule = resolveScheduleDefaults(picked, presets);
+        const transitionRows = selectedSchedule.transitions
+            .map((resolved, index) => ({ resolved, reported: picked.transitions[index] }))
+            .sort((a, b) => compareTransitionsForDisplay(a.resolved, b.resolved));
+        return html`
+            ${this._renderScheduleGrid(picked, presets)}
+            <div class="transitions">
+                <div class="transitions-header">
+                    TRANSITIONS · ${selectedSchedule.name ?? formatHandleShort(selectedSchedule.handle)}
+                </div>
+                <ul class="transitions-list">
+                    ${transitionRows.map(
+                        ({ resolved: t, reported }) => html`
+                            <li class="transition-row">
+                                <span class="transition-days">${formatDayOfWeek(t.dayOfWeek)}</span>
+                                <span class="transition-time">${formatMinutes(t.transitionTimeMin)}</span>
+                                <span class="transition-label">${resolveTransitionLabel(t, presets)}</span>
+                                <span class="transition-setpoint">
+                                    ${this._setpointCell(mdiFire, t.heatingSetpoint, reported?.heatingSetpoint ?? null)}
+                                    ${this._setpointCell(
+                                        mdiSnowflake,
+                                        t.coolingSetpoint,
+                                        reported?.coolingSetpoint ?? null,
+                                    )}
+                                </span>
+                            </li>
+                        `,
+                    )}
+                </ul>
+            </div>
+        `;
+    }
+
+    /** Week grid and legend of `schedule` as reported, its transitions resolved against `presets`. */
+    private _renderScheduleGrid(schedule: ThermostatSchedule, presets: ThermostatPreset[]): TemplateResult {
+        const selectedSchedule = resolveScheduleDefaults(schedule, presets);
+        const resolvedTransitions = selectedSchedule.transitions;
+        const range = computeSetpointRange(selectedSchedule, this._colorMode);
+        const hasDualSetpoints =
+            resolvedTransitions.some(t => t.heatingSetpoint !== null) &&
+            resolvedTransitions.some(t => t.coolingSetpoint !== null);
+        return html`
+            ${
+                hasDualSetpoints
+                    ? html`
+                          <div class="grid-toolbar">
+                              <span class="grid-toolbar-label">Color by</span>
+                              <button
+                                  class="mode-toggle ${this._colorMode === "heat" ? "active" : ""}"
+                                  @click=${() => {
+                                      this._colorMode = "heat";
+                                  }}
+                              >
+                                  <ha-svg-icon .path=${mdiFire}></ha-svg-icon>
+                                  Heat
+                              </button>
+                              <button
+                                  class="mode-toggle ${this._colorMode === "cool" ? "active" : ""}"
+                                  @click=${() => {
+                                      this._colorMode = "cool";
+                                  }}
+                              >
+                                  <ha-svg-icon .path=${mdiSnowflake}></ha-svg-icon>
+                                  Cool
+                              </button>
+                          </div>
+                      `
+                    : nothing
+            }
+            <div class="schedule-grid">
+                <div class="grid-ticks">
+                    ${HOUR_TICKS.map(h => html`<span>${String(h).padStart(2, "0")}:00</span>`)}
+                </div>
+                ${DAY_LABELS.map((label, day) => {
+                    const segments = buildDaySegments(selectedSchedule, day);
+                    return html`
+                        <div class="grid-row ${segments.length > 0 ? "" : "dimmed"}">
+                            <span class="day-label">${label}</span>
+                            <div class="day-timeline">
+                                ${segments.map(
+                                    seg => html`
+                                        <span
+                                            class="segment"
+                                            style=${`left:${(seg.startMin / 1440) * 100}%;width:${
+                                                ((seg.endMin - seg.startMin) / 1440) * 100
+                                            }%;background:${this._segmentColor(seg, range, this._colorMode)}`}
+                                            title=${formatSegmentTooltip(seg, presets)}
+                                        ></span>
+                                    `,
+                                )}
+                            </div>
+                        </div>
+                    `;
+                })}
+            </div>
+            ${
+                range
+                    ? html`
+                          <div class="legend">
+                              ${
+                                  range.min === range.max
+                                      ? html`<span>${formatSetpoint(range.min)}</span>`
+                                      : html`<span>${formatSetpoint(range.min)}</span>
+                                            <span class="legend-bar"></span>
+                                            <span>${formatSetpoint(range.max)}</span>`
+                              }
+                          </div>
+                      `
+                    : nothing
+            }
         `;
     }
 
@@ -368,7 +491,7 @@ class ThermostatClusterCommands extends BaseClusterCommands {
         const heatActive = isFeatureActive(this.node, this.endpoint, "HEAT");
         const coolActive = isFeatureActive(this.node, this.endpoint, "COOL");
         const busy = this._presetWriteOperation !== null;
-        const editable = (this.client?.serverInfo?.schema_version ?? 0) >= PRESET_WRITE_MIN_SCHEMA;
+        const editable = (this.client?.serverInfo?.schema_version ?? 0) >= THERMOSTAT_WRITE_MIN_SCHEMA;
 
         return html`
             <details class="command-panel" open>
@@ -382,7 +505,7 @@ class ThermostatClusterCommands extends BaseClusterCommands {
                         editable
                             ? nothing
                             : html`<p class="empty">
-                                  Editing presets needs a server with schema ${PRESET_WRITE_MIN_SCHEMA} or newer.
+                                  Editing presets needs a server with schema ${THERMOSTAT_WRITE_MIN_SCHEMA} or newer.
                               </p>`
                     }
                     ${
@@ -912,6 +1035,75 @@ class ThermostatClusterCommands extends BaseClusterCommands {
         }
     }
 
+    private _startEditSchedule(schedule: ThermostatSchedule) {
+        this._selectedHandle = schedule.handle;
+        this._scheduleDraft = toScheduleDraft(schedule);
+    }
+
+    private async _handleSaveSchedule(draft: ScheduleDraft) {
+        await this._runScheduleWrite(
+            draft.original === null ? "Creating schedule failed" : "Saving schedule failed",
+            current => applyScheduleDraft(current, draft),
+            () => {
+                if (this._scheduleDraft === draft) this._scheduleDraft = null;
+            },
+        );
+    }
+
+    private async _handleDeleteSchedule(schedule: ThermostatSchedule) {
+        const node = this.node;
+        const endpoint = this.endpoint;
+        if (!node || this._scheduleWriteOperation !== null) return;
+
+        const confirmed = await showPromptDialog({
+            title: "Remove schedule",
+            text: `Remove "${schedule.name ?? formatHandleShort(schedule.handle)}"? This cannot be undone.`,
+            confirmText: "Remove",
+        });
+        if (!confirmed || !this.isSameContext(node, endpoint)) return;
+
+        await this._runScheduleWrite("Removing schedule failed", current =>
+            current.filter(s => s.handle !== schedule.handle),
+        );
+    }
+
+    /** Runs one Schedules replacement for the shown node; `onSuccess` runs only while the panel still shows it. */
+    private async _runScheduleWrite(
+        failureTitle: string,
+        buildNext: Parameters<typeof writeThermostatSchedules>[3],
+        onSuccess?: () => void,
+    ) {
+        const node = this.node;
+        const endpoint = this.endpoint;
+        if (!node || this._scheduleWriteOperation !== null) return;
+
+        const operation = ++this._operationCounter;
+        this._scheduleWriteOperation = operation;
+        try {
+            await writeThermostatSchedules(this.client, node.node_id, endpoint, buildNext);
+            if (this._scheduleWriteOperation === operation) onSuccess?.();
+        } catch (err) {
+            this._reportInvokeFailure(failureTitle, err, node, endpoint);
+        } finally {
+            if (this._scheduleWriteOperation === operation) this._scheduleWriteOperation = null;
+        }
+    }
+
+    private async _handleSetActiveSchedule(scheduleHandle: string) {
+        const node = this.node;
+        const endpoint = this.endpoint;
+        if (!node || this._activateScheduleOperation !== null) return;
+        const operation = ++this._operationCounter;
+        this._activateScheduleOperation = operation;
+        try {
+            await setActiveSchedule(this.client, node.node_id, endpoint, scheduleHandle);
+        } catch (err) {
+            this._reportInvokeFailure("Setting active schedule failed", err, node, endpoint);
+        } finally {
+            if (this._activateScheduleOperation === operation) this._activateScheduleOperation = null;
+        }
+    }
+
     private _startEditPreset(preset: ThermostatPreset) {
         this._creatingPreset = false;
         this._editingPresetHandle = preset.handle;
@@ -1088,6 +1280,7 @@ class ThermostatClusterCommands extends BaseClusterCommands {
 
     static override styles: CSSResultGroup = [
         BaseClusterCommands.styles,
+        scheduleEditorStyles,
         css`
             :host {
                 display: flex;
@@ -1128,6 +1321,17 @@ class ThermostatClusterCommands extends BaseClusterCommands {
                 background: var(--md-sys-color-secondary-container);
                 color: var(--md-sys-color-on-secondary-container);
                 border-color: transparent;
+            }
+
+            .schedule-chip:disabled {
+                cursor: default;
+            }
+
+            .schedule-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-bottom: 16px;
             }
 
             .schedule-chip.selected {

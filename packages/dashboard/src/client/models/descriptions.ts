@@ -11150,6 +11150,90 @@ export const clusters: Record<number, ClusterDescription> = {
                 "label": "ClusterRevision",
                 "type": "ClusterRevision",
                 "writable": false
+            },
+            "323551234": {
+                "id": 323551234,
+                "cluster_id": 513,
+                "label": "AppleAdaptiveTemperatureEnabled",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "323551241": {
+                "id": 323551241,
+                "cluster_id": 513,
+                "label": "AppleScheduledPresetHandle",
+                "type": "Optional[Nullable[bytes]]",
+                "writable": false
+            },
+            "323551242": {
+                "id": 323551242,
+                "cluster_id": 513,
+                "label": "AppleNextScheduledPresetHandle",
+                "type": "Optional[Nullable[bytes]]",
+                "writable": false
+            },
+            "323551243": {
+                "id": 323551243,
+                "cluster_id": 513,
+                "label": "AppleScheduledPresetHoldExpiry",
+                "type": "Optional[Nullable[epoch-s]]",
+                "writable": false
+            },
+            "323551244": {
+                "id": 323551244,
+                "cluster_id": 513,
+                "label": "AppleManualHoldState",
+                "type": "Optional[Nullable[epoch-s]]",
+                "writable": false
+            },
+            "323551245": {
+                "id": 323551245,
+                "cluster_id": 513,
+                "label": "AppleAdaptiveTemperatureVersion",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "323551246": {
+                "id": 323551246,
+                "cluster_id": 513,
+                "label": "AppleAutoResumeToSchedule",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "323551247": {
+                "id": 323551247,
+                "cluster_id": 513,
+                "label": "AppleScheduledPresetScenario",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "323551248": {
+                "id": 323551248,
+                "cluster_id": 513,
+                "label": "ApplePresetParticipationList",
+                "type": "List[ApplePresetParticipationStruct]",
+                "writable": true
+            },
+            "323551249": {
+                "id": 323551249,
+                "cluster_id": 513,
+                "label": "AppleAdaptiveTemperatureState",
+                "type": "Optional[AppleAdaptiveTemperatureStateStruct]",
+                "writable": true
+            },
+            "323551250": {
+                "id": 323551250,
+                "cluster_id": 513,
+                "label": "AppleAttr0012",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "323551251": {
+                "id": 323551251,
+                "cluster_id": 513,
+                "label": "AppleAttr0013",
+                "type": "Optional[bool]",
+                "writable": true
             }
         },
         "commands": {

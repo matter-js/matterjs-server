@@ -592,6 +592,16 @@ describe("thermostat-schedule util", () => {
             expect(formatHandleShort(HANDLE_1)).to.equal("0x01");
             expect(formatHandleShort(HANDLE_2)).to.equal("0x02");
         });
+        it("formats a printable ASCII handle as text", () => {
+            expect(formatHandleShort("aG90d2F0ZXI=")).to.equal("hotwater");
+            expect(formatHandleShort("ZWNv")).to.equal("eco");
+        });
+        it("formats a single printable byte as hex", () => {
+            expect(formatHandleShort("MA==")).to.equal("0x30");
+        });
+        it("formats a handle with non-printable bytes as hex", () => {
+            expect(formatHandleShort("aG90AA==")).to.equal("0x686F7400");
+        });
         it("returns an empty string for null", () => {
             expect(formatHandleShort(null)).to.equal("");
         });

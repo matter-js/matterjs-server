@@ -16,6 +16,7 @@ import { MatterClient, MatterNode, MatterSoftwareVersion, UpdateSource } from "@
 import {
     mdiCamera,
     mdiChatProcessing,
+    mdiFileExport,
     mdiMicrophone,
     mdiPencil,
     mdiShareVariant,
@@ -39,6 +40,7 @@ import { getDeviceIcon } from "../../util/device-icons.js";
 import { getEndpointDeviceTypes } from "../../util/endpoints.js";
 import { errorText } from "../../util/error-text.js";
 import { ICD_CLUSTER_ID, icdBadge } from "../../util/icd.js";
+import { downloadNodeExport } from "../../util/node-export.js";
 import { formatManualPairingCode, renderPairingQrCodeDataUri } from "../../util/pairing-code.js";
 import { bindingContext } from "./context.js";
 
@@ -230,6 +232,9 @@ export class NodeDetails extends LitElement {
                         <md-outlined-button @click=${handleAsync(() => this._openCommissioningWindow())}
                             >Share<ha-svg-icon slot="icon" .path=${mdiShareVariant}></ha-svg-icon
                         ></md-outlined-button>
+                        <md-outlined-button @click=${() => this._exportNode()}
+                            >Export node<ha-svg-icon slot="icon" .path=${mdiFileExport}></ha-svg-icon
+                        ></md-outlined-button>
                         <md-outlined-button @click=${handleAsync(() => this._remove())}
                             >Remove<ha-svg-icon slot="icon" .path=${mdiTrashCan}></ha-svg-icon
                         ></md-outlined-button>
@@ -276,6 +281,10 @@ export class NodeDetails extends LitElement {
                 text: errorText(err),
             });
         }
+    }
+
+    private _exportNode(): void {
+        if (this.node) downloadNodeExport(this.node);
     }
 
     private async _remove() {
