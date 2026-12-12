@@ -113,6 +113,11 @@ More advanced modifier or own datatype definitions can be added on request. Cont
 
 Some vendors do not define an entirely new cluster but instead add manufacturer-specific attributes to a standard Matter cluster, using vendor-prefixed attribute IDs (vendor ID in the upper 16 bits of the attribute ID).
 
+| Extended cluster | Attribute IDs              | Vendor                 | Description                                              |
+|------------------|----------------------------|------------------------|----------------------------------------------------------|
+| Thermostat       | 0x13490002–0x13490013      | Apple (0x1349/4937)    | Apple Home Adaptive Temperature state and options        |
+| Window Covering  | 0x15340001–0x15340005      | WAGO (0x1534/5428)     | Travel times and blind type of the WAGO Home Blind Control |
+
 Such extensions are defined in `src/extensions/` using the `clusterExtension()` helper, which adds the attributes to the standard cluster in the matter.js model. One file per extended cluster, named after that cluster, holds the attributes of all vendors, so that colliding attribute IDs or names are visible in one place:
 
 ```typescript
@@ -133,6 +138,26 @@ clusterExtension(WindowCovering.id, [
 Conformance is not declared: extension attributes are always optional (`O`).
 
 Prefix attribute names with the vendor name to avoid collisions with standard attributes. New cluster files must be imported from `src/extensions/index.ts`.
+
+### Apple Adaptive Temperature (Thermostat)
+
+Apple has not published these attributes. The definitions follow a community write-up, and the parts below were
+confirmed against a live Aqara Thermostat Hub W200 driven from Apple Home. Attributes still named or described as
+unconfirmed in `src/extensions/thermostat.ts` are best guesses.
+
+| Apple Home setting                        | Attribute                                         | Observed values                                        |
+|-------------------------------------------|---------------------------------------------------|--------------------------------------------------------|
+| Adaptive Temperature on/off               | `AppleAdaptiveTemperatureEnabled` (0x13490002)    | `true` while on                                        |
+| "Change thermostat mode"                  | `AppleAllowSystemModeChange` (0x13490012)         | `true` while on                                        |
+| "Arrival prediction"                      | `AppleArrivalPredictionDisabled` (0x13490013)     | `true` while **off** (inverted)                        |
+| Sleep mode                                | `ApplePresetParticipationList` (0x13490010)       | `enabled` field of the Sleep preset's entry            |
+| Manual hold (setpoint or preset change)   | `AppleManualHoldState` (0x1349000C)               | `2` while TemperatureSetpointHold is on, else `null`   |
+| Home / Away temperatures                  | standard `Presets` (0x0050)                       | not an Apple attribute                                 |
+| "When" (presence in a room)               | none                                              | kept by the Apple home hub, not written to the device  |
+
+Turning Adaptive Temperature off also sets `AppleScheduledPresetHandle` (0x13490009) and
+`AppleScheduledPresetHoldExpiry` (0x1349000B) to `null`. Turning it back on cancels a manual hold. The expiry of a
+manual hold is in the standard `SetpointHoldExpiryTimestamp` (0x0052), not in `AppleManualHoldState`.
 
 ## Registration
 
