@@ -41,7 +41,7 @@
     },
     "dependencies": {
         "@matter-server/ws-client": "*",
-        "@matter/dcl-data": ">=2026.11.27",
+        "@matter/dcl-data": ">=2026.12.6",
         "@matter/main": "0.18.2-alpha.0-20261212-612c71938",
         "@matter/thread-br-client": "0.18.2-alpha.0-20261212-612c71938",
         "sdp-transform": "^3.0.0",
