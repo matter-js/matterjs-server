@@ -41,9 +41,12 @@ export function probe(target, timeoutMs = TIMEOUT_MS) {
         let req;
         try {
             req = request({ ...options, path: "/health", timeout: timeoutMs }, res => {
+                res.once("error", error => resolve(fail(error.message || error.code)));
+                res.once("end", () => {
+                    const ok = res.statusCode !== undefined && res.statusCode < 400;
+                    resolve(ok || fail(`HTTP ${res.statusCode}`));
+                });
                 res.resume();
-                const ok = res.statusCode !== undefined && res.statusCode < 400;
-                resolve(ok || fail(`HTTP ${res.statusCode}`));
             });
         } catch (error) {
             resolve(fail(error.message || error.code));
