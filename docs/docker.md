@@ -107,7 +107,7 @@ securityContext:
     type: RuntimeDefault
 ```
 
-The pod needs `hostNetwork: true` (or a network with working mDNS and IPv6 to the Matter devices) and, for [ping](#pinging-device-fails), possibly `net.ipv4.ping_group_range` in the pod's `securityContext.sysctls`.
+The pod needs `hostNetwork: true` (or a network with working mDNS and IPv6 to the Matter devices) and, for [ping](#pinging-device-fails), `net.ipv4.ping_group_range` must include group 1000. With `hostNetwork: true`, set it on the node, because Kubernetes does not allow network sysctls in the pod's `securityContext.sysctls` then.
 
 Because the image has no shell, `docker exec … sh` does not work. Inspect the data in the host directory mounted at `/data`, use `docker cp`, or attach a throwaway tools container, e.g. `docker run --rm -it --volumes-from matterjs-server busybox ls -l /data`.
 
@@ -396,7 +396,7 @@ When pinging a Matter device (e.g. via the Home Assistant UI) the matter.js serv
 
 The container user is unprivileged and the image grants no capabilities, so `ping` uses unprivileged ICMP sockets. The kernel only allows these for groups listed in the sysctl `net.ipv4.ping_group_range` (it covers IPv4 and IPv6). The container runs with group id 1000, which must be inside that range:
 
-- **Host networking (`--network=host`)**: the host's value applies. Most current distributions set it to `0 2147483647` (all groups). If yours still has the old `1 0` (nobody), set it on the host, e.g. `sysctl -w net.ipv4.ping_group_range="0 2147483647"`, and persist it in `/etc/sysctl.d/`.
-- **Own network namespace (bridge, macvlan, ipvlan)**: Docker already sets `0 2147483647` for such containers. Other runtimes may not; set it per container with `--sysctl net.ipv4.ping_group_range="0 2147483647"` (Compose: `sysctls:`, Kubernetes: the pod's `securityContext.sysctls`).
+- **Host networking (`--network=host`)**: the host's value applies. Many distributions set it to `0 2147483647` (all groups), but others, such as Debian 12, keep the kernel default `1 0` (nobody). In that case, set it on the host, e.g. `sysctl -w net.ipv4.ping_group_range="0 2147483647"`, and persist it in `/etc/sysctl.d/`.
+- **Own network namespace (bridge, macvlan, ipvlan)**: Docker already sets `0 2147483647` for such containers. Other runtimes may not; set it per container with `--sysctl net.ipv4.ping_group_range="0 2147483647"` (Compose: `sysctls:`, Kubernetes without `hostNetwork`: the pod's `securityContext.sysctls`).
 
 Adding `CAP_NET_RAW` (`--cap-add NET_RAW`) does not help: Docker does not raise capabilities for a non-root container user.
