@@ -90,7 +90,7 @@ describe("clusterExtension", () => {
                 [0x13490009, "AppleScheduledPresetHandle", "octstr", "O", false],
                 [0x1349000a, "AppleNextScheduledPresetHandle", "octstr", "O", false],
                 [0x1349000b, "AppleScheduledPresetHoldExpiry", "epoch-s", "O", false],
-                [0x1349000c, "AppleManualHoldState", "epoch-s", "O", false],
+                [0x1349000c, "AppleManualHoldState", "uint8", "O", false],
                 [0x1349000d, "AppleAdaptiveTemperatureVersion", "uint8", "O", false],
                 [0x1349000e, "AppleAutoResumeToSchedule", "bool", "O", true],
                 [0x1349000f, "AppleLastPresetChangeReason", "uint8", "O", false],

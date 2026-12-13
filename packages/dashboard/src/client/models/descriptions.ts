@@ -11183,7 +11183,7 @@ export const clusters: Record<number, ClusterDescription> = {
                 "id": 323551244,
                 "cluster_id": 513,
                 "label": "AppleManualHoldState",
-                "type": "Optional[Nullable[epoch-s]]",
+                "type": "Optional[Nullable[uint8]]",
                 "writable": false
             },
             "323551245": {
