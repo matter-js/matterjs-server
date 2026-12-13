@@ -1,5 +1,7 @@
 """Custom (vendor-specific) cluster re-exports (auto-generated, DO NOT edit)."""
 
+from chip.clusters.cluster_defs.AppleEnergyEfficiencyClientCluster import AppleEnergyEfficiencyClientCluster
+from chip.clusters.cluster_defs.AppleEnergyEfficiencyCluster import AppleEnergyEfficiencyCluster
 from chip.clusters.cluster_defs.AqaraAmbientSensingConfigurationCluster import AqaraAmbientSensingConfigurationCluster
 from chip.clusters.cluster_defs.AqaraAmbientSensingUnionCluster import AqaraAmbientSensingUnionCluster
 from chip.clusters.cluster_defs.AqaraLedStripCluster import AqaraLedStripCluster
@@ -23,6 +25,8 @@ from chip.clusters.cluster_defs.YeelightEnhancedColorEffectConfigV2Cluster impor
 from chip.clusters.cluster_defs.YeelightOverTheAirCluster import YeelightOverTheAirCluster
 
 ALL_CUSTOM_CLUSTERS: dict = {
+    AppleEnergyEfficiencyClientCluster.id: AppleEnergyEfficiencyClientCluster,
+    AppleEnergyEfficiencyCluster.id: AppleEnergyEfficiencyCluster,
     AqaraAmbientSensingConfigurationCluster.id: AqaraAmbientSensingConfigurationCluster,
     AqaraAmbientSensingUnionCluster.id: AqaraAmbientSensingUnionCluster,
     AqaraLedStripCluster.id: AqaraLedStripCluster,
@@ -46,6 +50,8 @@ ALL_CUSTOM_CLUSTERS: dict = {
 
 __all__ = [
     "ALL_CUSTOM_CLUSTERS",
+    "AppleEnergyEfficiencyClientCluster",
+    "AppleEnergyEfficiencyCluster",
     "AqaraAmbientSensingConfigurationCluster",
     "AqaraAmbientSensingUnionCluster",
     "AqaraLedStripCluster",

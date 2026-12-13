@@ -8,6 +8,8 @@ from .ActivatedCarbonFilterMonitoring import ActivatedCarbonFilterMonitoring
 from .AdministratorCommissioning import AdministratorCommissioning
 from .AirQuality import AirQuality
 from .AmbientContextSensing import AmbientContextSensing
+from .AppleEnergyEfficiencyClientCluster import AppleEnergyEfficiencyClientCluster
+from .AppleEnergyEfficiencyCluster import AppleEnergyEfficiencyCluster
 from .ApplicationBasic import ApplicationBasic
 from .ApplicationLauncher import ApplicationLauncher
 from .AqaraAmbientSensingConfigurationCluster import AqaraAmbientSensingConfigurationCluster
@@ -166,6 +168,8 @@ __all__ = [
     "AdministratorCommissioning",
     "AirQuality",
     "AmbientContextSensing",
+    "AppleEnergyEfficiencyClientCluster",
+    "AppleEnergyEfficiencyCluster",
     "ApplicationBasic",
     "ApplicationLauncher",
     "AqaraAmbientSensingConfigurationCluster",
