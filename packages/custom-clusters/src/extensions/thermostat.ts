@@ -87,15 +87,16 @@ clusterExtension(
             quality: "N",
             default: true,
             details:
-                'True while following the schedule or in a "resume at next event" hold; false during a timed or indefinite hold.',
+                'True while following the schedule or in a "resume at next event" hold; false during a timed or indefinite hold. Write access is unconfirmed.',
         },
         {
             id: 0x1349000f,
-            name: "AppleScheduledPresetScenario",
+            name: "AppleLastPresetChangeReason",
             type: "uint8",
             access: "R V",
             default: 5,
-            details: "Index of the scheduled preset's scenario (e.g. At Home, Extended Away).",
+            details:
+                "Reason code of the last preset change; the next Apple event 0x13490000 reports the same value in field 0. Observed values are 1, 3 and 5; their meanings are unconfirmed.",
         },
         {
             id: 0x13490010,
@@ -104,7 +105,7 @@ clusterExtension(
             access: "RW VO",
             quality: "T N",
             details:
-                "Per-preset Adaptive Temperature participation; written as one atomic replace (AtomicRequest BeginWrite/Write/CommitWrite).",
+                "Per-preset Adaptive Temperature participation; written as one atomic replace (AtomicRequest BeginWrite/Write/CommitWrite). An entry's enabled field is true while its preset takes part, e.g. Apple Home's Sleep mode toggle.",
             children: [new FieldModel({ name: "entry", type: "ApplePresetParticipationStruct" })],
         },
         {
@@ -114,26 +115,27 @@ clusterExtension(
             access: "RW VO",
             quality: "N",
             details:
-                "Readiness/state struct written right after ApplePresetParticipationList when enabling the feature; subfield semantics are unconfirmed.",
+                "Readiness/state struct written right after ApplePresetParticipationList when enabling the feature; subfield semantics and write access are unconfirmed.",
         },
         {
             id: 0x13490012,
-            name: "AppleAttr0012",
+            name: "AppleAllowSystemModeChange",
             type: "bool",
             access: "RW VO",
             quality: "N",
             default: false,
-            // No known semantics: the write-up only confirms this is a persisted flag written during setup.
-            details: "Persisted writable flag written during Adaptive Temperature setup; purpose unconfirmed.",
+            // Confirmed live on a tested thermostat by toggling the Apple Home option.
+            details: 'Apple Home\'s "Change thermostat mode" Adaptive Temperature option: true while it is enabled.',
         },
         {
             id: 0x13490013,
-            name: "AppleAttr0013",
+            name: "AppleArrivalPredictionDisabled",
             type: "bool",
             access: "RW VO",
             quality: "N",
             default: false,
-            details: "Persisted writable flag written during Adaptive Temperature setup; purpose unconfirmed.",
+            // Confirmed live on a tested thermostat by toggling the Apple Home option.
+            details: 'Apple Home\'s "Arrival prediction" Adaptive Temperature option: true while it is disabled.',
         },
     ],
     [],
@@ -143,8 +145,8 @@ clusterExtension(
             type: "struct",
             children: [
                 new FieldModel({ id: 0, name: "presetHandle", type: "octstr", conformance: "M" }),
-                // Values observed but their meaning beyond "a participation mode" is unconfirmed.
-                new FieldModel({ id: 1, name: "participationMode", type: "uint8", conformance: "M" }),
+                // Same values as the standard SystemMode; only 1 (Auto), 3 (Cool) and 4 (Heat) observed.
+                new FieldModel({ id: 1, name: "systemMode", type: "uint8", conformance: "M" }),
                 new FieldModel({ id: 2, name: "enabled", type: "bool", conformance: "M" }),
             ],
         },

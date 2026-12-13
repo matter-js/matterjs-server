@@ -91,11 +91,11 @@ class Thermostat(Cluster):
                 ClusterObjectFieldDescriptor(Label="appleManualHoldState", Tag=0x1349000C, Type=typing.Union[None, Nullable, uint]),
                 ClusterObjectFieldDescriptor(Label="appleAdaptiveTemperatureVersion", Tag=0x1349000D, Type=typing.Optional[uint]),
                 ClusterObjectFieldDescriptor(Label="appleAutoResumeToSchedule", Tag=0x1349000E, Type=typing.Optional[bool]),
-                ClusterObjectFieldDescriptor(Label="appleScheduledPresetScenario", Tag=0x1349000F, Type=typing.Optional[uint]),
+                ClusterObjectFieldDescriptor(Label="appleLastPresetChangeReason", Tag=0x1349000F, Type=typing.Optional[uint]),
                 ClusterObjectFieldDescriptor(Label="applePresetParticipationList", Tag=0x13490010, Type=typing.Optional[typing.List[Thermostat.Structs.ApplePresetParticipationStruct]]),
                 ClusterObjectFieldDescriptor(Label="appleAdaptiveTemperatureState", Tag=0x13490011, Type=typing.Optional[Thermostat.Structs.AppleAdaptiveTemperatureStateStruct]),
-                ClusterObjectFieldDescriptor(Label="appleAttr0012", Tag=0x13490012, Type=typing.Optional[bool]),
-                ClusterObjectFieldDescriptor(Label="appleAttr0013", Tag=0x13490013, Type=typing.Optional[bool]),
+                ClusterObjectFieldDescriptor(Label="appleAllowSystemModeChange", Tag=0x13490012, Type=typing.Optional[bool]),
+                ClusterObjectFieldDescriptor(Label="appleArrivalPredictionDisabled", Tag=0x13490013, Type=typing.Optional[bool]),
                 ClusterObjectFieldDescriptor(Label="generatedCommandList", Tag=0x0000FFF8, Type=typing.List[uint]),
                 ClusterObjectFieldDescriptor(Label="acceptedCommandList", Tag=0x0000FFF9, Type=typing.List[uint]),
                 ClusterObjectFieldDescriptor(Label="attributeList", Tag=0x0000FFFB, Type=typing.List[uint]),
@@ -171,11 +171,11 @@ class Thermostat(Cluster):
     appleManualHoldState: typing.Union[None, Nullable, uint] = None
     appleAdaptiveTemperatureVersion: typing.Optional[uint] = None
     appleAutoResumeToSchedule: typing.Optional[bool] = None
-    appleScheduledPresetScenario: typing.Optional[uint] = None
+    appleLastPresetChangeReason: typing.Optional[uint] = None
     applePresetParticipationList: typing.Optional[typing.List[Thermostat.Structs.ApplePresetParticipationStruct]] = None
     appleAdaptiveTemperatureState: typing.Optional[Thermostat.Structs.AppleAdaptiveTemperatureStateStruct] = None
-    appleAttr0012: typing.Optional[bool] = None
-    appleAttr0013: typing.Optional[bool] = None
+    appleAllowSystemModeChange: typing.Optional[bool] = None
+    appleArrivalPredictionDisabled: typing.Optional[bool] = None
     generatedCommandList: typing.List[uint] = field(default_factory=lambda: [])
     acceptedCommandList: typing.List[uint] = field(default_factory=lambda: [])
     attributeList: typing.List[uint] = field(default_factory=lambda: [])
@@ -548,12 +548,12 @@ class Thermostat(Cluster):
                 return ClusterObjectDescriptor(
                     Fields=[
                         ClusterObjectFieldDescriptor(Label="presetHandle", Tag=0, Type=bytes),
-                        ClusterObjectFieldDescriptor(Label="participationMode", Tag=1, Type=uint),
+                        ClusterObjectFieldDescriptor(Label="systemMode", Tag=1, Type=uint),
                         ClusterObjectFieldDescriptor(Label="enabled", Tag=2, Type=bool),
                     ])
 
             presetHandle: bytes = b""
-            participationMode: uint = 0
+            systemMode: uint = 0
             enabled: bool = False
 
         @dataclass
@@ -1802,7 +1802,7 @@ class Thermostat(Cluster):
             value: typing.Optional[bool] = None
 
         @dataclass
-        class AppleScheduledPresetScenario(ClusterAttributeDescriptor):
+        class AppleLastPresetChangeReason(ClusterAttributeDescriptor):
             @ChipUtility.classproperty
             def cluster_id(cls) -> int:
                 return 0x00000201
@@ -1850,7 +1850,7 @@ class Thermostat(Cluster):
             value: typing.Optional[Thermostat.Structs.AppleAdaptiveTemperatureStateStruct] = None
 
         @dataclass
-        class AppleAttr0012(ClusterAttributeDescriptor):
+        class AppleAllowSystemModeChange(ClusterAttributeDescriptor):
             @ChipUtility.classproperty
             def cluster_id(cls) -> int:
                 return 0x00000201
@@ -1866,7 +1866,7 @@ class Thermostat(Cluster):
             value: typing.Optional[bool] = None
 
         @dataclass
-        class AppleAttr0013(ClusterAttributeDescriptor):
+        class AppleArrivalPredictionDisabled(ClusterAttributeDescriptor):
             @ChipUtility.classproperty
             def cluster_id(cls) -> int:
                 return 0x00000201

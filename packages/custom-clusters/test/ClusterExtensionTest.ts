@@ -93,11 +93,11 @@ describe("clusterExtension", () => {
                 [0x1349000c, "AppleManualHoldState", "uint8", "O", false],
                 [0x1349000d, "AppleAdaptiveTemperatureVersion", "uint8", "O", false],
                 [0x1349000e, "AppleAutoResumeToSchedule", "bool", "O", true],
-                [0x1349000f, "AppleScheduledPresetScenario", "uint8", "O", false],
+                [0x1349000f, "AppleLastPresetChangeReason", "uint8", "O", false],
                 [0x13490010, "ApplePresetParticipationList", "list", "O", true],
                 [0x13490011, "AppleAdaptiveTemperatureState", "AppleAdaptiveTemperatureStateStruct", "O", true],
-                [0x13490012, "AppleAttr0012", "bool", "O", true],
-                [0x13490013, "AppleAttr0013", "bool", "O", true],
+                [0x13490012, "AppleAllowSystemModeChange", "bool", "O", true],
+                [0x13490013, "AppleArrivalPredictionDisabled", "bool", "O", true],
             ]);
         });
 
@@ -122,7 +122,7 @@ describe("clusterExtension", () => {
             };
             const participation = tlvOf("ApplePresetParticipationList");
             const state = tlvOf("AppleAdaptiveTemperatureState");
-            const entries = [{ presetHandle: new Uint8Array([1]), participationMode: 2, enabled: true }];
+            const entries = [{ presetHandle: new Uint8Array([1]), systemMode: 4, enabled: true }];
 
             expect(participation.decode(participation.encode(entries))).to.deep.equal(entries);
             expect(state.decode(state.encode({ field0: true, field1: 3 }))).to.deep.equal({ field0: true, field1: 3 });
