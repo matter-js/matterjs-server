@@ -12,7 +12,7 @@ import { formatHex } from "./format_hex.js";
 const ATTR_SUPPORTED_MODES = 0;
 const ATTR_CURRENT_MODE = 1;
 
-/** ModeBase's ModeChangeStatus enum (Matter 1.6 §1.10.6.6). */
+/** ModeBase's ModeChangeStatus enum (Matter 1.6 §1.10.7.2.1.2). */
 const MODE_CHANGE_STATUS_NAMES: Record<number, string> = {
     0: "Success",
     1: "UnsupportedMode",
@@ -20,7 +20,7 @@ const MODE_CHANGE_STATUS_NAMES: Record<number, string> = {
     3: "InvalidInMode",
 };
 
-/** ModeBase common tags (Matter 1.6 §1.10.6.5); derived clusters add their own from 0x4000. */
+/** ModeBase common tags (Matter 1.6 §1.10.8); derived clusters add their own from 0x4000. */
 export const MODE_BASE_COMMON_TAG_NAMES: Readonly<Record<number, string>> = {
     0x0000: "Auto",
     0x0001: "Quick",

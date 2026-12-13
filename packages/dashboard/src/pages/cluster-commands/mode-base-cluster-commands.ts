@@ -136,14 +136,6 @@ export abstract class ModeBaseClusterCommands extends BaseClusterCommands {
     static override styles: CSSResultGroup = [
         BaseClusterCommands.styles,
         css`
-            select {
-                padding: 8px;
-                border: 1px solid var(--md-sys-color-outline);
-                border-radius: 4px;
-                background: var(--md-sys-color-surface);
-                color: var(--md-sys-color-on-surface);
-                max-width: 100%;
-            }
             .result {
                 margin-top: 8px;
                 padding: 8px 10px;

@@ -8,7 +8,7 @@ import { MODE_BASE_COMMON_TAG_NAMES, modeBaseInfo, type ModeBaseInfo } from "./m
 
 export const WATER_HEATER_MODE_CLUSTER_ID = 0x9e;
 
-/** WaterHeaterMode-specific tags (Matter 1.6 §9.6.7.1). */
+/** ModeBase common tags plus WaterHeaterMode-specific tags (Matter 1.6 §9.6.7.1). */
 const MODE_TAG_NAMES: Record<number, string> = {
     ...MODE_BASE_COMMON_TAG_NAMES,
     0x4000: "Off",
