@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { tagField as field, toNumber } from "./attribute-shapes.js";
+import { tagField as field, toBoolean, toNumber } from "./attribute-shapes.js";
 
 export const ELECTRICAL_GRID_CONDITIONS_CLUSTER_ID = 0xa0;
 
@@ -19,7 +19,7 @@ export type ThreeLevel = "low" | "medium" | "high";
 
 const THREE_LEVELS: Record<number, ThreeLevel> = { 0: "low", 1: "medium", 2: "high" };
 
-/** One ElectricalGridConditionsStruct. Intensities are in gCO2/kWh. */
+/** One ElectricalGridConditionsStruct. Intensities are in grams of CO2 equivalent per kWh. */
 export interface GridConditionsEntryInfo {
     periodStart: number;
     /** Undefined when the period has no definite end. */
@@ -69,13 +69,12 @@ export function electricalGridConditionsInfo(
     endpoint: number,
 ): ElectricalGridConditionsInfo {
     const featureMap = toNumber(attr(attributes, endpoint, ATTR_FEATURE_MAP));
-    const localGeneration = attr(attributes, endpoint, ATTR_LOCAL_GENERATION_AVAILABLE);
     const forecast = attr(attributes, endpoint, ATTR_FORECAST_CONDITIONS);
 
     return {
         supported: featureMap !== undefined,
         forecasting: featureMap !== undefined && (featureMap & FEATURE_FORECASTING) !== 0,
-        localGenerationAvailable: typeof localGeneration === "boolean" ? localGeneration : undefined,
+        localGenerationAvailable: toBoolean(attr(attributes, endpoint, ATTR_LOCAL_GENERATION_AVAILABLE)),
         currentConditions: decodeEntry(attr(attributes, endpoint, ATTR_CURRENT_CONDITIONS)),
         forecastConditions: Array.isArray(forecast)
             ? forecast.map(decodeEntry).filter((entry): entry is GridConditionsEntryInfo => entry !== undefined)
@@ -83,7 +82,7 @@ export function electricalGridConditionsInfo(
     };
 }
 
-/** "120 gCO2/kWh": the intensity, or undefined when the device did not report it. */
+/** "120 gCO₂e/kWh": the intensity, or undefined when the device did not report it. */
 export function formatCarbonIntensity(intensity: number | undefined): string | undefined {
-    return intensity === undefined ? undefined : `${intensity} gCO₂/kWh`;
+    return intensity === undefined ? undefined : `${intensity} gCO₂e/kWh`;
 }

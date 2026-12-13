@@ -83,7 +83,7 @@ describe("electricalGridConditionsInfo", () => {
     });
 
     it("formats carbon intensity", () => {
-        expect(formatCarbonIntensity(-5)).to.equal("-5 gCO₂/kWh");
+        expect(formatCarbonIntensity(-5)).to.equal("-5 gCO₂e/kWh");
         expect(formatCarbonIntensity(undefined)).to.equal(undefined);
     });
 });

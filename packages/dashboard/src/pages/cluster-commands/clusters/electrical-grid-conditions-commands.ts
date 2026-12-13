@@ -62,7 +62,7 @@ export class ElectricalGridConditionsClusterCommands extends BaseClusterCommands
                     <span class="label">Grid</span>
                     ${this._renderLevel(entry.gridCarbonLevel)}
                     <span class="value">${formatCarbonIntensity(entry.gridCarbonIntensity) ?? "—"}</span>
-                    <span class="label">Local</span>
+                    <span class="label">Premises</span>
                     ${this._renderLevel(entry.localCarbonLevel)}
                     <span class="value">${formatCarbonIntensity(entry.localCarbonIntensity) ?? "—"}</span>
                 </div>
@@ -90,7 +90,7 @@ export class ElectricalGridConditionsClusterCommands extends BaseClusterCommands
                         <tr>
                             <th>Period</th>
                             <th>Grid</th>
-                            <th>Local</th>
+                            <th>Premises</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -177,17 +177,17 @@ export class ElectricalGridConditionsClusterCommands extends BaseClusterCommands
                 border: 1px solid var(--md-sys-color-outline-variant);
             }
             .level.low {
-                color: var(--success-color);
+                color: var(--md-sys-color-on-surface);
                 background: color-mix(in srgb, var(--success-color) 18%, transparent);
                 border-color: color-mix(in srgb, var(--success-color) 40%, transparent);
             }
             .level.medium {
-                color: var(--signal-color-medium);
+                color: var(--md-sys-color-on-surface);
                 background: color-mix(in srgb, var(--signal-color-medium) 18%, transparent);
                 border-color: color-mix(in srgb, var(--signal-color-medium) 40%, transparent);
             }
             .level.high {
-                color: var(--danger-color);
+                color: var(--md-sys-color-on-surface);
                 background: color-mix(in srgb, var(--danger-color) 18%, transparent);
                 border-color: color-mix(in srgb, var(--danger-color) 40%, transparent);
             }
