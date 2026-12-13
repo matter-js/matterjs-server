@@ -96,7 +96,7 @@ clusterExtension(
             access: "R V",
             default: 5,
             details:
-                "Reason code of the last preset change; mirrors field 0 of the latest Apple event 0x13490000. Observed values are 1, 3 and 5; their meanings are unconfirmed.",
+                "Reason code of the last preset change; the next Apple event 0x13490000 reports the same value in field 0. Observed values are 1, 3 and 5; their meanings are unconfirmed.",
         },
         {
             id: 0x13490010,
