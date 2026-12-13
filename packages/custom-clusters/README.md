@@ -145,19 +145,26 @@ Apple has not published these attributes. The definitions follow a community wri
 confirmed against a tested thermostat driven live from Apple Home. Attributes still named or described as
 unconfirmed in `src/extensions/thermostat.ts` are best guesses.
 
-| Apple Home setting                        | Attribute                                         | Observed values                                        |
-|-------------------------------------------|---------------------------------------------------|--------------------------------------------------------|
-| Adaptive Temperature on/off               | `AppleAdaptiveTemperatureEnabled` (0x13490002)    | `true` while on                                        |
-| "Change thermostat mode"                  | `AppleAllowSystemModeChange` (0x13490012)         | `true` while on                                        |
-| "Arrival prediction"                      | `AppleArrivalPredictionDisabled` (0x13490013)     | `true` while **off** (inverted)                        |
-| Sleep mode                                | `ApplePresetParticipationList` (0x13490010)       | `enabled` field of the Sleep preset's entry            |
-| Manual hold (setpoint or preset change)   | `AppleManualHoldState` (0x1349000C)               | `2` while TemperatureSetpointHold is on, else `null`   |
-| Home / Away temperatures                  | standard `Presets` (0x0050)                       | not an Apple attribute                                 |
-| "When" (presence in a room)               | none                                              | kept by the Apple home hub, not written to the device  |
+| Apple Home setting                            | Attribute                                      | Observed values                                                                                                  |
+|-----------------------------------------------|------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| Adaptive Temperature on/off                   | `AppleAdaptiveTemperatureEnabled` (0x13490002) | `true` while on                                                                                                  |
+| "Change thermostat mode"                      | `AppleAllowSystemModeChange` (0x13490012)      | `true` while on                                                                                                  |
+| "Arrival prediction"                          | `AppleArrivalPredictionDisabled` (0x13490013)  | `true` while **off** (inverted)                                                                                  |
+| Sleep mode                                    | `ApplePresetParticipationList` (0x13490010)    | `enabled` field of the Sleep preset's entry                                                                      |
+| Extended away                                 | `ApplePresetParticipationList` (0x13490010)    | `enabled` field of the Vacation preset's entry                                                                   |
+| Extended away: heat only / cool only          | `ApplePresetParticipationList` (0x13490010)    | `systemMode` field of the Vacation preset's entry: `1` automatic, `4` heat only, `3` cool only, as in SystemMode |
+| Manual hold (setpoint, preset or mode change) | `AppleManualHoldState` (0x1349000C)            | `2` while TemperatureSetpointHold is on, else `null`                                                             |
+| Home / Away / Extended away temperatures      | standard `Presets` (0x0050)                    | not an Apple attribute                                                                                           |
+| "When" (presence in a room)                   | none                                           | kept by the Apple home hub, not written to the device                                                            |
+
+`AppleLastPresetChangeReason` (0x1349000F) is not an Apple Home setting: it holds the same value as field 0 of the
+latest Apple event 0x13490000, which reports a preset change. Values `1`, `3` and `5` were observed; their meanings are
+unconfirmed.
 
 Turning Adaptive Temperature off also sets `AppleScheduledPresetHandle` (0x13490009) and
 `AppleScheduledPresetHoldExpiry` (0x1349000B) to `null`. Turning it back on cancels a manual hold. The expiry of a
-manual hold is in the standard `SetpointHoldExpiryTimestamp` (0x0052), not in `AppleManualHoldState`.
+timed manual hold is in the standard `SetpointHoldExpiryTimestamp` (0x0052), not in `AppleManualHoldState`; it
+stays `null` during an indefinite hold.
 
 ## Registration
 

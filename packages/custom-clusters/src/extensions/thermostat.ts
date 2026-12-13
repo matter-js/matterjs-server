@@ -92,11 +92,12 @@ clusterExtension(
         },
         {
             id: 0x1349000f,
-            name: "AppleScheduledPresetScenario",
+            name: "AppleLastPresetChangeReason",
             type: "uint8",
             access: "R V",
             default: 5,
-            details: "Index of the scheduled preset's scenario (e.g. At Home, Extended Away).",
+            details:
+                "Reason code of the last preset change; mirrors field 0 of the latest Apple event 0x13490000. Observed values are 1, 3 and 5; their meanings are unconfirmed.",
         },
         {
             id: 0x13490010,
@@ -145,8 +146,8 @@ clusterExtension(
             type: "struct",
             children: [
                 new FieldModel({ id: 0, name: "presetHandle", type: "octstr", conformance: "M" }),
-                // Values observed but their meaning beyond "a participation mode" is unconfirmed.
-                new FieldModel({ id: 1, name: "participationMode", type: "uint8", conformance: "M" }),
+                // Same values as the standard SystemMode; only 1 (Auto), 3 (Cool) and 4 (Heat) observed.
+                new FieldModel({ id: 1, name: "systemMode", type: "uint8", conformance: "M" }),
                 new FieldModel({ id: 2, name: "enabled", type: "bool", conformance: "M" }),
             ],
         },

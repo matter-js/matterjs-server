@@ -11203,7 +11203,7 @@ export const clusters: Record<number, ClusterDescription> = {
             "323551247": {
                 "id": 323551247,
                 "cluster_id": 513,
-                "label": "AppleScheduledPresetScenario",
+                "label": "AppleLastPresetChangeReason",
                 "type": "Optional[uint8]",
                 "writable": false
             },
