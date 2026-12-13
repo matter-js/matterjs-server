@@ -13,6 +13,7 @@ This page shows a detailed overview of the changes between versions without the 
     - Several optimizations and fixes
 - Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
 - Enhancement: (@lboue) Dashboard: The node label of a bridged device can be edited in its Bridged Device Basic Information panel
+- Enhancement: (@lboue) Dashboard: The Water Heater Mode cluster has its own panel that shows the current mode and changes it
 - Enhancement: (@lboue) Dashboard: The Commodity Tariff panel shows the current and next price and the schedules of today and tomorrow also for a device that only reports its tariff calendar, and shows friendly credit, auxiliary load, peak period and power threshold of the current and next period
 - Enhancement: (@lboue) Dashboard: The Thermostat panel can create, edit, remove and activate schedules
 - Enhancement: (@lboue) Dashboard: The Electrical Grid Conditions cluster has its own panel showing whether local generation is available, and the current and forecast carbon intensity and level of the grid and of the premises

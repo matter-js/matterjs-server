@@ -4,7 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { decodeChangeToModeResult, deviceEnergyManagementModeInfo } from "../src/util/device-energy-management-mode.js";
+import { deviceEnergyManagementModeInfo } from "../src/util/device-energy-management-mode.js";
+import { decodeChangeToModeResult } from "../src/util/mode-base.js";
 
 /** ModeOptionStruct/ModeTagStruct entries are field-tag keyed: "0" Label/MfgCode, "1" Mode/Value, "2" ModeTags. */
 const DEM_MODE_ATTRS: Record<string, unknown> = {
