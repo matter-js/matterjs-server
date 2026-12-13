@@ -132,3 +132,42 @@ jobs:
                   MATTER_TEST_SERVER_MODE: docker
                   MATTER_TEST_DOCKER_IMAGE: matterjs-server:ci
               run: npx matter-test esm --prefix packages/matter-server --spec ./test/IntegrationTest.ts
+
+    docker-release-image-test:
+        # Builds the published Dockerfile the way the release does (from packed
+        # workspace tarballs) and runs the integration suite against it.
+        needs: [check-and-lint]
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+              if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
+            - name: Prepare host testing environment
+              if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
+              uses: ./.github/actions/prepare-env
+            - name: Pack npm packages
+              if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
+              run: |
+                  mkdir -p npm-packages
+                  for pkg in $(npm query .workspace | jq -r '.[] | select(.private != true) | .name'); do
+                    npm pack --pack-destination npm-packages --workspace="$pkg"
+                  done
+                  ls -l npm-packages
+            - name: Set up Docker Buildx
+              if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
+              uses: docker/setup-buildx-action@v4
+            - name: Build release image from packed tarballs
+              if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
+              uses: docker/build-push-action@v7
+              with:
+                  context: ./docker/matterjs-server
+                  file: ./docker/matterjs-server/Dockerfile
+                  build-contexts: npm-packages=./npm-packages
+                  push: false
+                  load: true
+                  tags: matterjs-server:release-ci
+            - name: Run integration tests against release image
+              if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
+              env:
+                  MATTER_TEST_SERVER_MODE: docker
+                  MATTER_TEST_DOCKER_IMAGE: matterjs-server:release-ci
+              run: npx matter-test esm --prefix packages/matter-server --spec ./test/IntegrationTest.ts

@@ -14,3 +14,13 @@ updates:
       timezone: Europe/Berlin
     open-pull-requests-limit: 10
     versioning-strategy: increase
+  - package-ecosystem: docker
+    directory: "/docker/matterjs-server"
+    schedule:
+      interval: weekly
+      time: "04:00"
+      timezone: Europe/Berlin
+    ignore:
+      # The Node.js major is a deliberate choice, not a routine bump
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

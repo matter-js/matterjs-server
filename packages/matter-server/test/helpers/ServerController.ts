@@ -122,7 +122,18 @@ export class DockerServerController implements ServerController {
     #runArgs(): string[] {
         const { storagePath, logLevel, enableTestNetDcl } = this.#options;
 
-        const args = ["--name", CONTAINER_NAME, "--network", "host"];
+        // The privileges docs/docker.md recommends; the suite fails if the image needs more.
+        const args = [
+            "--name",
+            CONTAINER_NAME,
+            "--network",
+            "host",
+            "--read-only",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+        ];
 
         // Match file owner to the host runner so the bind-mounted /data is writable by the server.
         const uid = typeof process.getuid === "function" ? process.getuid() : undefined;

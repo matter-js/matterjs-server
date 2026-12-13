@@ -432,6 +432,8 @@ jobs:
                       ghcr.io/${{ github.repository_owner }}/matterjs-server:latest
                       ghcr.io/${{ github.repository_owner }}/matterjs-server:dev
                   push: true
+                  sbom: true
+                  provenance: mode=max
                   labels: ${{ steps.docker_meta.outputs.labels }}
                   annotations: ${{ steps.docker_meta.outputs.annotations }}
                   build-args: |
@@ -449,6 +451,8 @@ jobs:
                       ghcr.io/${{ github.repository_owner }}/matterjs-server:${{ steps.docker_tags.outputs.patch }}
                       ghcr.io/${{ github.repository_owner }}/matterjs-server:dev
                   push: true
+                  sbom: true
+                  provenance: mode=max
                   labels: ${{ steps.docker_meta.outputs.labels }}
                   annotations: ${{ steps.docker_meta.outputs.annotations }}
                   build-args: |
