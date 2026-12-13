@@ -8,14 +8,18 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
-- Enhancement: Update matter.js to the latest 0.18.2 nightly
+- Enhancement: Update matter.js to 0.18.2 and the bundled DCL data to 2026.12.11
     - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
     - Several optimizations and fixes
 - Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
 - Enhancement: (@lboue) Dashboard: The node label of a bridged device can be edited in its Bridged Device Basic Information panel
+- Enhancement: (@lboue) Dashboard: The Water Heater Mode cluster has its own panel that shows the current mode and changes it
 - Enhancement: (@lboue) Dashboard: The Commodity Tariff panel shows the current and next price and the schedules of today and tomorrow also for a device that only reports its tariff calendar, and shows friendly credit, auxiliary load, peak period and power threshold of the current and next period
+- Enhancement: (@fuxiaoming-lumi) The Aqara lighting custom cluster (0x115ffc0f) follows revision 10 of the Aqara manufacturer extension: brightness limits, built-in and user-defined effects, the current effect, flow mode, LED grid, installation and color temperature mode attributes, the effect commands and the features are added. `AqaraLedStripCluster` is renamed to `AqaraLightingCluster`, and `musicSyncEnabled`, `musicSyncEffect` and `musicSyncSensitivity` to `enableFlowMode`, `flowModeEffect` and `flowModeSensitivity`, whose effect values now start with `Undefined` (0). The `effectData` octet string layout is `packages/custom-clusters/docs/aqara-lighting-effect-data.md`
 - Enhancement: (@lboue) Dashboard: The Thermostat panel can create, edit, remove and activate schedules
+- Enhancement: (@lboue) Dashboard: The Electrical Grid Conditions cluster has its own panel showing whether local generation is available, and the current and forecast carbon intensity and level of the grid and of the premises
 - Enhancement: Dashboard: Every node page has an "Export node" button. It saves the node as a file that the "Import node" button on the server page loads as a test node, like a Home Assistant diagnostics download
+- Enhancement: (@lboue) Adds Apple's manufacturer attributes of the Thermostat cluster, which back the Adaptive Temperature feature of Apple Home, to the custom cluster definitions
 - Enhancement: Docker: The image is based on distroless (`nodejs24-debian13`) and is about 45 % smaller, without a shell, package manager, npm or curl. It runs with `--read-only`, `--cap-drop=ALL` and `--security-opt=no-new-privileges`, which the compose file and docs now use. See "Security Hardening" in the Docker docs
 - Enhancement: Docker: Release images carry an SBOM and build provenance attestation
 - Adjustment: Docker: `ping` no longer has the `CAP_NET_RAW` file capability. Pinging a node needs the container's group 1000 in `net.ipv4.ping_group_range`, which Docker sets for containers with their own network; with host networking it is the host's setting, which some distributions (e.g. Debian 12) leave disabled. See "Pinging device fails" in the Docker docs

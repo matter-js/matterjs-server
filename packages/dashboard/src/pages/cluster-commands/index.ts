@@ -20,6 +20,7 @@ export {
 
 // Base class for creating new cluster commands
 export { BaseClusterCommands } from "./base-cluster-commands.js";
+export { ModeBaseClusterCommands } from "./mode-base-cluster-commands.js";
 
 // Cluster command components (auto-register on import)
 import "./clusters/access-control-commands.js";
@@ -36,6 +37,7 @@ import "./clusters/commodity-tariff-commands.js";
 import "./clusters/device-energy-management-mode-commands.js";
 import "./clusters/device-energy-management-commands.js";
 import "./clusters/door-lock-commands.js";
+import "./clusters/electrical-grid-conditions-commands.js";
 import "./clusters/energy-evse-commands.js";
 import "./clusters/icd-management-commands.js";
 import "./clusters/ikea-valve-calibration-commands.js";
@@ -50,4 +52,5 @@ import "./clusters/service-area-commands.js";
 import "./clusters/thermostat-commands.js";
 import "./clusters/user-label-commands.js";
 import "./clusters/water-heater-management-commands.js";
+import "./clusters/water-heater-mode-commands.js";
 import "./clusters/zone-management-commands.js";

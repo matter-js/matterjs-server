@@ -51,7 +51,7 @@ class RecordingThermostatServer extends ThermostatServer.with("Heating", "Coolin
         atomicRequests.push({ ...request, attributeRequests: [...request.attributeRequests] });
         const { begin, beginAttributeStatus, commit, duringBegin } = deviceAnswers;
         switch (request.requestType) {
-            case Thermostat.RequestType.BeginWrite: {
+            case AtomicRequestType.BeginWrite: {
                 await duringBegin?.();
                 if (begin !== undefined) {
                     return begin;
@@ -61,14 +61,14 @@ class RecordingThermostatServer extends ThermostatServer.with("Heating", "Coolin
                     ? answer
                     : { ...answer, attributeStatus: beginAttributeStatus };
             }
-            case Thermostat.RequestType.CommitWrite:
+            case AtomicRequestType.CommitWrite:
                 await deviceAnswers.duringCommit?.();
                 if (commit === undefined) {
                     return await super.atomicRequest(request);
                 }
                 await super.atomicRequest({
                     ...request,
-                    requestType: Thermostat.RequestType.RollbackWrite,
+                    requestType: AtomicRequestType.RollbackWrite,
                     attributeRequests: [PRESETS],
                 });
                 if (typeof commit === "number") {
@@ -207,7 +207,7 @@ describe("write_atomic_attribute on a commissioned device", () => {
     }
 
     /** An AtomicRequest of the test's own, as another client of this controller would send it. */
-    async function atomicRequest(requestType: Thermostat.RequestType) {
+    async function atomicRequest(requestType: AtomicRequestType) {
         return await MockTime.resolve(
             site.peer.parts
                 .require("ep1")
@@ -215,7 +215,7 @@ describe("write_atomic_attribute on a commissioned device", () => {
                 .atomicRequest({
                     requestType,
                     attributeRequests: [PRESETS],
-                    timeout: requestType === Thermostat.RequestType.BeginWrite ? 5000 : undefined,
+                    timeout: requestType === AtomicRequestType.BeginWrite ? 5000 : undefined,
                 }),
         );
     }
@@ -380,8 +380,8 @@ describe("write_atomic_attribute on a commissioned device", () => {
         await writeAtomic({ value: [wirePreset(1900)] });
 
         expect(atomicRequests.map(({ requestType, timeout }) => ({ requestType, timeout }))).deep.equals([
-            { requestType: Thermostat.RequestType.BeginWrite, timeout: 30_000 },
-            { requestType: Thermostat.RequestType.CommitWrite, timeout: undefined },
+            { requestType: AtomicRequestType.BeginWrite, timeout: 30_000 },
+            { requestType: AtomicRequestType.CommitWrite, timeout: undefined },
         ]);
     });
 
@@ -442,7 +442,7 @@ describe("write_atomic_attribute on a commissioned device", () => {
     });
 
     function committedAttributes() {
-        return atomicRequests.find(({ requestType }) => requestType === Thermostat.RequestType.CommitWrite)
+        return atomicRequests.find(({ requestType }) => requestType === AtomicRequestType.CommitWrite)
             ?.attributeRequests;
     }
 
@@ -587,7 +587,7 @@ describe("write_atomic_attribute on a commissioned device", () => {
     });
 
     it("does not roll back after a lost BeginWrite answer, so another client's atomic write still commits", async () => {
-        const held = await atomicRequest(Thermostat.RequestType.BeginWrite);
+        const held = await atomicRequest(AtomicRequestType.BeginWrite);
         expect(held.statusCode).equals(Status.Success);
         received.length = 0;
         let answerBegin = () => {};
@@ -612,7 +612,7 @@ describe("write_atomic_attribute on a commissioned device", () => {
             { macrotasks: true },
         );
         expect(plainWrite.status).equals(Status.Busy);
-        const commit = await atomicRequest(Thermostat.RequestType.CommitWrite);
+        const commit = await atomicRequest(AtomicRequestType.CommitWrite);
         expect(commit.statusCode).equals(Status.Success);
     });
 
@@ -645,7 +645,7 @@ describe("write_atomic_attribute on a commissioned device", () => {
     });
 
     it("answers INVALID_IN_STATE while another atomic write is open and does not roll it back", async () => {
-        const held = await atomicRequest(Thermostat.RequestType.BeginWrite);
+        const held = await atomicRequest(AtomicRequestType.BeginWrite);
         expect(held.statusCode).equals(Status.Success);
         received.length = 0;
 
@@ -653,7 +653,7 @@ describe("write_atomic_attribute on a commissioned device", () => {
 
         expect(refused.status).equals(Status.InvalidInState);
         expect(received).deep.equals(["BeginWrite"]);
-        const commit = await atomicRequest(Thermostat.RequestType.CommitWrite);
+        const commit = await atomicRequest(AtomicRequestType.CommitWrite);
         expect(commit.statusCode).equals(Status.Success);
     });
 
