@@ -16,6 +16,7 @@ This page shows a detailed overview of the changes between versions without the 
 - Enhancement: (@lboue) Dashboard: The Water Heater Mode cluster has its own panel that shows the current mode and changes it
 - Enhancement: (@lboue) Dashboard: The Commodity Tariff panel shows the current and next price and the schedules of today and tomorrow also for a device that only reports its tariff calendar, and shows friendly credit, auxiliary load, peak period and power threshold of the current and next period
 - Enhancement: (@lboue) Dashboard: The Thermostat panel can create, edit, remove and activate schedules
+- Enhancement: (@lboue) Dashboard: The Electrical Grid Conditions cluster has its own panel showing whether local generation is available, and the current and forecast carbon intensity and level of the grid and of the premises
 - Enhancement: Dashboard: Every node page has an "Export node" button. It saves the node as a file that the "Import node" button on the server page loads as a test node, like a Home Assistant diagnostics download
 - Enhancement: (@lboue) Adds Apple's manufacturer attributes of the Thermostat cluster, which back the Adaptive Temperature feature of Apple Home, to the custom cluster definitions
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
