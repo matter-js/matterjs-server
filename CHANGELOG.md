@@ -8,7 +8,7 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
-- Enhancement: Update matter.js to the latest 0.18.2 nightly
+- Enhancement: Update matter.js to 0.18.2 and the bundled DCL data to 2026.12.11
     - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
     - Several optimizations and fixes
 - Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
@@ -17,6 +17,7 @@ This page shows a detailed overview of the changes between versions without the 
 - Enhancement: (@lboue) Dashboard: The Thermostat panel can create, edit, remove and activate schedules
 - Enhancement: (@lboue) Dashboard: The Electrical Grid Conditions cluster has its own panel showing whether local generation is available, and the current and forecast carbon intensity and level of the grid and of the premises
 - Enhancement: Dashboard: Every node page has an "Export node" button. It saves the node as a file that the "Import node" button on the server page loads as a test node, like a Home Assistant diagnostics download
+- Enhancement: (@lboue) Adds Apple's manufacturer attributes of the Thermostat cluster, which back the Adaptive Temperature feature of Apple Home, to the custom cluster definitions
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
 - Fix: A group command with the name of a response command, such as `addGroupResponse`, is refused as an invalid argument instead of failing with an unknown error
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused

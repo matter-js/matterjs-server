@@ -4,4 +4,5 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import "./thermostat.js";
 import "./window-covering.js";
