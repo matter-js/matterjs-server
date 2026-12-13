@@ -36,6 +36,7 @@ import "./clusters/commodity-tariff-commands.js";
 import "./clusters/device-energy-management-mode-commands.js";
 import "./clusters/device-energy-management-commands.js";
 import "./clusters/door-lock-commands.js";
+import "./clusters/electrical-grid-conditions-commands.js";
 import "./clusters/energy-evse-commands.js";
 import "./clusters/icd-management-commands.js";
 import "./clusters/ikea-valve-calibration-commands.js";
