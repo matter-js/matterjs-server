@@ -127,6 +127,43 @@ def test_heiman_short_attribute_ids():
     assert HeimanCluster.Attributes.IndicatorEnable.attribute_id == 0x1004
 
 
+def test_heiman_function_specific_clusters():
+    """Heiman's published clusters expose their attributes, struct, enums and command fields."""
+    from chip.clusters.Types import NullValue
+    from chip.tlv import uint
+    from matter_server.common.custom_clusters import (
+        HeimanSmokeCoCluster,
+        HeimanSoundCluster,
+        HeimanSystemSettingsCluster,
+        HeimanTemperatureHumidityCluster,
+        HeimanVisualIndicatorCluster,
+    )
+
+    climate = HeimanTemperatureHumidityCluster
+    assert climate.id == 0x120BFE90
+    assert climate.Attributes.TemperatureOffset.attribute_type.Type == (int | None)
+    assert climate.Attributes.VpdLowThreshold.attribute_id == 0x0011
+
+    assert HeimanSmokeCoCluster.id == 0x120BFE91
+    assert HeimanSmokeCoCluster.Attributes.SmokeRawValue.FromTagDictOrRawValue(None) == NullValue
+    assert HeimanSmokeCoCluster.Enums.SmokeParticleTypeEnum.kFoam == 4
+
+    assert HeimanVisualIndicatorCluster.id == 0x120BFE92
+    assert HeimanVisualIndicatorCluster.Attributes.IndicatorLightLevelControl.attribute_id == 0x0001
+
+    sound = HeimanSoundCluster
+    assert sound.id == 0x120BFE93
+    assert int(sound.Bitmaps.SoundBitmap.kTone911) == 0x40
+    start = sound.Commands.StartSiren(sound=sound.Bitmaps.SoundBitmap.kDoorbell, duration=uint(60))
+    assert start.ToTLV() == bytes.fromhex("1524010424023c18")
+
+    settings = HeimanSystemSettingsCluster
+    assert settings.id == 0x120BFEFF
+    schedule = settings.Structs.HeimanDoNotDisturbScheduleStruct(startMinute=uint(1200), endMinute=uint(480))
+    assert settings.Attributes.DoNotDisturbSchedule.FromTagDictOrRawValue({0: uint(1200), 1: uint(480)}) == schedule
+    assert settings.Commands.PermitChildDeviceJoin.command_id == 0x00
+
+
 def test_yeelight_vendor_ids():
     """Yeelight clusters use vendor-prefixed attribute and command ids, as the device reports them."""
     from matter_server.common.custom_clusters import (

@@ -19589,6 +19589,454 @@ export const clusters: Record<number, ClusterDescription> = {
         },
         "features": {}
     },
+    "302775952": {
+        "id": 302775952,
+        "label": "HeimanTemperatureHumidityCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775952,
+                "label": "TemperatureOffset",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775952,
+                "label": "HumidityOffset",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 302775952,
+                "label": "DewPointTemperature",
+                "type": "Optional[Nullable[int16]]",
+                "writable": false
+            },
+            "3": {
+                "id": 3,
+                "cluster_id": 302775952,
+                "label": "DewPointHighThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "4": {
+                "id": 4,
+                "cluster_id": 302775952,
+                "label": "DewPointLowThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "5": {
+                "id": 5,
+                "cluster_id": 302775952,
+                "label": "TemperatureHumidityIndex",
+                "type": "Optional[Nullable[int16]]",
+                "writable": false
+            },
+            "6": {
+                "id": 6,
+                "cluster_id": 302775952,
+                "label": "ThiLowThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "7": {
+                "id": 7,
+                "cluster_id": 302775952,
+                "label": "ThiHighThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "8": {
+                "id": 8,
+                "cluster_id": 302775952,
+                "label": "HeatIndex",
+                "type": "Optional[Nullable[int16]]",
+                "writable": false
+            },
+            "9": {
+                "id": 9,
+                "cluster_id": 302775952,
+                "label": "HeatIndexHighThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "10": {
+                "id": 10,
+                "cluster_id": 302775952,
+                "label": "HeatIndexLowThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "11": {
+                "id": 11,
+                "cluster_id": 302775952,
+                "label": "TemperatureHighThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "12": {
+                "id": 12,
+                "cluster_id": 302775952,
+                "label": "HumidityHighThreshold",
+                "type": "Optional[uint16]",
+                "writable": true
+            },
+            "13": {
+                "id": 13,
+                "cluster_id": 302775952,
+                "label": "TemperatureLowThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "14": {
+                "id": 14,
+                "cluster_id": 302775952,
+                "label": "HumidityLowThreshold",
+                "type": "Optional[uint16]",
+                "writable": true
+            },
+            "15": {
+                "id": 15,
+                "cluster_id": 302775952,
+                "label": "Vpd",
+                "type": "Optional[Nullable[uint16]]",
+                "writable": false
+            },
+            "16": {
+                "id": 16,
+                "cluster_id": 302775952,
+                "label": "VpdHighThreshold",
+                "type": "Optional[uint16]",
+                "writable": true
+            },
+            "17": {
+                "id": 17,
+                "cluster_id": 302775952,
+                "label": "VpdLowThreshold",
+                "type": "Optional[uint16]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302775952,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302775952,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302775952,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302775952,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302775952,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
+    "302775953": {
+        "id": 302775953,
+        "label": "HeimanSmokeCoCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775953,
+                "label": "SmokeRawValue",
+                "type": "List[uint8]",
+                "writable": false
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775953,
+                "label": "SmokeParticleType",
+                "type": "Optional[Nullable[enum8]]",
+                "writable": false
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302775953,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302775953,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302775953,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302775953,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302775953,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {
+            "0": {
+                "bit": 0,
+                "code": "SMOKE",
+                "label": "Smoke Alarm"
+            },
+            "1": {
+                "bit": 1,
+                "code": "CO",
+                "label": "Co Alarm"
+            }
+        }
+    },
+    "302775954": {
+        "id": 302775954,
+        "label": "HeimanVisualIndicatorCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775954,
+                "label": "IndicatorLightOnOffControl",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775954,
+                "label": "IndicatorLightLevelControl",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302775954,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302775954,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302775954,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302775954,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302775954,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
+    "302775955": {
+        "id": 302775955,
+        "label": "HeimanSoundCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775955,
+                "label": "VolumePercent",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775955,
+                "label": "VolumeLevel",
+                "type": "Optional[enum8]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 302775955,
+                "label": "SupportedSounds",
+                "type": "Optional[map8]",
+                "writable": false
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302775955,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302775955,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302775955,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302775955,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302775955,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775955,
+                "name": "startSiren",
+                "label": "Start Siren"
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775955,
+                "name": "stopSiren",
+                "label": "Stop Siren"
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 302775955,
+                "name": "mute",
+                "label": "Mute"
+            }
+        },
+        "features": {}
+    },
+    "302776063": {
+        "id": 302776063,
+        "label": "HeimanSystemSettingsCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302776063,
+                "label": "DoNotDisturbEnabled",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302776063,
+                "label": "DoNotDisturbSchedule",
+                "type": "Optional[HeimanDoNotDisturbScheduleStruct]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 302776063,
+                "label": "DiagnosticsEnable",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302776063,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302776063,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302776063,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302776063,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302776063,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302776063,
+                "name": "permitChildDeviceJoin",
+                "label": "Permit Child Device Join"
+            }
+        },
+        "features": {}
+    },
     "305134641": {
         "id": 305134641,
         "label": "InovelliCluster",

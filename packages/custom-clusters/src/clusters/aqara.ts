@@ -4,112 +4,32 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Decorator } from "@matter/main";
+import { Bytes } from "@matter/main";
 import {
-    Access,
     attribute,
     bool,
     cluster,
-    ClusterModel,
     command,
-    DatatypeModel,
     endpointNo,
     event,
     field,
-    FieldModel,
-    FieldSemantics,
     int16,
-    InvalidMetadataError,
     listOf,
     mandatory,
     nullable,
     octstr,
     response,
-    Semantics,
     single,
     string,
     uint8,
     uint16,
     uint32,
-    ValueModel,
     writable,
 } from "@matter/main/model";
+import { constraint, enumeration, manage, manageCommand, revision, withFeatures } from "../model-helpers.js";
 
 // Occupancy Sensor (0x0107) splits these clusters by feature. The leader endpoint serves configuration
 // plus LEADER; each zone is a child Occupancy Sensor endpoint with CHILD.
-
-function enumeration(name: string, base: "enum8" | "enum16", values: Record<string, number>) {
-    return new DatatypeModel({
-        name,
-        type: base,
-        children: Object.entries(values).map(([fieldName, id]) => new FieldModel({ name: fieldName, id })),
-    });
-}
-
-function constraint(definition: string): Decorator.PropertyCollector {
-    return Decorator((_target, context) => {
-        const model = FieldSemantics.of(context).mutableModel;
-        if (!(model instanceof ValueModel)) {
-            throw new InvalidMetadataError(`Cannot constrain ${String(context.name)}`);
-        }
-        model.constraint = definition;
-    });
-}
-
-/** Spec access RVWM / command access M: a write or invoke requires Manage. */
-function setManageAccess(_target: unknown, context: DecoratorContext) {
-    const model = FieldSemantics.of(context).mutableModel;
-    if (!(model instanceof ValueModel)) {
-        throw new InvalidMetadataError(`Cannot set manage access on ${String(context.name)}`);
-    }
-    model.access = new Access({ ...model.access, writePriv: Access.Privilege.Manage });
-}
-
-const manage = Decorator<Decorator.PropertyCollector>(setManageAccess);
-const manageCommand = Decorator<Decorator.MethodCollector>(setManageAccess);
-
-/** The extension's ClusterRevision. A local copy keeps the global attribute unchanged. */
-function revision(value: number): Decorator.ClassCollector {
-    return Decorator((_target, context) => {
-        const model = Semantics.of(context).mutableModel;
-        if (!(model instanceof ClusterModel)) {
-            throw new InvalidMetadataError(`Cannot set the revision of ${model.name}`);
-        }
-        const current = model.attributes(0xfffd);
-        if (current === undefined) {
-            throw new InvalidMetadataError(`${model.name} has no ClusterRevision attribute`);
-        }
-        const owned = current.parent === model ? current : current.clone();
-        owned.default = value;
-        if (owned.parent !== model) {
-            model.children.push(owned);
-        }
-    });
-}
-
-function withFeatures(features: { code: string; bit: number; title: string }[]): Decorator.ClassCollector {
-    return Decorator((_target, context) => {
-        const model = Semantics.of(context).mutableModel;
-        if (!(model instanceof ClusterModel)) {
-            throw new InvalidMetadataError(`Cannot add features to ${model.name}`);
-        }
-        let featureMap = model.featureMap;
-        if (featureMap.parent !== model) {
-            featureMap = featureMap.clone();
-            model.children.push(featureMap);
-        }
-        for (const feature of features) {
-            featureMap.children.push(
-                new FieldModel({
-                    name: feature.code,
-                    title: feature.title,
-                    constraint: String(feature.bit),
-                    conformance: "O",
-                }),
-            );
-        }
-    });
-}
 
 const InstallModeEnum = enumeration("InstallModeEnum", "enum8", {
     Unknown: 0,

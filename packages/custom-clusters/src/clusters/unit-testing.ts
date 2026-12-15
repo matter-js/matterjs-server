@@ -9,10 +9,8 @@ import {
     attribute,
     bool,
     cluster,
-    DatatypeModel,
     double,
     field,
-    FieldModel,
     listOf,
     mandatory,
     octstr,
@@ -21,20 +19,11 @@ import {
     uint8,
     writable,
 } from "@matter/main/model";
+import { bitmap, enumeration } from "../model-helpers.js";
 
-function datatype(name: string, type: string, values: Record<string, number>, valueKey: "id" | "constraint") {
-    return new DatatypeModel({
-        name,
-        type,
-        children: Object.entries(values).map(
-            ([fieldName, value]) => new FieldModel({ name: fieldName, [valueKey]: value }),
-        ),
-    });
-}
-
-const SimpleEnum = datatype("SimpleEnum", "enum8", { Unspecified: 0, ValueA: 1, ValueB: 2, ValueC: 3 }, "id");
-const SimpleBitmap = datatype("SimpleBitmap", "map8", { ValueA: 0, ValueB: 1, ValueC: 2 }, "constraint");
-const TestGlobalEnum = datatype("TestGlobalEnum", "enum8", { SomeValue: 0, SomeOtherValue: 1, FinalValue: 2 }, "id");
+const SimpleEnum = enumeration("SimpleEnum", "enum8", { Unspecified: 0, ValueA: 1, ValueB: 2, ValueC: 3 });
+const SimpleBitmap = bitmap("SimpleBitmap", "map8", { ValueA: 0, ValueB: 1, ValueC: 2 });
+const TestGlobalEnum = enumeration("TestGlobalEnum", "enum8", { SomeValue: 0, SomeOtherValue: 1, FinalValue: 2 });
 
 /** `SimpleStruct` of CHIP's UnitTesting cluster (`test-cluster.xml`). */
 class UnitTestingSimpleStruct {

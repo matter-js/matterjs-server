@@ -18,7 +18,12 @@ Custom clusters are used by device manufacturers to expose proprietary functiona
 | `EveCluster`                        | 0x130afc01 | Eve (0x130a/4874)          | Energy monitoring, weather, motion sensors |
 | `InovelliCluster`                   | 0x122ffc31 | Inovelli (0x122f/4961)     | LED indicator controls                     |
 | `NeoCluster`                        | 0x125dfc11 | Neo (0x125d/4991)          | Power metering                             |
-| `HeimanCluster`                     | 0x120bfc01 | Heiman (0x120b/4619)       | Sensor states, alarms                      |
+| `HeimanCluster`                     | 0x120bfc01 | Heiman (0x120b/4619)       | Legacy cluster: sensor states, alarms, siren |
+| `HeimanTemperatureHumidityCluster`  | 0x120bfe90 | Heiman (0x120b/4619)       | Offsets, dew point, heat index, VPD, thresholds |
+| `HeimanSmokeCoCluster`              | 0x120bfe91 | Heiman (0x120b/4619)       | Smoke sensor raw value and particle type   |
+| `HeimanVisualIndicatorCluster`      | 0x120bfe92 | Heiman (0x120b/4619)       | Indicator light switch and brightness      |
+| `HeimanSoundCluster`                | 0x120bfe93 | Heiman (0x120b/4619)       | Volume, siren and mute                     |
+| `HeimanSystemSettingsCluster`       | 0x120bfeff | Heiman (0x120b/4619)       | Do Not Disturb, diagnostics, child device joining |
 | `IkeaValveCalibrationCluster`       | 0x117cfc01 | IKEA (0x117c/4476)         | Thermostat valve calibration               |
 | `ThirdRealityMeteringCluster`       | 0x130dfc02 | ThirdReality (0x130d/4877) | Power metering                             |
 | `WagoCluster`                       | 0x1534fc00 | WAGO (0x1534/5428)         | Relay switch input configuration           |
