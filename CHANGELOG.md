@@ -8,6 +8,7 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
+- Fix: The server no longer downloads the development certificates from the connectedhomeip GitHub repository at startup and in the daily update, because the bundled DCL data already contains them. This used up the GitHub API limit of 60 requests per hour that all devices on the network share. Set the env var `MATTER_DCL_FETCHGITHUBCERTIFICATES=true` to download them again, e.g. for a development certificate added after the bundled DCL data was built
 - Enhancement: Update matter.js to 0.18.2 and the bundled DCL data to 2026.12.11
     - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
     - Several optimizations and fixes
