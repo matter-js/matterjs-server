@@ -115,7 +115,7 @@ function isIdentityConflict(error: unknown): boolean {
 /** Maximum number of events to keep in the history buffer */
 const EVENT_HISTORY_SIZE = 25;
 
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 const MAX_INTERACTION_TIMEOUT_MS = Number.MAX_SAFE_INTEGER;
 /** The Timeout field of a Matter TimedRequest is a uint16. */
 const MAX_TIMED_REQUEST_TIMEOUT_MS = 0xffff;
@@ -1001,6 +1001,12 @@ export class WebSocketControllerHandler implements WebServerHandler {
                 case "unsubscribe":
                     result = this.#handleUnsubscribe(args, connection);
                     break;
+                case "enable_node":
+                    result = await this.#handleSetNodeEnabled(args, true, ownerId);
+                    break;
+                case "disable_node":
+                    result = await this.#handleSetNodeEnabled(args, false, ownerId);
+                    break;
                 case "enable_auto_subscription":
                     result = await this.#handleSetAutoSubscription(args, true);
                     break;
@@ -1628,6 +1634,23 @@ export class WebSocketControllerHandler implements WebServerHandler {
         }
         this.#interactionSubscriptions.delete(key);
         entry.subscription.close();
+        return null;
+    }
+
+    async #handleSetNodeEnabled(
+        args: ArgsOf<"enable_node" | "disable_node">,
+        enabled: boolean,
+        ownerId: string,
+    ): Promise<null> {
+        const nodeId = this.#targetNodeId(args.node_id, enabled ? "enable_node" : "disable_node");
+        if (TestNodeCommandHandler.isTestNodeId(nodeId)) {
+            throw ServerError.invalidArguments("Test nodes cannot be enabled or disabled");
+        }
+        if (!enabled) {
+            // A camera streams to the client directly, so closing the server's connection does not end a stream.
+            await this.#controller.cameraStreamsIfCreated?.stopNode(nodeId, ownerId);
+        }
+        await this.#commandHandler.setNodeEnabled(nodeId, enabled);
         return null;
     }
 

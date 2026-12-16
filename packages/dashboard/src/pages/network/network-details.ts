@@ -29,6 +29,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { clientContext } from "../../client/client-context.js";
 import "../../components/ha-svg-icon";
 import { formatNodeAddressFromAny, getEffectiveFabricIndex } from "../../util/format_hex.js";
+import { offlineStatus } from "../../util/node-status.js";
 import { reducedMotionStyles } from "../../util/shared-styles.js";
 import type { SignalLevel, ThreadEdgePair, ThreadExternalDevice } from "./network-types.js";
 import type { NodeConnection } from "./network-utils.js";
@@ -400,6 +401,7 @@ export class NetworkDetails extends LitElement {
     private _renderNodeInfo(node: MatterNode): TemplateResult | typeof nothing {
         const networkType = getNetworkType(node);
 
+        const status = offlineStatus(node);
         return html`
             <div class="section">
                 <h4>Device Info</h4>
@@ -431,8 +433,8 @@ export class NetworkDetails extends LitElement {
                 </div>
                 <div class="info-row">
                     <span class="label">Status:</span>
-                    <span class="value ${node.available ? "status-online" : "status-offline"}"
-                        >${node.available ? "Online" : "Offline"}</span
+                    <span class="value ${status === undefined ? "status-online" : "status-offline"}"
+                        >${status ?? "Online"}</span
                     >
                 </div>
             </div>

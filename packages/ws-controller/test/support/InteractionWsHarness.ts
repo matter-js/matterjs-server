@@ -117,6 +117,9 @@ export class InteractionWsHarness {
     readonly subscribeRequests = new Array<InteractionSubscribeRequest>();
     readonly readRequests = new Array<InteractionReadRequest>();
     readonly autoSubscriptionRequests = new Array<{ nodeId: NodeId; enabled: boolean }>();
+    readonly enablementRequests = new Array<{ nodeId: NodeId; enabled: boolean }>();
+    /** Node and number of enablement requests already received when its camera streams were stopped. */
+    readonly stoppedCameraNodes = new Array<{ nodeId: NodeId; enablementRequests: number }>();
     readonly subscriptions = new Array<FakeSubscription>();
     readonly invokeRequests = new Array<InvokeRequest>();
     invokeError?: Error;
@@ -183,6 +186,9 @@ export class InteractionWsHarness {
             setAutoSubscription: async (nodeId: NodeId, enabled: boolean) => {
                 harness.autoSubscriptionRequests.push({ nodeId, enabled });
             },
+            setNodeEnabled: async (nodeId: NodeId, enabled: boolean) => {
+                harness.enablementRequests.push({ nodeId, enabled });
+            },
             handleInvoke: async (request: InvokeRequest) => {
                 harness.invokeRequests.push(request);
                 if (harness.invokeError !== undefined) {
@@ -198,6 +204,15 @@ export class InteractionWsHarness {
         };
         const controller = {
             commandHandler,
+            cameraStreamsIfCreated: {
+                releaseConnection: async () => {},
+                stopNode: async (nodeId: NodeId) => {
+                    harness.stoppedCameraNodes.push({
+                        nodeId,
+                        enablementRequests: harness.enablementRequests.length,
+                    });
+                },
+            },
             threadDiagnostics: { events: { batchUpdated: new Observable() } },
         } as unknown as MatterController;
 

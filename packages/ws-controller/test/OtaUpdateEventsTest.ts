@@ -79,6 +79,41 @@ describe("OTA update events", () => {
         expect(queries).equals(0);
     });
 
+    describe("when the node is disabled", () => {
+        const { hasConsent, removeConsent } = SoftwareUpdateManager.prototype;
+
+        afterEach(() => {
+            SoftwareUpdateManager.prototype.hasConsent = hasConsent;
+            SoftwareUpdateManager.prototype.removeConsent = removeConsent;
+        });
+
+        async function disable() {
+            await MockTime.resolve(site.handler.setNodeEnabled(NODE_ID, false), { macrotasks: true });
+            expect(site.handler.getNodeDetails(NODE_ID).disabled).equals(true);
+        }
+
+        it("cancels its pending update", async () => {
+            const cancelled = new Array<{ peer: PeerAddress; disabled?: boolean }>();
+            SoftwareUpdateManager.prototype.hasConsent = () => true;
+            SoftwareUpdateManager.prototype.removeConsent = async peer => {
+                cancelled.push({ peer, disabled: site.handler.getNodeDetails(NODE_ID).disabled });
+            };
+
+            await disable();
+
+            expect(cancelled.map(({ peer, disabled }) => [peer.nodeId, disabled])).deep.equals([[NODE_ID, true]]);
+        });
+
+        it("disables it although the update cannot be cancelled", async () => {
+            SoftwareUpdateManager.prototype.hasConsent = () => true;
+            SoftwareUpdateManager.prototype.removeConsent = async () => {
+                throw new Error("cancel failed");
+            };
+
+            await disable();
+        });
+    });
+
     it("reports an update the node cannot take as an update error", async () => {
         await checkNodeUpdate();
 

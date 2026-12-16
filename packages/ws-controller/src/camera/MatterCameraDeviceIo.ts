@@ -201,7 +201,7 @@ export class MatterCameraDeviceIo implements CameraDeviceIo {
             Read.Attribute({ endpoint: endpointId, cluster: CameraAvStreamManagement, attributes: attribute }),
         );
         try {
-            for await (const chunk of this.#handler.getNode(nodeId).interaction.read(read)) {
+            for await (const chunk of this.#handler.enabledNode(nodeId).interaction.read(read)) {
                 for await (const _entry of chunk);
             }
         } catch (error) {

@@ -19,10 +19,10 @@ export interface PeerSettingsRepairMarker {
  * matter.js. Those versions connected each peer by hand and persisted `isDisabled: true` to keep matter.js out
  * of it, so a peer left as stored is skipped by the controller's own start-up connect without any log entry.
  *
- * Checks every commissioned peer on every start, because a marked scope can still hold such a peer: one that
- * failed to load is not among the commissioned peers, so the pass that set the marker did not see it. The marker
- * only records that a pass completed. This enables every disabled peer, so nothing else may use `isDisabled` to
- * keep a peer disabled. `autoSubscribe` is not part of the repair, {@link applyAutoSubscribe} owns it.
+ * Runs once per storage scope: `isDisabled` also stores that a user disabled the node, which later starts must
+ * keep. A pass in which a peer could not be repaired is repeated on the next start, for all peers. A peer that
+ * fails to load during that one pass stays disabled. Once it loads, {@link logDisabledPeers} reports it and the
+ * user can enable it. `autoSubscribe` is not part of the repair, {@link applyAutoSubscribe} owns it.
  *
  * Call before the controller node goes online, so the corrected settings are what matter.js acts on.
  *
@@ -33,6 +33,10 @@ export async function repairRestoredPeers(
     scope: string,
     marker: PeerSettingsRepairMarker,
 ): Promise<number> {
+    if (marker.hasRepairedPeerSettings(scope)) {
+        return 0;
+    }
+
     const repaired = new Array<string>();
     let failed = 0;
     for (const peer of node.peers.commissioned) {
@@ -46,12 +50,9 @@ export async function repairRestoredPeers(
         }
     }
 
-    const repairedBefore = marker.hasRepairedPeerSettings(scope);
     if (repaired.length > 0) {
         logger.notice(
-            `Repaired the stored connection settings of ${repaired.length} peer(s) from an earlier version${
-                repairedBefore ? " (an earlier start already ran this repair)" : ""
-            }: ${repaired.join(", ")}`,
+            `Repaired the stored connection settings of ${repaired.length} peer(s) from an earlier version: ${repaired.join(", ")}`,
         );
     }
     if (failed > 0) {
@@ -59,9 +60,7 @@ export async function repairRestoredPeers(
         return repaired.length;
     }
 
-    if (!repairedBefore) {
-        await marker.markPeerSettingsRepaired(scope);
-    }
+    await marker.markPeerSettingsRepaired(scope);
     return repaired.length;
 }
 
@@ -84,6 +83,16 @@ async function repairRestoredPeer(peer: ClientNode): Promise<boolean> {
     }
     await peer.set({ network: patch });
     return true;
+}
+
+/** Log which peers are disabled, because matter.js leaves them out of the start-up connect without a log entry. */
+export function logDisabledPeers(node: ServerNode) {
+    const disabled = node.peers.commissioned.filter(peer => peer.maybeStateOf(NetworkClient)?.isDisabled);
+    if (disabled.length > 0) {
+        logger.notice(
+            `${disabled.length} node(s) are disabled and will not be connected until enabled: ${disabled.join(", ")}`,
+        );
+    }
 }
 
 /**
