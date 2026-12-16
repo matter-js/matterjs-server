@@ -36,6 +36,7 @@ This page shows a detailed overview of the changes between versions without the 
 - Fix: `device_command` and `batched_device_commands` with a `command_name` in snake_case return the command's response instead of an empty object, and no longer write the raw response to the warning log
 - Fix: The debug logs of the server and the TypeScript client mask secrets in command responses: Thread datasets, Wi-Fi passphrases, PINs, group keys and passcode verifiers
 - Fix: (@lboue) Dashboard: Thermostat schedule and preset handles made of readable text, such as `eco`, are shown as text instead of hex
+- Enhancement: (@BryanH1128) Adds the Zimi custom clusters (0x1522fc00, 0x1522fc01) of the Zimi Smarter Switch and Smarter Power Point (button colors and brightness, proximity, child lock and auto-off) to the custom cluster definitions
 
 ## 1.6.1 (2026-11-25)
 

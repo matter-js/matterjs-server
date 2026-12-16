@@ -77,6 +77,8 @@ def test_custom_cluster_imports():
         NeoCluster,
         ThirdRealityMeteringCluster,
         WagoCluster,
+        ZimiSenoaCluster,
+        ZimiSwitchCluster,
     )
 
     assert EveCluster is not None
@@ -91,6 +93,10 @@ def test_custom_cluster_imports():
     assert hasattr(IkeaValveCalibrationCluster.Attributes, "CalibrationStatus")
     assert hasattr(IkeaValveCalibrationCluster.Attributes, "LastCalibrationError")
     assert hasattr(IkeaValveCalibrationCluster.Commands, "TriggerCalibration")
+    assert hasattr(ZimiSenoaCluster.Attributes, "LEDMode")
+    assert hasattr(ZimiSenoaCluster.Attributes, "OnColor")
+    assert hasattr(ZimiSwitchCluster.Attributes, "PowerLockEnable")
+    assert hasattr(ZimiSwitchCluster.Attributes, "AutoOffTimeSecond")
 
 
 def test_eve_new_attributes_exist():

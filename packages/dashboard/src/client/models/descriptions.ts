@@ -20905,6 +20905,204 @@ export const clusters: Record<number, ClusterDescription> = {
         "commands": {},
         "features": {}
     },
+    "354614272": {
+        "id": 354614272,
+        "label": "ZimiSenoaCluster",
+        "attributes": {
+            "1": {
+                "id": 1,
+                "cluster_id": 354614272,
+                "label": "ProxEnable",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 354614272,
+                "label": "ProxIdleBrightness",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "16": {
+                "id": 16,
+                "cluster_id": 354614272,
+                "label": "LedMode",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "18": {
+                "id": 18,
+                "cluster_id": 354614272,
+                "label": "MinBrightness",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "19": {
+                "id": 19,
+                "cluster_id": 354614272,
+                "label": "MaxBrightness",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "32": {
+                "id": 32,
+                "cluster_id": 354614272,
+                "label": "OnColor",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "33": {
+                "id": 33,
+                "cluster_id": 354614272,
+                "label": "OnSoftTone",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "34": {
+                "id": 34,
+                "cluster_id": 354614272,
+                "label": "OffColor",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "35": {
+                "id": 35,
+                "cluster_id": 354614272,
+                "label": "OffSoftTone",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 354614272,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 354614272,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 354614272,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 354614272,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 354614272,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
+    "354614273": {
+        "id": 354614273,
+        "label": "ZimiSwitchCluster",
+        "attributes": {
+            "16": {
+                "id": 16,
+                "cluster_id": 354614273,
+                "label": "PowerLockEnable",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "17": {
+                "id": 17,
+                "cluster_id": 354614273,
+                "label": "AutoOffEnable",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "18": {
+                "id": 18,
+                "cluster_id": 354614273,
+                "label": "AutoOffTimeSecond",
+                "type": "Optional[uint32]",
+                "writable": true
+            },
+            "32": {
+                "id": 32,
+                "cluster_id": 354614273,
+                "label": "OnColor",
+                "type": "Optional[Nullable[uint8]]",
+                "writable": true
+            },
+            "33": {
+                "id": 33,
+                "cluster_id": 354614273,
+                "label": "OnSoftTone",
+                "type": "Optional[Nullable[uint8]]",
+                "writable": true
+            },
+            "34": {
+                "id": 34,
+                "cluster_id": 354614273,
+                "label": "OffColor",
+                "type": "Optional[Nullable[uint8]]",
+                "writable": true
+            },
+            "35": {
+                "id": 35,
+                "cluster_id": 354614273,
+                "label": "OffSoftTone",
+                "type": "Optional[Nullable[uint8]]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 354614273,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 354614273,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 354614273,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 354614273,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 354614273,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
     "355793920": {
         "id": 355793920,
         "label": "WagoCluster",

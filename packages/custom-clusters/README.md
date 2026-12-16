@@ -32,6 +32,8 @@ Custom clusters are used by device manufacturers to expose proprietary functiona
 | `YeelightCubeControlCluster`        | 0x1312fc02 | Yeelight (0x1312/4882)     | Cube Lite display direction                |
 | `YeelightEnhancedColorEffectConfigV2Cluster` | 0x1312fc05 | Yeelight (0x1312/4882) | Cube Lite effects, drawings, playlist, GIF upload |
 | `YeelightOverTheAirCluster`         | 0x1312fc11 | Yeelight (0x1312/4882)     | Cube Lite firmware update state            |
+| `ZimiSenoaCluster`                  | 0x1522fc00 | Zimi (0x1522/5410)         | Smarter Switch and Power Point button colors, brightness and proximity |
+| `ZimiSwitchCluster`                 | 0x1522fc01 | Zimi (0x1522/5410)         | Per-output child lock, auto-off and button colors |
 | `DraftElectricalMeasurementCluster` | 0x00000b04 | Various                    | Draft Matter 1.0 electrical measurement    |
 
 `effectData` on `AqaraLightingCluster` is an octet string. Its byte layout is
