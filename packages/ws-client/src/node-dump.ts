@@ -51,6 +51,7 @@ export function createNodeDump(node: MatterNodeData): string {
         last_interview: node.last_interview,
         interview_version: node.interview_version,
         available: node.available,
+        disabled: node.disabled,
         is_bridge: node.is_bridge,
         attributes: redactAttributes(node.attributes),
         attribute_subscriptions: node.attribute_subscriptions,

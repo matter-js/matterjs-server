@@ -153,16 +153,15 @@ describe("ConfigStorage", () => {
             }
         });
 
-        it("reads a scope stored by a version that recorded only one", async () => {
+        it("does not count the marker of versions whose repair could miss peers", async () => {
             const open = persistentConfig();
             const first = await open();
             await first.config.close();
-            // The shape written before this server could run against more than one fabric.
-            first.storage["values"] = { ...first.storage["values"], peerSettingsRepairedFor: "server" };
+            first.storage["values"] = { ...first.storage["values"], peerSettingsRepairedFor: ["server"] };
 
             const second = await open();
             try {
-                expect(second.config.hasRepairedPeerSettings("server")).to.be.true;
+                expect(second.config.hasRepairedPeerSettings("server")).to.be.false;
             } finally {
                 await second.config.close();
             }

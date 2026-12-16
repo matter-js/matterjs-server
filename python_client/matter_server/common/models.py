@@ -88,6 +88,8 @@ class APICommand(str, Enum):
     ENABLE_AUTO_SUBSCRIPTION = "enable_auto_subscription"  # schema 14+
     DISABLE_AUTO_SUBSCRIPTION = "disable_auto_subscription"  # schema 14+
     PARSE_ONBOARDING_PAYLOAD = "parse_onboarding_payload"  # schema 14+
+    ENABLE_NODE = "enable_node"  # schema 16+
+    DISABLE_NODE = "disable_node"  # schema 16+
 
 
 EventCallBackType = Callable[[EventType, Any], None]
@@ -125,6 +127,8 @@ class MatterNodeData:
     attribute_subscriptions: set[tuple[int | None, int | None, int | None]] = field(default_factory=set)
     # direct parent endpoint of each endpoint other than 0, None when the server does not send it
     endpoint_parents: dict[int, int] | None = None
+    # the server does not connect to the node, see `disable_node`; not sent below schema 16
+    disabled: bool = False
 
 
 @dataclass

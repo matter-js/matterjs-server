@@ -8,7 +8,9 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
+- Feature: Nodes can be disabled and enabled with the new commands `disable_node` and `enable_node`, or with a button on the node page of the dashboard. The server does not connect to a disabled node, also not after a restart, and refuses commands for the device. Removing a disabled node enables it first, so that the device leaves the fabric. The dashboard shows disabled nodes, and the server logs them at startup. This needs WebSocket schema 16 — see [WebSocket API schema changelog](docs/websocket-api-schema-changelog.md)
 - Enhancement: (@lboue) Dashboard: The endpoint and cluster views show the vendor name, vendor id and cluster part of a manufacturer-specific cluster id, e.g. `IKEA of Sweden (0x117C) · Cluster 0xFC01`
+- Adjustment: Nodes that an older server version stored as disabled are enabled once after the update to this version, no longer on every start, so that a node disabled with `disable_node` stays disabled
 
 ## 1.6.2 (2026-12-17)
 

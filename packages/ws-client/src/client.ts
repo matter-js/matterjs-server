@@ -613,6 +613,16 @@ export class MatterClient {
         await this.sendCommand("unsubscribe", 14, { node_id: nodeId, subscription_id: subscriptionId }, timeout);
     }
 
+    /** Schema 16. Enables a node disabled with {@link disableNode}. Resolves before the node is connected. */
+    async enableNode(nodeId: number | bigint, timeout?: number): Promise<void> {
+        await this.sendCommand("enable_node", 16, { node_id: nodeId }, timeout);
+    }
+
+    /** Schema 16. Keeps the server from connecting to the node, also after a restart. Commands for the device then fail. */
+    async disableNode(nodeId: number | bigint, timeout?: number): Promise<void> {
+        await this.sendCommand("disable_node", 16, { node_id: nodeId }, timeout);
+    }
+
     /**
      * Schema 14. Switches the server's own subscription to the node on; see the API docs for when this fails. Only
      * available with the server running with auto subscription disabled.

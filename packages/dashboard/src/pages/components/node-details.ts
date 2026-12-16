@@ -19,6 +19,7 @@ import {
     mdiFileExport,
     mdiMicrophone,
     mdiPencil,
+    mdiPower,
     mdiShareVariant,
     mdiTrashCan,
     mdiUpdate,
@@ -41,6 +42,7 @@ import { getEndpointDeviceTypes } from "../../util/endpoints.js";
 import { errorText } from "../../util/error-text.js";
 import { ICD_CLUSTER_ID, icdBadge } from "../../util/icd.js";
 import { downloadNodeExport } from "../../util/node-export.js";
+import { canChangeEnablement, offlineStatus } from "../../util/node-status.js";
 import { formatManualPairingCode, renderPairingQrCodeDataUri } from "../../util/pairing-code.js";
 import { bindingContext } from "./context.js";
 
@@ -94,6 +96,9 @@ export class NodeDetails extends LitElement {
     @state()
     private _otaUploadInProgress: boolean = false;
 
+    @state()
+    private _enablementInProgress: boolean = false;
+
     private get _otaUploadSupported(): boolean {
         return (this.client?.serverInfo?.schema_version ?? 0) >= OTA_UPLOAD_MIN_SCHEMA;
     }
@@ -109,8 +114,9 @@ export class NodeDetails extends LitElement {
         // Audio-only live view (e.g. Audio Doorbell, Intercom) gets its own label/icon rather
         // than "Live View", since no video is actually streamed.
         const isAudioOnly = supportsAudioOnlyLiveView(this.node, this.endpoint);
-        const badge = icdBadge(this.node.attributes, this.node.available);
+        const badge = icdBadge(this.node.attributes, this.node.available, this.node.disabled);
         const firmwareVersion = this._formatSoftwareVersion();
+        const status = offlineStatus(this.node);
 
         return html`
             <md-list>
@@ -131,7 +137,7 @@ export class NodeDetails extends LitElement {
                                   `
                                 : nothing
                         }
-                        ${this.node.available ? nothing : html` <span class="status">OFFLINE</span>`}
+                        ${status === undefined ? nothing : html` <span class="status">${status.toUpperCase()}</span>`}
                         ${
                             badge
                                 ? html`<a
@@ -144,6 +150,16 @@ export class NodeDetails extends LitElement {
                         }
                     </div>
                 </md-list-item>
+                ${
+                    this.node.disabled
+                        ? html`<md-list-item>
+                              <div slot="supporting-text">
+                                  This node is disabled. The server does not connect to it and refuses commands for it,
+                                  and its values are not kept up to date, until you enable it.
+                              </div>
+                          </md-list-item>`
+                        : nothing
+                }
                 <md-list-item>
                     <div slot="supporting-text"><span class="left">VendorName: </span>${this.node.vendorName}</div>
                     <div slot="supporting-text"><span class="left">ProductName: </span>${this.node.productName}</div>
@@ -183,7 +199,9 @@ export class NodeDetails extends LitElement {
                 </md-list-item>
                 <md-list-item>
                     <div class="btn-row">
-                        <md-outlined-button @click=${handleAsync(() => this._reinterview())}
+                        <md-outlined-button
+                            @click=${handleAsync(() => this._reinterview())}
+                            ?disabled=${this.node.disabled}
                             >Interview<ha-svg-icon slot="icon" .path=${mdiChatProcessing}></ha-svg-icon
                         ></md-outlined-button>
                         ${
@@ -198,7 +216,9 @@ export class NodeDetails extends LitElement {
                                             this.node.updateStateProgress,
                                         )}<ha-svg-icon slot="icon" .path=${mdiUpdate}></ha-svg-icon
                                     ></md-outlined-button>`
-                                  : html`<md-outlined-button @click=${handleAsync(() => this._searchUpdate())}
+                                  : html`<md-outlined-button
+                                        @click=${handleAsync(() => this._searchUpdate())}
+                                        ?disabled=${this.node.disabled}
                                         >Update<ha-svg-icon slot="icon" .path=${mdiUpdate}></ha-svg-icon
                                     ></md-outlined-button>`
                         }
@@ -229,9 +249,23 @@ export class NodeDetails extends LitElement {
                                   `
                                 : nothing
                         }
-                        <md-outlined-button @click=${handleAsync(() => this._openCommissioningWindow())}
+                        <md-outlined-button
+                            @click=${handleAsync(() => this._openCommissioningWindow())}
+                            ?disabled=${this.node.disabled}
                             >Share<ha-svg-icon slot="icon" .path=${mdiShareVariant}></ha-svg-icon
                         ></md-outlined-button>
+                        ${
+                            canChangeEnablement(this.node, this.client?.serverInfo?.schema_version)
+                                ? html`<md-outlined-button
+                                      @click=${handleAsync(() => this._toggleEnabled())}
+                                      ?disabled=${this._enablementInProgress}
+                                      >${this.node.disabled ? "Enable" : "Disable"}<ha-svg-icon
+                                          slot="icon"
+                                          .path=${mdiPower}
+                                      ></ha-svg-icon
+                                  ></md-outlined-button>`
+                                : nothing
+                        }
                         <md-outlined-button @click=${() => this._exportNode()}
                             >Export node<ha-svg-icon slot="icon" .path=${mdiFileExport}></ha-svg-icon
                         ></md-outlined-button>
@@ -283,6 +317,31 @@ export class NodeDetails extends LitElement {
         }
     }
 
+    private async _toggleEnabled() {
+        const { node_id: nodeId, disabled } = this.node!;
+        if (
+            !disabled &&
+            !(await showPromptDialog({
+                title: "Disable node",
+                text: "The server closes the connection to this node and does not connect to it again, also after a restart, until you enable it. The node stays unavailable for all clients, such as Home Assistant. Disable it?",
+                confirmText: "Disable",
+            }))
+        ) {
+            return;
+        }
+        this._enablementInProgress = true;
+        try {
+            await (disabled ? this.client.enableNode(nodeId) : this.client.disableNode(nodeId));
+        } catch (err) {
+            showAlertDialog({
+                title: `Failed to ${disabled ? "enable" : "disable"} node`,
+                text: errorText(err),
+            });
+        } finally {
+            this._enablementInProgress = false;
+        }
+    }
+
     private _exportNode(): void {
         if (this.node) downloadNodeExport(this.node);
     }
@@ -291,7 +350,9 @@ export class NodeDetails extends LitElement {
         if (
             !(await showPromptDialog({
                 title: "Remove",
-                text: "Are you sure you want to remove this node?",
+                text: this.node!.disabled
+                    ? "Are you sure you want to remove this node? It is disabled, so the server enables it first to tell the device, which can take a minute. If the device does not answer, the node is removed only from the server."
+                    : "Are you sure you want to remove this node?",
                 confirmText: "Remove",
             }))
         ) {

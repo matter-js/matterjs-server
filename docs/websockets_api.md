@@ -10,7 +10,7 @@ On connection, the server immediately sends a `server_info` message with fabric 
 {
   "fabric_id": 1234567890,
   "compressed_fabric_id": 9876543210,
-  "schema_version": 15,
+  "schema_version": 16,
   "min_supported_schema_version": 11,
   "sdk_version": "matter-server/1.1.7 (matter.js/0.17.5-alpha)",
   "wifi_credentials_set": true,
@@ -935,6 +935,10 @@ when:
 - the node is removed while waiting: `NodeNotExists` (5)
 - the server shuts down while waiting: `UnknownError` (0)
 
+For a node disabled with `disable_node` it fails at once with `NodeNotResolving` (4) and changes nothing. When
+`disable_node` disables the node while it waits, it fails with `NodeNotResolving` (4) too, and the server subscribes once
+the node is enabled again.
+
 It also fails with `NodeNotReady` (3) when `disable_auto_subscription` switches the node off while it waits; the
 node then stays switched off, also when a `resync_icd` for the node runs at the same time. A `resync_icd` while it
 waits does not make it fail, unless switching the subscription back on fails; then it fails with `NodeNotReady` (3)
@@ -1084,6 +1088,40 @@ timeout failure, or a response payload matter.js cannot decode, fails the whole 
   }
 }
 ```
+
+**enable_node** / **disable_node** - Let the server connect to a node, or keep it from doing so *(schema 16+)*
+
+```json
+{
+  "message_id": "1",
+  "command": "disable_node",
+  "args": {
+    "node_id": 1
+  }
+}
+```
+
+`disable_node` closes the connection to the node and returns `null`. The server then does not connect to the node,
+also not after a restart, until `enable_node`. The node keeps its last known attributes and is reported with
+`available: false` and `disabled: true`. Every command that needs the device, such as `device_command`,
+`read_attribute`, `interview_node` or `ping_node`, fails at once with `NodeNotResolving` (4), and `update_node` with
+`UpdateError` (11). Commands answered from stored data, such as `get_node`, still work, and so does
+`unregister_icd` with `force`. `check_node_update` does not ask the device either; it answers `null` unless an update
+is known already. A group command still reaches the device, because it is not sent to one node.
+`disable_node` first ends the camera sessions of the node; the clients that own them get `camera_session_ended`. It also
+cancels a firmware update of the node, unless the device is applying it already.
+
+`remove_node` enables a disabled node first, so that the device can be told to leave the fabric. If the device is not
+connected within 60 seconds, the node is removed only from the server. If the server stops meanwhile, the node stays
+commissioned and disabled. With `--disable-auto-subscription` the server
+does not wait for a connection and tries the device directly, as for any other node.
+
+`enable_node` returns `null` before the node is connected. The node becomes available with a later `node_updated`, once
+its first report has been applied, as after a server start. With `--disable-auto-subscription` there is no such report,
+and the node is available right after it is enabled, until the server finds it unreachable.
+
+Both commands send a `node_updated` when they change the node, and change nothing for a node
+that already has the requested state. Test nodes are not supported (`InvalidArguments`).
 
 **remove_node** - Remove/decommission a node
 
@@ -2137,6 +2175,7 @@ connection, and the client gets the current state again when it reconnects and c
     "last_interview": "2024-01-01T12:00:00.000000",
     "interview_version": 6,
     "available": true,
+    "disabled": false,
     "is_bridge": false,
     "attributes": { ... },
     "attribute_subscriptions": [],
@@ -2147,7 +2186,9 @@ connection, and the client gets the current state again when it reconnects and c
 
 `endpoint_parents` *(schema 14+)* maps endpoints in `attributes` other than 0 to their direct parent endpoint; a top-level endpoint has parent `0`. An endpoint whose parent the server does not know has no entry, and the map is `{}` when `attributes` is empty. A server that sends the field sends it with every message that carries node data; a test node imported from a dump without the field has none. The PartsList of the Descriptor cluster does not say this by itself: Root Node, Aggregator and Bridged Node endpoints may list every descendant, not only their children. The field states only where an endpoint sits; whether it is a bridged device or a part of a composed device is for the client to decide from the device types.
 
-**node_updated** - A node's structure, availability or set of attributes changed. After a server restart, a node is unavailable until the device's first report has been applied, and then becomes available in a `node_updated` carrying the reported values. Other `node_updated` events with `available: false` can arrive while it waits. A node whose first report arrived before the server registered it is available at once, without such an update. After commissioning, a node can be sent once more when its first report has been applied
+`disabled` *(schema 16+)* is `true` for a node disabled with `disable_node`. Test nodes do not carry the field.
+
+**node_updated** - A node's structure, availability, `disabled` state or set of attributes changed. After a server restart, a node is unavailable until the device's first report has been applied, and then becomes available in a `node_updated` carrying the reported values. Other `node_updated` events with `available: false` can arrive while it waits. A node whose first report arrived before the server registered it is available at once, without such an update. After commissioning, a node can be sent once more when its first report has been applied
 
 ```json
 {
@@ -2272,7 +2313,7 @@ Sent only to the owning connection, for example when the node was removed or the
   "data": {
     "fabric_id": 1234567890,
     "compressed_fabric_id": 9876543210,
-    "schema_version": 15,
+    "schema_version": 16,
     "min_supported_schema_version": 11,
     "sdk_version": "matter-server/1.1.7 (matter.js/0.17.5-alpha)",
     "wifi_credentials_set": true,
@@ -2387,7 +2428,7 @@ A client that opens sessions with `camera_start_stream` can listen here alone to
 | `cause` | What happened |
 |---|---|
 | `peer` | The camera sent `End`. `reason` is its `WebRTCEndReasonEnum` value, present when the camera stated one. |
-| `other_connection` | Another connection sent `camera_stop_stream`, or `EndSession` through `device_command`. Any connection may end any of this server's sessions: the camera's own `PeerNodeID` and fabric check decides that, not this server's records. |
+| `other_connection` | Another connection sent `camera_stop_stream` or `disable_node`, or `EndSession` through `device_command`. Any connection may end any of this server's sessions: the camera's own `PeerNodeID` and fabric check decides that, not this server's records. |
 | `camera_restarted` | The camera restarted. Either the camera reported a `StartUp` event and then, within 30 seconds, the first change of that endpoint's `CurrentSessions` no longer lists the session, or the camera gave the session's id to a new session. A `CurrentSessions` the server reads from its own copy of the camera's state, without a change from the camera, does not count. A camera hands out only an id it no longer holds: the Matter SDK camera numbers sessions from 0 again after a reboot. An id can also come back after the camera's counter wrapped, so this cause can name a session that ended without a restart. From then on the id's signalling goes to whoever opened the new session. |
 | `camera_dropped` | A report of the camera's `CurrentSessions` no longer lists the session, without an `End` and not counted as a restart (see `camera_restarted`). |
 | `node_removed` | The node was removed from the fabric. |
@@ -2469,7 +2510,7 @@ cluster definition.
 
 ## Schema Version
 
-The current schema version is **15** (minimum supported **11**). Commands and events are marked with the schema that added them, for example **(schema 14+)**; see [the schema changelog](websocket-api-schema-changelog.md) for what each version added. The server reports `schema_version` and `min_supported_schema_version` in the initial connection message and via `server_info`. Clients should verify that the server's `schema_version` is within their supported range.
+The current schema version is **16** (minimum supported **11**). Commands and events are marked with the schema that added them, for example **(schema 14+)**; see [the schema changelog](websocket-api-schema-changelog.md) for what each version added. The server reports `schema_version` and `min_supported_schema_version` in the initial connection message and via `server_info`. Clients should verify that the server's `schema_version` is within their supported range.
 
 ## BigInt Handling
 
@@ -2491,7 +2532,7 @@ Error codes match the [Python Matter Server](https://github.com/matter-js/python
 | 1 | NodeCommissionFailed | Node commissioning failed |
 | 2 | NodeInterviewFailed | Node interview failed |
 | 3 | NodeNotReady | Node is not ready (offline or not yet interviewed) |
-| 4 | NodeNotResolving | Node not resolving (CASE session establishment failed) |
+| 4 | NodeNotResolving | Node not resolving (CASE session establishment failed), or disabled with `disable_node` |
 | 5 | NodeNotExists | Node does not exist |
 | 6 | VersionMismatch | SDK version mismatch |
 | 7 | SDKStackError | SDK/Stack error |
@@ -2609,6 +2650,8 @@ These commands are available only in the Matter.js server and not in the Python 
 | `parse_onboarding_payload` | Decode a QR code or manual pairing code without contacting a device (schema 14+) |
 | `batched_device_commands` | Send several commands to one node in a single InvokeRequest (schema 14+) |
 | `write_atomic_attribute` | Write an attribute with the Atomic quality inside one atomic write (schema 15+) |
+| `enable_node` | Let the server connect to a disabled node again (schema 16+) |
+| `disable_node` | Keep the server from connecting to a node (schema 16+) |
 
 ### Data Differences
 
@@ -2616,6 +2659,7 @@ These commands are available only in the Matter.js server and not in the Python 
 |-------|--------|-----------|
 | `MatterNode.attribute_subscriptions` | Tracks per-node subscriptions | Always empty array |
 | Test node IDs | `>= 900000` | `>= 0xFFFF_FFFE_0000_0000` |
+| `MatterNode.disabled` | Not sent | `true` for a node disabled with `disable_node` |
 | `MatterNode.endpoint_parents` | Not sent | Direct parent endpoint of each endpoint whose parent is known |
 
 ### Behavioral Differences

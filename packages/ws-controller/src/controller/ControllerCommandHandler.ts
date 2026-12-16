@@ -30,6 +30,7 @@ import {
     MatterAggregateError,
     MatterError,
     Millis,
+    Mutex,
     NodeId,
     Observable,
     ObserverGroup,
@@ -305,6 +306,9 @@ function clusterSpecifierOf(entry: ClusterMapEntry): Specifier.ClusterLike {
 /** How long the device holds a pending atomic write when the client states no timeout. */
 const DEFAULT_ATOMIC_WRITE_TIMEOUT = Seconds(30);
 
+/** How long the removal of a disabled node waits for the device to connect, before it removes the node only locally. */
+const REMOVAL_CONNECT_TIMEOUT = Seconds(60);
+
 interface AtomicResponse {
     statusCode: Status;
     attributeStatus: AtomicAttributeStatus[];
@@ -506,6 +510,7 @@ export class ControllerCommandHandler {
     #nodeUpdateDeadlines = new Map<NodeId, number>();
     /** Nodes with a lazy getNodeDetails populate in flight, so concurrent reads emit node_updated once. */
     #pendingLazyPopulate = new Set<NodeId>();
+    readonly #nodeEnablementMutexes = new WeakMap<ClientNode, Mutex>();
     /** Failure callbacks of the enable_auto_subscription calls still waiting for the node's subscription. */
     readonly #autoSubscribeWaiters = new WeakMap<ClientNode, Set<(error: Error) => void>>();
     /** The setting of the last setAutoSubscription call, set before it reaches the node. */
@@ -782,7 +787,8 @@ export class ControllerCommandHandler {
                 this.#registerWithProcessors(nodeId, attributes);
             }
         } finally {
-            if (this.#nodes.isAwaitingFirstReport(nodeId)) {
+            // Not reporting: disabled and enabled again during the rebuild, so this report is not the awaited one.
+            if (this.#nodes.isAwaitingFirstReport(nodeId) && this.#changeBus?.isReporting(node) !== false) {
                 this.#endFirstReportWait(nodeId);
             } else if (rebuilt && stale !== undefined) {
                 this.events.nodeStructureChanged.emit(nodeId);
@@ -949,6 +955,23 @@ export class ControllerCommandHandler {
         return this.#nodes.get(nodeId);
     }
 
+    /**
+     * The node for a request that is sent to the device. Every such request has to use this, because matter.js itself
+     * connects to a disabled node when it is asked to send something.
+     * @throws ServerError if node not found, or with code NodeNotResolving if it is disabled
+     */
+    enabledNode(nodeId: NodeId): ClientNode {
+        const node = this.#nodes.get(nodeId);
+        this.#requireEnabled(node);
+        return node;
+    }
+
+    #requireEnabled(node: ClientNode) {
+        if (this.#isDisabled(node)) {
+            throw ServerError.nodeNotResolving(nodeIdOf(node), new Error("the node is disabled, enable it first"));
+        }
+    }
+
     async invokeCommand<const C extends Specifier.ClusterLike>(
         node: ClientNode,
         request: Invoke.ConcreteCommandRequest<C>,
@@ -1065,6 +1088,23 @@ export class ControllerCommandHandler {
                 this.#webRtcProviders.reportCompleted(nodeId);
             }),
         );
+        // A node that was offline already gets no availability change when it is disabled or enabled.
+        nodeObservers.on(node.eventsOf(NetworkClient).isDisabled$Changed, isDisabled =>
+            this.#guard(nodeId, "enabled state change", () => {
+                logger.notice(`Node ${this.formatNode(nodeId)} ${isDisabled ? "disabled" : "enabled"}`);
+                if (isDisabled) {
+                    this.#failAutoSubscribeWaiters(
+                        node,
+                        ServerError.nodeNotResolving(nodeId, new Error("the node was disabled while waiting")),
+                    );
+                } else {
+                    // Runs before the node connects, so its next report ends the wait, as after a server start.
+                    this.#changeBus?.stopReporting(node);
+                    this.#awaitFirstReportUnlessReporting(nodeId, node);
+                }
+                this.events.nodeStructureChanged.emit(nodeId);
+            }),
+        );
         nodeObservers.on(node.lifecycle.connectionStateChanged, state => {
             this.#handleNodeStateChange(node, state).catch(error =>
                 logger.warn(`Failed to handle state change for node ${this.formatNode(nodeId)}:`, error),
@@ -1088,8 +1128,8 @@ export class ControllerCommandHandler {
             }),
         );
         // No await between the check and set(): a report starting later then finds the node registered.
-        if (restored && this.#changeBus?.isReporting(node) === false) {
-            this.#nodes.awaitFirstReport(nodeId);
+        if (restored) {
+            this.#awaitFirstReportUnlessReporting(nodeId, node);
         }
         this.#nodes.set(nodeId, node);
 
@@ -1110,6 +1150,12 @@ export class ControllerCommandHandler {
         );
 
         return node;
+    }
+
+    #awaitFirstReportUnlessReporting(nodeId: NodeId, node: ClientNode) {
+        if (this.#changeBus?.isReporting(node) === false) {
+            this.#nodes.awaitFirstReport(nodeId);
+        }
     }
 
     /** Build the node's attribute snapshot and point the pollers at it. */
@@ -1333,7 +1379,7 @@ export class ControllerCommandHandler {
     }
 
     async interviewNode(nodeId: NodeId) {
-        const node = this.#nodes.get(nodeId);
+        const node = this.enabledNode(nodeId);
 
         // The caller is responsible for broadcasting node_updated after the interview completes.
         logger.info(`Interview requested for node ${this.formatNode(nodeId)} - do a complete read`);
@@ -1405,6 +1451,7 @@ export class ControllerCommandHandler {
             last_interview: getDateAsString(lastInterviewDate ?? new Date()),
             interview_version: 6,
             available: this.#nodes.isAvailable(nodeId),
+            disabled: this.#isDisabled(node),
             is_bridge: isBridgeNode(attributes),
             attributes,
             attribute_subscriptions: [],
@@ -1423,7 +1470,7 @@ export class ControllerCommandHandler {
         fabricFiltered = false,
     ): Promise<AttributesData> {
         const result: AttributesData = {};
-        const node = this.#nodes.get(nodeId);
+        const node = this.enabledNode(nodeId);
         const batchSize = 9;
         const parsedPaths = attributePaths.map(path => splitAttributePath(path));
 
@@ -1477,7 +1524,7 @@ export class ControllerCommandHandler {
      */
     async read(request: InteractionReadRequest): Promise<InteractionReport> {
         checkInteractionRequest(request);
-        const node = this.#nodes.get(request.nodeId);
+        const node = this.enabledNode(request.nodeId);
         const read = { ...this.#readOf(request), includeKnownVersions: true };
         return this.#collectReport(request.nodeId, node.interaction.read(read));
     }
@@ -1499,7 +1546,7 @@ export class ControllerCommandHandler {
             throw ServerError.invalidArguments("subscribe requires the server to run with --disable-auto-subscription");
         }
         checkInteractionRequest(request);
-        const node = this.#nodes.get(nodeId);
+        const node = this.enabledNode(nodeId);
         if (this.#autoSubscribesOrWill(node)) {
             throw ServerError.invalidArguments(
                 `Node ${nodeId} has auto subscription enabled; subscribe requires disable_auto_subscription first`,
@@ -1666,6 +1713,7 @@ export class ControllerCommandHandler {
         }
         const clusterProperty = clusterEntry.model.propertyName;
         const endpoint = this.#clusterEndpoint(nodeId, endpointId, clusterProperty);
+        this.enabledNode(nodeId);
 
         try {
             await endpoint.setStateOf(clusterProperty, { [attributeName]: value });
@@ -1894,7 +1942,7 @@ export class ControllerCommandHandler {
                 },
                 Write.Attribute(endpointId === undefined ? attribute : { ...attribute, endpoint: endpointId }),
             );
-            const results = await this.#nodes.get(nodeId).interaction.write(write);
+            const results = await this.enabledNode(nodeId).interaction.write(write);
 
             // A chunked list write answers once per chunk; report each endpoint once, its first failure if any.
             const byEndpoint = new Map<number, AttributeResponseStatus>();
@@ -1985,6 +2033,7 @@ export class ControllerCommandHandler {
             return answer(Status.ConstraintError);
         }
         this.#clusterEndpoint(nodeId, endpointId, clusterEntry.model.propertyName);
+        this.enabledNode(nodeId);
 
         const lockKey = `${nodeId}/${clusterId}`;
         let open = this.#atomicWrites.get(lockKey);
@@ -2173,6 +2222,7 @@ export class ControllerCommandHandler {
                 version: dataVersion,
             }),
         );
+        this.#requireEnabled(node);
         try {
             const results = await node.interaction.write(write);
             return results.find(({ status }) => status !== Status.Success);
@@ -2187,6 +2237,7 @@ export class ControllerCommandHandler {
         request: Invoke.ConcreteCommandRequest<C>,
         options: InvokeOptions = {},
     ) {
+        this.#requireEnabled(node);
         return this.#invokeOnPath(node, request, options);
     }
 
@@ -2355,7 +2406,7 @@ export class ControllerCommandHandler {
             return { endpoint: endpointId, cluster, command, fields, commandRef };
         });
 
-        const node = this.#nodes.get(nodeId);
+        const node = this.enabledNode(nodeId);
         const { peerAddress } = node;
         const peer = peerAddress === undefined ? undefined : this.#peers?.get(peerAddress);
         const maxPathsPerInvoke = peer?.sessionParameters.maxPathsPerInvoke ?? 1;
@@ -2746,9 +2797,7 @@ export class ControllerCommandHandler {
      * @returns A record of IP addresses to ping success status
      */
     async pingNode(nodeId: NodeId, attempts = 1): Promise<NodePingResult> {
-        if (!this.#nodes.has(nodeId)) {
-            throw ServerError.nodeNotExists(nodeId);
-        }
+        this.enabledNode(nodeId);
         const result: NodePingResult = {};
 
         // Get all IP addresses for the node (fresh lookup, not cached)
@@ -2786,12 +2835,56 @@ export class ControllerCommandHandler {
         return result;
     }
 
+    /** Enables a disabled node first, so that the device can be told, and disables it again if the removal fails. */
     async decommissionNode(nodeId: NodeId) {
-        if (!this.#nodes.has(nodeId)) {
-            throw ServerError.nodeNotExists(nodeId);
-        }
-        const node = this.#nodes.get(nodeId);
+        await this.#withEnablementLock(nodeId, async node => {
+            if (!this.#isDisabled(node)) {
+                await this.#removeNode(nodeId, node);
+                return;
+            }
+            try {
+                await this.#connectForRemoval(nodeId, node);
+                await this.#removeNode(nodeId, node);
+            } catch (error) {
+                if (this.#nodes.has(nodeId)) {
+                    await node.disable();
+                }
+                throw error;
+            }
+        });
+    }
 
+    /**
+     * Returns without a connection when the device does not answer in time, so that the node is still removed locally.
+     * Throws only when the controller shuts down.
+     */
+    async #connectForRemoval(nodeId: NodeId, node: ClientNode) {
+        logger.info(`Enabling node ${this.formatNode(nodeId)} to tell the device about its removal`);
+        const observers = new ObserverGroup();
+        const abort = new Abort({ abort: this.#shutdown, timeout: REMOVAL_CONNECT_TIMEOUT });
+        try {
+            const connected = new Promise<void>(resolve =>
+                observers.on(node.lifecycle.connectionStateChanged, state => {
+                    if (state === NodeConnectionState.Connected) {
+                        resolve();
+                    }
+                }),
+            );
+            await node.enable();
+            // Without auto subscription a node never becomes connected, and the removal tries the device anyway.
+            if (!this.#autoSubscriptionDisabled && !this.#isConnected(nodeId)) {
+                await abort.race(connected);
+            }
+        } catch (error) {
+            logger.warn(`Enabling node ${this.formatNode(nodeId)} for its removal failed:`, error);
+        } finally {
+            observers.close();
+            abort.close();
+        }
+        this.#shutdown.throwIfAborted();
+    }
+
+    async #removeNode(nodeId: NodeId, node: ClientNode) {
         // A reachable device must be told to drop our fabric, or it keeps holding it and never becomes
         // commissionable again without a manual factory reset. An unreachable one cannot be told
         // anything, and attempting it costs the caller the full discovery and retry budget, so go
@@ -2850,7 +2943,7 @@ export class ControllerCommandHandler {
 
     async openCommissioningWindow(data: OpenCommissioningWindowRequest): Promise<OpenCommissioningWindowResponse> {
         const { nodeId, timeout } = data;
-        const node = this.#nodes.get(nodeId);
+        const node = this.enabledNode(nodeId);
         if (timeout !== undefined && (!Number.isFinite(timeout) || timeout <= 0)) {
             throw ServerError.invalidArguments(`Commissioning window timeout must be a positive number of seconds`);
         }
@@ -2867,7 +2960,7 @@ export class ControllerCommandHandler {
     }
 
     async getFabrics(nodeId: NodeId) {
-        const node = this.#nodes.get(nodeId);
+        const node = this.enabledNode(nodeId);
 
         const read = {
             ...Read(
@@ -2902,7 +2995,7 @@ export class ControllerCommandHandler {
     }
 
     removeFabric(nodeId: NodeId, fabricIndex: FabricIndex) {
-        return this.#nodes.get(nodeId).commandsOf(OperationalCredentialsClient).removeFabric({ fabricIndex });
+        return this.enabledNode(nodeId).commandsOf(OperationalCredentialsClient).removeFabric({ fabricIndex });
     }
 
     /**
@@ -2914,7 +3007,7 @@ export class ControllerCommandHandler {
         nodeId: NodeId,
         options: { allowMultiAdmin?: boolean; ignoredVendors?: number[] },
     ): Promise<void> {
-        const node = this.#nodes.get(nodeId);
+        const node = this.enabledNode(nodeId);
         try {
             await node.act(agent =>
                 agent.get(IcdClient).register({
@@ -2933,7 +3026,7 @@ export class ControllerCommandHandler {
      * `force` skips the peer round-trip (for an unreachable peer) and only clears local state.
      */
     async unregisterIcd(nodeId: NodeId, force: boolean): Promise<void> {
-        const node = this.#nodes.get(nodeId);
+        const node = force ? this.#nodes.get(nodeId) : this.enabledNode(nodeId);
         await node.act(agent => (force ? agent.get(IcdClient).forget() : agent.get(IcdClient).unregister()));
     }
 
@@ -2943,7 +3036,7 @@ export class ControllerCommandHandler {
      * {@link setAutoSubscription} call for the node decides the final setting, also one made while this runs.
      */
     async resyncIcd(nodeId: NodeId): Promise<void> {
-        const node = this.#nodes.get(nodeId);
+        const node = this.enabledNode(nodeId);
         await node.act(agent => agent.get(IcdClient).forget());
         if (!this.#keepsAutoSubscription(node)) {
             return;
@@ -2964,13 +3057,66 @@ export class ControllerCommandHandler {
         }
     }
 
+    #isDisabled(node: ClientNode): boolean {
+        return node.maybeStateOf(NetworkClient)?.isDisabled === true;
+    }
+
+    /**
+     * Enable or disable a node. The setting is stored and kept across restarts. Disabling closes the connection, and
+     * every request that would reach the device is refused, see {@link enabledNode}. Disabling also cancels a firmware
+     * update of the node that is not being applied yet. Enabling resolves before the node is connected. Calls for one
+     * node run one after the other, so the last one decides.
+     */
+    async setNodeEnabled(nodeId: NodeId, enabled: boolean): Promise<void> {
+        await this.#withEnablementLock(nodeId, async node => {
+            if (enabled) {
+                await node.enable();
+                return;
+            }
+            await node.disable();
+            // matter.js refuses a new update once the node is disabled, so nothing is queued after the cancellation.
+            await this.#cancelUpdate(nodeId);
+        });
+    }
+
+    /** Keeps enabling, disabling and removing one node from running at the same time. */
+    async #withEnablementLock(nodeId: NodeId, work: (node: ClientNode) => Promise<void>) {
+        const node = this.#nodes.get(nodeId);
+        let mutex = this.#nodeEnablementMutexes.get(node);
+        if (mutex === undefined) {
+            mutex = new Mutex(node);
+            this.#nodeEnablementMutexes.set(node, mutex);
+        }
+        await mutex.produce(async () => {
+            if (!this.#nodes.has(nodeId) || this.#nodes.get(nodeId) !== node) {
+                throw ServerError.nodeNotExists(nodeId);
+            }
+            await work(node);
+        });
+    }
+
+    /** matter.js keeps announcing a queued update to the device, also when the node is disabled. */
+    async #cancelUpdate(nodeId: NodeId) {
+        const peer = this.#peerOf(nodeId);
+        try {
+            await this.#otaProvider?.act(async agent => {
+                const updates = agent.get(SoftwareUpdateManager);
+                if (updates.hasConsent(peer)) {
+                    await updates.removeConsent(peer);
+                }
+            });
+        } catch (error) {
+            logger.warn(`Could not cancel the firmware update of node ${this.formatNode(nodeId)}:`, error);
+        }
+    }
+
     /**
      * Switch the server's own subscription to one node on or off. Only available with auto subscription disabled, and
      * not kept across a restart. Enabling resolves once the subscription is active and ends the node's client
      * subscriptions, because the server's subscription does not keep other subscriptions. It fails when matter.js finds
      * the device unreachable while waiting, after {@link DEFAULT_CASE_CONNECTION_TIMEOUT}, or when the node is removed,
-     * switched off with this method or the handler closes. Except when switched off, the setting stays enabled and
-     * matter.js keeps trying.
+     * disabled, switched off with this method or the handler closes. Except when switched off, the setting stays enabled
+     * and matter.js keeps trying, for a disabled node once it is enabled. Fails at once for a node already disabled.
      */
     async setAutoSubscription(nodeId: NodeId, enabled: boolean): Promise<void> {
         if (!this.#autoSubscriptionDisabled) {
@@ -2978,7 +3124,7 @@ export class ControllerCommandHandler {
                 `${enabled ? "enable" : "disable"}_auto_subscription requires the server to run with --disable-auto-subscription`,
             );
         }
-        const node = this.#nodes.get(nodeId);
+        const node = enabled ? this.enabledNode(nodeId) : this.#nodes.get(nodeId);
         this.#autoSubscribeRequested.set(node, enabled);
         if (!enabled) {
             this.#failAutoSubscribeWaiters(

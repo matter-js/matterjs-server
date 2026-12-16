@@ -582,6 +582,33 @@ describe("subscribe over WebSocket", () => {
         expect(harness.autoSubscriptionRequests).deep.equals([]);
     });
 
+    it("maps enable_node and disable_node onto the controller", async () => {
+        const client = await harness.connect();
+
+        const disabled = await client.command("disable_node", { node_id: 42 });
+        const enabled = await client.command("enable_node", { node_id: 42 });
+
+        expect(disabled.error_code).undefined;
+        expect(disabled.result).equals(null);
+        expect(enabled.result).equals(null);
+        expect(harness.enablementRequests).deep.equals([
+            { nodeId: NodeId(42), enabled: false },
+            { nodeId: NodeId(42), enabled: true },
+        ]);
+        expect(harness.stoppedCameraNodes).deep.equals([{ nodeId: NodeId(42), enablementRequests: 0 }]);
+    });
+
+    it("rejects enable_node and disable_node for test nodes", async () => {
+        const client = await harness.connect();
+
+        for (const command of ["enable_node", "disable_node"]) {
+            const response = await client.command(command, { node_id: TEST_NODE_START });
+            expect(response.error_code, command).equals(ServerErrorCode.InvalidArguments);
+            expect(response.details, command).contains("Test nodes");
+        }
+        expect(harness.enablementRequests).deep.equals([]);
+    });
+
     it("answers an unknown subscription id with an error result", async () => {
         const client = await harness.connect();
 

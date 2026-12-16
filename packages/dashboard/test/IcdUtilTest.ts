@@ -91,6 +91,7 @@ describe("icd util", () => {
         });
         it("undefined without ICD cluster", () => {
             expect(icdBadge({}, false)).to.equal(undefined);
+            expect(icdBadge(LIT_ATTRS, false, true)).to.equal(undefined);
         });
         it("undefined without LongIdleTimeSupport feature", () => {
             const attrs = { ...LIT_ATTRS, "0/70/65532": 0b0011 }; // CIP | UAT, no LITS
