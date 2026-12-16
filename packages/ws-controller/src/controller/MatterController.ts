@@ -367,7 +367,8 @@ export class MatterController {
             ? { url: this.#env.vars.string("dcl.testurl") }
             : undefined;
         const fetchTestCertificates = this.#env.vars.get("dcl.fetchtestcertificates", true);
-        const fetchGithubCertificates = this.#env.vars.get("dcl.fetchgithubcertificates", true);
+        // The seed ships the GitHub dev certs; fetching them live burns the unauthenticated 60/h per-IP API quota
+        const fetchGithubCertificates = this.#env.vars.get("dcl.fetchgithubcertificates", this.#disableDclSeed);
 
         // Register DCL services on the root environment; DclBehavior picks them up.
         // When seeding is enabled (default), pre-populate from the bundled offline snapshot so
