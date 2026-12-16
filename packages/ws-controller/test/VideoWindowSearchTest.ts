@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { VideoEnvelope } from "../src/camera/cameraTypes.js";
+import type { Resolution, VideoEnvelope } from "../src/camera/cameraTypes.js";
 import { computeVideoEnvelope, encodedPixelRate } from "../src/camera/streamPolicy.js";
 import type { VideoEnvelopeArgs, VideoPlan } from "../src/camera/streamPolicy.js";
 import { firstVideoWindow, videoRetryWindow, VideoWindowSearch } from "../src/camera/videoWindowSearch.js";
@@ -31,6 +31,7 @@ const PLAN: VideoPlan = {
     allowedFrameRate: 30,
     limits: {},
     bitRatePoints: [],
+    frameSizes: [],
     certificationWindow: undefined,
 };
 
@@ -137,6 +138,66 @@ describe("VideoWindowSearch", () => {
             expect(walk(bounded, capacity).asked.slice(0, 2)).to.deep.equal([
                 "2560x1440@15-15 8000000",
                 "1280x720@15-15 8000000",
+            ]);
+        });
+    });
+
+    describe("the frame size steps", () => {
+        /** The distinct frame sizes a camera refusing every window is asked, in order. */
+        function sizesAsked(frameSizes: Resolution[], minResolution = WINDOW.minResolution): string[] {
+            const { asked } = walk({ ...PLAN, envelope: { ...WINDOW, minResolution }, frameSizes }, unservable);
+            return [...new Set(asked.map(window => window.split("@")[0]))];
+        }
+
+        it("stops at a trade-off point size between the ceiling and the first halving", () => {
+            expect(sizesAsked([{ width: 1920, height: 1080 }])).to.deep.equal([
+                "2560x1440",
+                "1920x1080",
+                "1280x720",
+                "640x360",
+            ]);
+        });
+
+        it("asks a point size equal to a halving once", () => {
+            expect(sizesAsked([{ width: 1280, height: 720 }])).to.deep.equal(["2560x1440", "1280x720", "640x360"]);
+        });
+
+        it("skips a point size wider than the ceiling", () => {
+            expect(sizesAsked([{ width: 2600, height: 1000 }])).to.deep.equal(["2560x1440", "1280x720", "640x360"]);
+        });
+
+        it("skips a point size below the minimum resolution on one side", () => {
+            expect(sizesAsked([{ width: 1600, height: 500 }], { width: 960, height: 540 })).to.deep.equal([
+                "2560x1440",
+                "1280x720",
+                "960x540",
+            ]);
+        });
+
+        it("skips a point size taller than the ceiling", () => {
+            expect(sizesAsked([{ width: 1000, height: 1500 }])).to.deep.equal(["2560x1440", "1280x720", "640x360"]);
+        });
+
+        it("skips a point size narrower than the minimum resolution", () => {
+            expect(sizesAsked([{ width: 900, height: 800 }], { width: 960, height: 540 })).to.deep.equal([
+                "2560x1440",
+                "1280x720",
+                "960x540",
+            ]);
+        });
+
+        it("lets the first window within the budget reach the last frame size step", () => {
+            const plan = { ...PLAN, frameSizes: [{ width: 1920, height: 1080 }] };
+            const fits = (window: VideoEnvelope) =>
+                window.maxResolution.width * window.maxResolution.height <= 640 * 360;
+            expect(firstVideoWindow(plan, fits)?.maxResolution).to.deep.equal({ width: 640, height: 360 });
+        });
+
+        it("skips a point size below the second halving", () => {
+            expect(sizesAsked([{ width: 480, height: 270 }], { width: 320, height: 180 })).to.deep.equal([
+                "2560x1440",
+                "1280x720",
+                "640x360",
             ]);
         });
     });

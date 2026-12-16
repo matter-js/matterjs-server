@@ -94,7 +94,7 @@ import {
 } from "./Converters.js";
 import { readRequestOf, subscribeRequestOf, subscriptionIdOf } from "./interactionArguments.js";
 import { serializeBatch } from "./serializeBatch.js";
-import { StartingSessionSignalling, unknownClientSessionKey } from "./startingSessionSignalling.js";
+import { iceCandidateSends, StartingSessionSignalling, unknownClientSessionKey } from "./startingSessionSignalling.js";
 import { WebSocketConnection } from "./WebSocketConnection.js";
 
 const logger = Logger.get("WebSocketControllerHandler");
@@ -2110,7 +2110,9 @@ export class WebSocketControllerHandler implements WebServerHandler {
 
     /**
      * Answers `null` once the candidates were sent. With a `client_session_key` whose start is unanswered,
-     * that is after the start's response.
+     * that is after the start's response. Candidates that do not fit one Matter message go out in several
+     * invokes, each tried; the command answers the first failure. With a key, each invoke goes out only while
+     * the key still names the session, as for queued candidates.
      */
     async #handleCameraProvideIceCandidates(
         args: unknown,
@@ -2119,8 +2121,20 @@ export class WebSocketControllerHandler implements WebServerHandler {
     ): Promise<ResponseOf<"camera_provide_ice_candidates">> {
         const { nodeId, endpointId, session, candidates, fieldsFor } = parseIceCandidatesArgs(args);
         const provide = this.#iceCandidatesProvider(nodeId, endpointId);
+        const provideAll = async (webRtcSessionId: number, throwIfRenamed: () => void) => {
+            let failure: { error: unknown } | undefined;
+            for (const send of iceCandidateSends(candidates, candidate => candidate)) {
+                try {
+                    throwIfRenamed();
+                    await provide(fieldsFor(webRtcSessionId, send));
+                } catch (error) {
+                    failure ??= { error };
+                }
+            }
+            if (failure !== undefined) throw failure.error;
+        };
         if ("webRtcSessionId" in session) {
-            await provide(fieldsFor(session.webRtcSessionId));
+            await provideAll(session.webRtcSessionId, () => {});
             return null;
         }
         const { clientSessionKey } = session;
@@ -2129,9 +2143,14 @@ export class WebSocketControllerHandler implements WebServerHandler {
             await queued;
             return null;
         }
-        const webRtcSessionId = this.#trackedSessionId(nodeId, endpointId, ownerId)(clientSessionKey);
+        const trackedSessionId = this.#trackedSessionId(nodeId, endpointId, ownerId);
+        const webRtcSessionId = trackedSessionId(clientSessionKey);
         if (webRtcSessionId === undefined) throw unknownClientSessionKey(clientSessionKey, nodeId, endpointId);
-        await provide(fieldsFor(webRtcSessionId));
+        await provideAll(webRtcSessionId, () => {
+            if (trackedSessionId(clientSessionKey) !== webRtcSessionId) {
+                throw unknownClientSessionKey(clientSessionKey, nodeId, endpointId);
+            }
+        });
         return null;
     }
 
