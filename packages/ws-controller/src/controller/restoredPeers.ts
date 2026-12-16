@@ -19,10 +19,10 @@ export interface PeerSettingsRepairMarker {
  * matter.js. Those versions connected each peer by hand and persisted `isDisabled: true` to keep matter.js out
  * of it, so a peer left as stored is skipped by the controller's own start-up connect without any log entry.
  *
- * Runs once per storage scope: `isDisabled` also stores that a user disabled the node, which later starts must
- * keep. A pass in which a peer could not be repaired is repeated on the next start, for all peers. A peer that
- * fails to load during that one pass stays disabled. Once it loads, {@link logDisabledPeers} reports it and the
- * user can enable it. `autoSubscribe` is not part of the repair, {@link applyAutoSubscribe} owns it.
+ * Runs once per storage scope, also when a peer could not be repaired: `isDisabled` also stores that a user disabled
+ * the node, which later starts must keep. A peer that fails to load or to be repaired during that one pass stays
+ * disabled. {@link logDisabledPeers} reports it once it is loaded, and the user can enable it. Subscription parameters
+ * that could not be cleared stay as stored. `autoSubscribe` is not part of the repair, {@link applyAutoSubscribe} owns it.
  *
  * Call before the controller node goes online, so the corrected settings are what matter.js acts on.
  *
@@ -38,14 +38,12 @@ export async function repairRestoredPeers(
     }
 
     const repaired = new Array<string>();
-    let failed = 0;
     for (const peer of node.peers.commissioned) {
         try {
             if (await repairRestoredPeer(peer)) {
                 repaired.push(`${peer}`);
             }
         } catch (error) {
-            failed++;
             logger.warn(`Could not repair the stored connection settings of ${peer}:`, error);
         }
     }
@@ -55,11 +53,6 @@ export async function repairRestoredPeers(
             `Repaired the stored connection settings of ${repaired.length} peer(s) from an earlier version: ${repaired.join(", ")}`,
         );
     }
-    if (failed > 0) {
-        logger.warn(`${failed} peer(s) still need repairing; the next start tries again`);
-        return repaired.length;
-    }
-
     await marker.markPeerSettingsRepaired(scope);
     return repaired.length;
 }

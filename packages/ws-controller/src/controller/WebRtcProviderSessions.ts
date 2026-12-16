@@ -100,6 +100,7 @@ export class WebRtcProviderSessions {
     readonly #requestor: WebRtcRequestor;
     readonly #fabricIndex: FabricIndex;
     readonly #watch: WebRtcProviderSessionWatch;
+    readonly #establishing = new Map<NodeId, Set<Promise<unknown>>>();
     #callbacks?: WebRtcCallbackBridge;
 
     constructor({ nodes, requestor, fabricIndex, reported }: WebRtcProviderSessionsOptions) {
@@ -162,8 +163,11 @@ export class WebRtcProviderSessions {
         this.#watch.endpointAdded(nodeId);
     }
 
-    /** Forgets the node and drops the requestor's sessions with it. */
-    async nodeRemoved(nodeId: NodeId): Promise<void> {
+    /**
+     * Forgets the node and drops the requestor's sessions with it, without ending them on the camera. If the node
+     * reports again, sessions the camera still holds for this server are ended then.
+     */
+    async forgetNode(nodeId: NodeId): Promise<void> {
         this.#watch.nodeRemoved(nodeId);
         await this.#requestor.act(async requestor => {
             // Plain keys first: each removal replaces the state array, which invalidates its entries.
@@ -227,7 +231,7 @@ export class WebRtcProviderSessions {
                 }),
         };
 
-        return this.#watch.establishing(nodeId, endpointId, () =>
+        const established = this.#watch.establishing(nodeId, endpointId, () =>
             establishWebRtcProviderSession(io, {
                 commandName,
                 fields,
@@ -240,6 +244,28 @@ export class WebRtcProviderSessions {
                 formatNode: id => this.#nodes.formatNode(id),
             }),
         );
+        const inFlight = this.#establishing.get(nodeId) ?? new Set();
+        this.#establishing.set(nodeId, inFlight);
+        inFlight.add(established);
+        try {
+            return await established;
+        } finally {
+            inFlight.delete(established);
+            if (inFlight.size === 0) this.#establishing.delete(nodeId);
+        }
+    }
+
+    /** Resolves once every offer already sent to the node is answered or failed. */
+    async offersSettled(nodeId: NodeId): Promise<void> {
+        await Promise.allSettled(this.#establishing.get(nodeId) ?? []);
+    }
+
+    /** The sessions this server holds with the node, from every route. */
+    sessionsWith(nodeId: NodeId): { endpointId: EndpointNumber; webRtcSessionId: number }[] {
+        return this.#sessionsOf(nodeId).map(({ id, peerEndpointId }) => ({
+            endpointId: peerEndpointId,
+            webRtcSessionId: id,
+        }));
     }
 
     /**

@@ -306,6 +306,14 @@ function clusterSpecifierOf(entry: ClusterMapEntry): Specifier.ClusterLike {
 /** How long the device holds a pending atomic write when the client states no timeout. */
 const DEFAULT_ATOMIC_WRITE_TIMEOUT = Seconds(30);
 
+/** Commands that still reach a node while its camera sessions are being ended. */
+const CAMERA_RELEASE_COMMANDS: ReadonlySet<string> = new Set([
+    "endSession",
+    "videoStreamDeallocate",
+    "audioStreamDeallocate",
+    "snapshotStreamDeallocate",
+]);
+
 /** How long the removal of a disabled node waits for the device to connect, before it removes the node only locally. */
 const REMOVAL_CONNECT_TIMEOUT = Seconds(60);
 
@@ -511,6 +519,8 @@ export class ControllerCommandHandler {
     /** Nodes with a lazy getNodeDetails populate in flight, so concurrent reads emit node_updated once. */
     #pendingLazyPopulate = new Set<NodeId>();
     readonly #nodeEnablementMutexes = new WeakMap<ClientNode, Mutex>();
+    /** Nodes being disabled, and what still reaches them: {@link CAMERA_RELEASE_COMMANDS}, then nothing. */
+    readonly #disabling = new WeakMap<ClientNode, "camera release" | "nothing">();
     /** Failure callbacks of the enable_auto_subscription calls still waiting for the node's subscription. */
     readonly #autoSubscribeWaiters = new WeakMap<ClientNode, Set<(error: Error) => void>>();
     /** The setting of the last setAutoSubscription call, set before it reaches the node. */
@@ -958,7 +968,7 @@ export class ControllerCommandHandler {
     /**
      * The node for a request that is sent to the device. Every such request has to use this, because matter.js itself
      * connects to a disabled node when it is asked to send something.
-     * @throws ServerError if node not found, or with code NodeNotResolving if it is disabled
+     * @throws ServerError if node not found, or with code NodeNotResolving if it is disabled or being disabled
      */
     enabledNode(nodeId: NodeId): ClientNode {
         const node = this.#nodes.get(nodeId);
@@ -966,9 +976,16 @@ export class ControllerCommandHandler {
         return node;
     }
 
-    #requireEnabled(node: ClientNode) {
+    #requireEnabled(node: ClientNode, command?: string) {
         if (this.#isDisabled(node)) {
             throw ServerError.nodeNotResolving(nodeIdOf(node), new Error("the node is disabled, enable it first"));
+        }
+        const allowed = this.#disabling.get(node);
+        if (allowed === undefined) {
+            return;
+        }
+        if (allowed === "nothing" || command === undefined || !CAMERA_RELEASE_COMMANDS.has(command)) {
+            throw ServerError.nodeNotResolving(nodeIdOf(node), new Error("the node is being disabled"));
         }
     }
 
@@ -987,6 +1004,16 @@ export class ControllerCommandHandler {
         endpointId: EndpointNumber,
     ): Promise<void> {
         await this.#webRtcProviders.removeTracked(webRtcSessionId, nodeId, endpointId);
+    }
+
+    /** @see WebRtcProviderSessions.offersSettled */
+    async webRtcOffersSettled(nodeId: NodeId): Promise<void> {
+        await this.#webRtcProviders.offersSettled(nodeId);
+    }
+
+    /** @see WebRtcProviderSessions.sessionsWith */
+    webRtcSessionsWith(nodeId: NodeId) {
+        return this.#webRtcProviders.sessionsWith(nodeId);
     }
 
     /** @see WebRtcProviderSessions.abandon */
@@ -2237,7 +2264,7 @@ export class ControllerCommandHandler {
         request: Invoke.ConcreteCommandRequest<C>,
         options: InvokeOptions = {},
     ) {
-        this.#requireEnabled(node);
+        this.#requireEnabled(node, typeof request.command === "string" ? request.command : undefined);
         return this.#invokeOnPath(node, request, options);
     }
 
@@ -2934,7 +2961,7 @@ export class ControllerCommandHandler {
         this.#timeSyncManager?.unregisterNode(peer);
         this.#availableUpdates.delete(nodeId);
         this.#webRtcProviders
-            .nodeRemoved(nodeId)
+            .forgetNode(nodeId)
             .catch(error =>
                 logger.warn(`Could not drop the WebRTC sessions of removed node ${this.formatNode(nodeId)}:`, error),
             );
@@ -3066,14 +3093,28 @@ export class ControllerCommandHandler {
      * every request that would reach the device is refused, see {@link enabledNode}. Disabling also cancels a firmware
      * update of the node that is not being applied yet. Enabling resolves before the node is connected. Calls for one
      * node run one after the other, so the last one decides.
+     *
+     * @param endCameraSessions called before an enabled node is disabled, and has to limit its own duration. While it
+     * runs, only the commands that end a session or release a stream reach the device, and after it none. A camera streams to
+     * the client directly, so closing the server's connection does not end a stream.
      */
-    async setNodeEnabled(nodeId: NodeId, enabled: boolean): Promise<void> {
+    async setNodeEnabled(nodeId: NodeId, enabled: boolean, endCameraSessions?: () => Promise<void>): Promise<void> {
         await this.#withEnablementLock(nodeId, async node => {
             if (enabled) {
                 await node.enable();
                 return;
             }
-            await node.disable();
+            if (!this.#isDisabled(node)) {
+                this.#disabling.set(node, "camera release");
+                try {
+                    await endCameraSessions?.();
+                    this.#disabling.set(node, "nothing");
+                    await node.disable();
+                } finally {
+                    this.#disabling.delete(node);
+                }
+                await this.#forgetWebRtcSessions(nodeId);
+            }
             // matter.js refuses a new update once the node is disabled, so nothing is queued after the cancellation.
             await this.#cancelUpdate(nodeId);
         });
@@ -3093,6 +3134,15 @@ export class ControllerCommandHandler {
             }
             await work(node);
         });
+    }
+
+    /** Lets the first report after the node is enabled again end the sessions that could not be ended. */
+    async #forgetWebRtcSessions(nodeId: NodeId) {
+        try {
+            await this.#webRtcProviders.forgetNode(nodeId);
+        } catch (error) {
+            logger.warn(`Could not drop the WebRTC sessions of node ${this.formatNode(nodeId)}:`, error);
+        }
     }
 
     /** matter.js keeps announcing a queued update to the device, also when the node is disabled. */

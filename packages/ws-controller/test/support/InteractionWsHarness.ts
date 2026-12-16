@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, FabricId, MockStorageService, NodeId, Observable } from "@matter/main";
+import { EndpointNumber, Environment, FabricId, MockStorageService, NodeId, Observable } from "@matter/main";
 import { once } from "node:events";
 import { createServer, Server } from "node:http";
 import { WebSocket } from "ws";
@@ -118,6 +118,12 @@ export class InteractionWsHarness {
     readonly readRequests = new Array<InteractionReadRequest>();
     readonly autoSubscriptionRequests = new Array<{ nodeId: NodeId; enabled: boolean }>();
     readonly enablementRequests = new Array<{ nodeId: NodeId; enabled: boolean }>();
+    /** The sessions the server holds with every node, opened with `send_webrtc_provider_command`. */
+    webRtcSessions = new Array<{ endpointId: EndpointNumber; webRtcSessionId: number }>();
+    /** Pending while an offer is unanswered. */
+    offersSettled = Promise.resolve();
+    /** Ids of {@link webRtcSessions} the camera manager tracks. */
+    readonly managedSessionIds = new Set<number>();
     /** Node and number of enablement requests already received when its camera streams were stopped. */
     readonly stoppedCameraNodes = new Array<{ nodeId: NodeId; enablementRequests: number }>();
     readonly subscriptions = new Array<FakeSubscription>();
@@ -186,9 +192,13 @@ export class InteractionWsHarness {
             setAutoSubscription: async (nodeId: NodeId, enabled: boolean) => {
                 harness.autoSubscriptionRequests.push({ nodeId, enabled });
             },
-            setNodeEnabled: async (nodeId: NodeId, enabled: boolean) => {
+            setNodeEnabled: async (nodeId: NodeId, enabled: boolean, endCameraSessions?: () => Promise<void>) => {
+                if (!enabled) await endCameraSessions?.();
                 harness.enablementRequests.push({ nodeId, enabled });
             },
+            webRtcSessionsWith: () => harness.webRtcSessions,
+            webRtcOffersSettled: async () => harness.offersSettled,
+            removeTrackedWebRtcSession: async () => {},
             handleInvoke: async (request: InvokeRequest) => {
                 harness.invokeRequests.push(request);
                 if (harness.invokeError !== undefined) {
@@ -206,6 +216,15 @@ export class InteractionWsHarness {
             commandHandler,
             cameraStreamsIfCreated: {
                 releaseConnection: async () => {},
+                endSessionForClient: async (
+                    _nodeId: NodeId,
+                    _endpointId: EndpointNumber,
+                    _webRtcSessionId: number,
+                    _requestedBy: string,
+                    send: () => Promise<unknown>,
+                ) => send(),
+                signallingOwner: (_nodeId: NodeId, _endpointId: EndpointNumber, webRtcSessionId: number) =>
+                    harness.managedSessionIds.has(webRtcSessionId) ? { connectionId: "owner" } : undefined,
                 stopNode: async (nodeId: NodeId) => {
                     harness.stoppedCameraNodes.push({
                         nodeId,

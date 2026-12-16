@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, InternalError, NodeId, Seconds, SessionsBehavior } from "@matter/main";
+import { ClientNode, EndpointNumber, InternalError, NodeId, Seconds, SessionsBehavior } from "@matter/main";
 import { ClientSubscribe } from "@matter/main/protocol";
 import { Status } from "@matter/main/types";
 import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
@@ -596,6 +596,79 @@ describe("subscribe over WebSocket", () => {
             { nodeId: NodeId(42), enabled: true },
         ]);
         expect(harness.stoppedCameraNodes).deep.equals([{ nodeId: NodeId(42), enablementRequests: 0 }]);
+    });
+
+    describe("disable_node with sessions opened with send_webrtc_provider_command", () => {
+        function endedSessions() {
+            return harness.invokeRequests.map(({ nodeId, endpointId, commandName, data }) => ({
+                nodeId,
+                endpointId,
+                commandName,
+                data,
+            }));
+        }
+
+        function endOf(endpointId: number, webRtcSessionId: number) {
+            return {
+                nodeId: NodeId(42),
+                endpointId: EndpointNumber(endpointId),
+                commandName: "endSession",
+                data: { webRtcSessionId, reason: 2 },
+            };
+        }
+
+        beforeEach(() => {
+            harness.webRtcSessions = [
+                { endpointId: EndpointNumber(1), webRtcSessionId: 7 },
+                { endpointId: EndpointNumber(2), webRtcSessionId: 8 },
+            ];
+        });
+
+        it("ends each of them once", async () => {
+            const client = await harness.connect();
+
+            expect((await client.command("disable_node", { node_id: 42 })).result).equals(null);
+
+            expect(endedSessions()).deep.equals([endOf(1, 7), endOf(2, 8)]);
+            expect(harness.enablementRequests).deep.equals([{ nodeId: NodeId(42), enabled: false }]);
+        });
+
+        it("leaves a session of camera_start_stream to the camera manager", async () => {
+            harness.managedSessionIds.add(7);
+            const client = await harness.connect();
+
+            await client.command("disable_node", { node_id: 42 });
+
+            expect(endedSessions()).deep.equals([endOf(2, 8)]);
+        });
+
+        it("disables the node also when they cannot be ended", async () => {
+            harness.invokeError = new Error("camera is silent");
+            const client = await harness.connect();
+
+            expect((await client.command("disable_node", { node_id: 42 })).result).equals(null);
+
+            expect(endedSessions()).deep.equals([endOf(1, 7), endOf(2, 8)]);
+            expect(harness.enablementRequests).deep.equals([{ nodeId: NodeId(42), enabled: false }]);
+        });
+
+        it("ends them while an offer is unanswered, and the session of that offer once it is answered", async () => {
+            let answer = () => {};
+            harness.offersSettled = new Promise<void>(resolve => (answer = resolve));
+            const client = await harness.connect();
+
+            const disabled = client.command("disable_node", { node_id: 42 });
+            await client.command("get_loglevel", {});
+            expect(endedSessions()).deep.equals([endOf(1, 7), endOf(2, 8)]);
+            expect(harness.enablementRequests).deep.equals([]);
+
+            harness.webRtcSessions.push({ endpointId: EndpointNumber(1), webRtcSessionId: 9 });
+            answer();
+            await disabled;
+
+            expect(endedSessions()).deep.equals([endOf(1, 7), endOf(2, 8), endOf(1, 9)]);
+            expect(harness.enablementRequests).deep.equals([{ nodeId: NodeId(42), enabled: false }]);
+        });
     });
 
     it("rejects enable_node and disable_node for test nodes", async () => {

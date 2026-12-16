@@ -814,7 +814,7 @@ export type CameraPrivacyMode = keyof CameraCapabilitiesResult["privacy"];
 export type CameraStreamKind = "video" | "audio" | "snapshot";
 
 /**
- * Why a session opened with `camera_start_stream` ended.
+ * Why a camera session ended.
  *
  * - `peer`: the camera sent `End`; `reason` carries its `WebRTCEndReasonEnum` value.
  * - `other_connection`: another connection sent `camera_stop_stream`, `disable_node` or a `device_command` `EndSession`.
