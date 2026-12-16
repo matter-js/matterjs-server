@@ -1095,9 +1095,10 @@ describe("WebSocket Credentials API", () => {
             sdpMLineIndex: 0,
         }));
 
-        async function openSession(invoke: (sendIndex: number) => void) {
+        async function openSession(invoke: (sendIndex: number) => void | Promise<void>) {
             let trackedId: number | undefined = 4;
             const sends = new Array<number>();
+            const order = new Array<string>();
             await h.close();
             h = await createHarness(
                 {
@@ -1108,20 +1109,45 @@ describe("WebSocket Credentials API", () => {
                 {
                     async invokeWebRtcSignallingCommand(args) {
                         const { iceCandidates: carried } = args.fields;
-                        sends.push(Array.isArray(carried) ? carried.length : 0);
-                        invoke(sends.length - 1);
+                        const list = Array.isArray(carried) ? carried : [];
+                        sends.push(list.length);
+                        for (const entry of list) {
+                            order.push(
+                                typeof entry === "object" && entry !== null && "candidate" in entry
+                                    ? String(entry.candidate)
+                                    : "",
+                            );
+                        }
+                        await invoke(sends.length - 1);
                     },
                 },
             );
-            const provide = () =>
+            const provide = (list: ReadonlyArray<unknown> = iceCandidates) =>
                 h.handle("camera_provide_ice_candidates", {
                     node_id: 1,
                     endpoint_id: 1,
                     client_session_key: KEY,
-                    ice_candidates: iceCandidates,
+                    ice_candidates: list,
                 });
-            return { sends, provide, endSession: () => (trackedId = undefined) };
+            return { sends, order, provide, endSession: () => (trackedId = undefined) };
         }
+
+        it("sends a later command's candidates after every invoke of an earlier one", async () => {
+            let openGate = () => {};
+            const gate = new Promise<void>(resolve => {
+                openGate = resolve;
+            });
+            const session = await openSession(async index => {
+                if (index === 0) await gate;
+            });
+            const first = session.provide();
+            const later = session.provide([{ candidate: "late", sdpMid: "0", sdpMLineIndex: 0 }]);
+            await new Promise(resolve => setTimeout(resolve, 10));
+            openGate();
+            await Promise.all([first, later]);
+            expect(session.order.at(-1)).to.equal("late");
+            expect(session.order).to.have.length(iceCandidates.length + 1);
+        });
 
         it("splits them into several invokes, every candidate once", async () => {
             const { sends, provide } = await openSession(() => {});

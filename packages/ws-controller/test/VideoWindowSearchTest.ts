@@ -193,6 +193,23 @@ describe("VideoWindowSearch", () => {
             expect(firstVideoWindow(plan, fits)?.maxResolution).to.deep.equal({ width: 640, height: 360 });
         });
 
+        it("caps the frame rate at what the offer decodes at a size step that codes larger", () => {
+            // 1250x678 has the smaller area but codes as 1264x688 in H.264's 16-pixel blocks, more than 1264x672.
+            const plan: VideoPlan = {
+                ...PLAN,
+                envelope: { ...WINDOW, codec: 0, minFrameRate: 60, maxFrameRate: 60 },
+                frameRateCeiling: 60,
+                limits: { maxPixelsPerSecond: 1264 * 672 * 60 },
+                frameSizes: [
+                    { width: 1264, height: 672 },
+                    { width: 1250, height: 678 },
+                ],
+            };
+            const window = videoRetryWindow(plan, { bitRate: 0, frameRate: 0, resolution: 3, frameRateTarget: 60 });
+            expect(window.maxResolution).to.deep.equal({ width: 1250, height: 678 });
+            expect(window.maxFrameRate).to.equal(Math.floor((1264 * 672 * 60) / (1264 * 688)));
+        });
+
         it("skips a point size below the second halving", () => {
             expect(sizesAsked([{ width: 480, height: 270 }], { width: 320, height: 180 })).to.deep.equal([
                 "2560x1440",

@@ -295,6 +295,8 @@ export class WebSocketControllerHandler implements WebServerHandler {
     #fabricLabelOwner?: WebSocketConnection;
     /** Subscriptions opened with `subscribe`, keyed by {@link subscriptionKey}, each owned by the connection that opened it. */
     #interactionSubscriptions = new Map<string, OwnedSubscription>();
+    /** The ICE send of each open session still running, keyed by node, endpoint and session id. */
+    #openSessionIceSends = new Map<string, Promise<void>>();
 
     constructor(controller: MatterController, config: ConfigStorage, serverVersion: string) {
         this.#controller = controller;
@@ -2134,7 +2136,9 @@ export class WebSocketControllerHandler implements WebServerHandler {
             if (failure !== undefined) throw failure.error;
         };
         if ("webRtcSessionId" in session) {
-            await provideAll(session.webRtcSessionId, () => {});
+            await this.#inSessionOrder(nodeId, endpointId, session.webRtcSessionId, () =>
+                provideAll(session.webRtcSessionId, () => {}),
+            );
             return null;
         }
         const { clientSessionKey } = session;
@@ -2146,12 +2150,39 @@ export class WebSocketControllerHandler implements WebServerHandler {
         const trackedSessionId = this.#trackedSessionId(nodeId, endpointId, ownerId);
         const webRtcSessionId = trackedSessionId(clientSessionKey);
         if (webRtcSessionId === undefined) throw unknownClientSessionKey(clientSessionKey, nodeId, endpointId);
-        await provideAll(webRtcSessionId, () => {
-            if (trackedSessionId(clientSessionKey) !== webRtcSessionId) {
-                throw unknownClientSessionKey(clientSessionKey, nodeId, endpointId);
-            }
-        });
+        await this.#inSessionOrder(nodeId, endpointId, webRtcSessionId, () =>
+            provideAll(webRtcSessionId, () => {
+                if (trackedSessionId(clientSessionKey) !== webRtcSessionId) {
+                    throw unknownClientSessionKey(clientSessionKey, nodeId, endpointId);
+                }
+            }),
+        );
         return null;
+    }
+
+    /**
+     * Runs `send` after the previous ICE send for the same open session settled, so the invokes of one command
+     * are never interleaved with another command's and candidates reach the camera in the order the commands
+     * came. Sends for other sessions are not held.
+     */
+    async #inSessionOrder(
+        nodeId: NodeId,
+        endpointId: EndpointNumber,
+        webRtcSessionId: number,
+        send: () => Promise<void>,
+    ): Promise<void> {
+        const key = `${nodeId}/${endpointId}/${webRtcSessionId}`;
+        const previous = this.#openSessionIceSends.get(key);
+        const current = (async () => {
+            await previous?.catch(() => {});
+            await send();
+        })();
+        this.#openSessionIceSends.set(key, current);
+        try {
+            await current;
+        } finally {
+            if (this.#openSessionIceSends.get(key) === current) this.#openSessionIceSends.delete(key);
+        }
     }
 
     #trackedSessionId(nodeId: NodeId, endpointId: EndpointNumber, ownerId: string) {
