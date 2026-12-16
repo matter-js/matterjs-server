@@ -101,6 +101,23 @@ describe("clusterExtension", () => {
             ]);
         });
 
+        it("marks the Apple Thermostat attributes that devices report as null as nullable", () => {
+            const thermostat = Matter.clusters(Thermostat.id);
+
+            expect(
+                thermostat?.attributes
+                    .filter(attribute => attribute.name.startsWith("Apple") && attribute.quality.nullable === true)
+                    .map(attribute => attribute.name),
+            ).to.deep.equal([
+                "AppleScheduledPresetHandle",
+                "AppleNextScheduledPresetHandle",
+                "AppleScheduledPresetHoldExpiry",
+                "AppleManualHoldState",
+                "AppleAdaptiveTemperatureVersion",
+                "AppleLastPresetChangeReason",
+            ]);
+        });
+
         it("refers to the Apple Thermostat structs by name", () => {
             const thermostat = Matter.clusters(Thermostat.id);
             const attribute = (name: string) => thermostat?.attributes.find(candidate => candidate.name === name);
