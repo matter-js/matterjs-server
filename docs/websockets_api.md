@@ -1108,8 +1108,13 @@ also not after a restart, until `enable_node`. The node keeps its last known att
 `UpdateError` (11). Commands answered from stored data, such as `get_node`, still work, and so does
 `unregister_icd` with `force`. `check_node_update` does not ask the device either; it answers `null` unless an update
 is known already. A group command still reaches the device, because it is not sent to one node.
-`disable_node` first ends the camera sessions of the node; the clients that own them get `camera_session_ended`. It also
-cancels a firmware update of the node, unless the device is applying it already.
+`disable_node` first ends the camera sessions that were opened with `camera_start_stream` or
+`send_webrtc_provider_command` since the server started. [`camera_session_ended`](#server-events) describes which clients
+are told. Ending them takes up to 10 seconds when the camera does not answer. Meanwhile commands for the device already
+fail with `NodeNotResolving` (4), except those that end a session or release a stream. Any other session the camera holds
+for this server, such as one that could not be ended, is ended after the node is enabled and the server's own
+subscription has reported. `disable_node` also cancels a firmware update of the node, unless the device is applying it
+already.
 
 `remove_node` enables a disabled node first, so that the device can be told to leave the fabric. If the device is not
 connected within 60 seconds, the node is removed only from the server. If the server stops meanwhile, the node stays
@@ -2439,14 +2444,14 @@ Delivery:
 
 - **Only to connections that have issued a camera command** — any `camera_*` command. `send_webrtc_provider_command` does not count: it exists since schema 12, so issuing it does not show that a client knows these events. A client that drives sessions only through `send_webrtc_provider_command` and wants these events sends any `camera_*` command once, for example `camera_get_capabilities`. A pre-schema-14 client never receives an event type it does not know.
 - Among those, **to the connection that opened the session**.
-- Never to the connection whose `camera_stop_stream` or `device_command` `EndSession` ended it. That connection has the answer to its own command, and a second report of the same fact would give it two messages with no order between them.
+- Never to the connection whose `camera_stop_stream`, `disable_node` or `device_command` `EndSession` ended it. That connection has the answer to its own command, and a second report of the same fact would give it two messages with no order between them.
 - A session this server holds no record of — one opened on the raw `send_webrtc_provider_command` route — is announced to every other such connection instead. Nothing names an owner, so withholding it would tell nobody; `webrtc_callback` broadcasts such a session's signalling for the same reason.
 
 Three endings send nothing, because the client already knows or cannot be told:
 
 | Ending | Why no event |
 |---|---|
-| The client's own `camera_stop_stream`, or its own `EndSession` on the `device_command` route | That command's response is the answer |
+| The client's own `camera_stop_stream` or `disable_node`, or its own `EndSession` on the `device_command` route | That command's response is the answer |
 | The owning connection closed | The only connection this concerns is the one that went away |
 | The server is shutting down | Every socket is closed before the sessions are ended; the `server_shutdown` event is what a client sees |
 

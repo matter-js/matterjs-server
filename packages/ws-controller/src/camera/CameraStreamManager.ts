@@ -113,7 +113,7 @@ type LadderReaction =
 type GivenUpEnd = { ended: boolean } | { error: unknown } | undefined;
 
 function refusalReason(refusal: SessionTrackRefusal): string | undefined {
-    if (refusal === "claimed") return "the requesting connection closed or the server shut down";
+    if (refusal === "claimed") return "the requesting connection closed, the node was disabled or the server shut down";
     if (refusal === "stopped") return "camera_stop_stream named its client_session_key";
     return undefined;
 }

@@ -1646,12 +1646,75 @@ export class WebSocketControllerHandler implements WebServerHandler {
         if (TestNodeCommandHandler.isTestNodeId(nodeId)) {
             throw ServerError.invalidArguments("Test nodes cannot be enabled or disabled");
         }
-        if (!enabled) {
-            // A camera streams to the client directly, so closing the server's connection does not end a stream.
-            await this.#controller.cameraStreamsIfCreated?.stopNode(nodeId, ownerId);
-        }
-        await this.#commandHandler.setNodeEnabled(nodeId, enabled);
+        await this.#commandHandler.setNodeEnabled(nodeId, enabled, () => this.#endCameraSessions(nodeId, ownerId));
         return null;
+    }
+
+    /** Ends the sessions of both `camera_start_stream` and `send_webrtc_provider_command`. Never throws. */
+    async #endCameraSessions(nodeId: NodeId, requestedBy: string): Promise<void> {
+        const attempted = new Set<string>();
+        await Promise.all([
+            this.#controller.cameraStreamsIfCreated?.stopNode(nodeId, requestedBy),
+            withCleanupBudget("ending the sessions opened with send_webrtc_provider_command", async () => {
+                // A camera that does not answer an offer must not keep the open sessions from being ended.
+                await Promise.all([
+                    this.#endRawWebRtcSessions(nodeId, requestedBy, attempted),
+                    this.#commandHandler
+                        .webRtcOffersSettled(nodeId)
+                        .then(() => this.#endRawWebRtcSessions(nodeId, requestedBy, attempted)),
+                ]);
+            }),
+        ]);
+    }
+
+    /** Ends the node's sessions that neither the camera manager tracks nor `attempted` names. A failed end is logged. */
+    async #endRawWebRtcSessions(nodeId: NodeId, requestedBy: string, attempted: Set<string>): Promise<void> {
+        const manager = this.#controller.cameraStreamsIfCreated;
+        const raw = this.#commandHandler
+            .webRtcSessionsWith(nodeId)
+            .filter(
+                ({ endpointId, webRtcSessionId }) =>
+                    manager?.signallingOwner(nodeId, endpointId, webRtcSessionId) === undefined,
+            );
+        await Promise.all(
+            raw.map(async ({ endpointId, webRtcSessionId }) => {
+                const key = `${endpointId}/${webRtcSessionId}`;
+                if (attempted.has(key)) return;
+                attempted.add(key);
+                try {
+                    await endedOnDevice(
+                        this.#endWebRtcSession(nodeId, endpointId, webRtcSessionId, requestedBy, () =>
+                            this.#sendEndSession(
+                                nodeId,
+                                endpointId,
+                                webRtcSessionId,
+                                WebRtcTransportDefinitions.WebRtcEndReason.UserHangup,
+                            ),
+                        ),
+                    );
+                } catch (error) {
+                    logger.warn(
+                        `Could not end WebRTC session ${webRtcSessionId} on node ${formatNodeId(nodeId)} endpoint ${endpointId}:`,
+                        error,
+                    );
+                }
+            }),
+        );
+    }
+
+    #sendEndSession(
+        nodeId: NodeId,
+        endpointId: EndpointNumber,
+        webRtcSessionId: number,
+        reason: WebRtcTransportDefinitions.WebRtcEndReason,
+    ): Promise<unknown> {
+        return this.#commandHandler.handleInvoke({
+            nodeId,
+            endpointId,
+            clusterId: WebRtcTransportProvider.id,
+            commandName: "endSession",
+            data: { webRtcSessionId, reason },
+        });
     }
 
     async #handleSetAutoSubscription(
@@ -2092,16 +2155,12 @@ export class WebSocketControllerHandler implements WebServerHandler {
                 endedOnDevice(
                     invokeEndSession(
                         () =>
-                            this.#commandHandler.handleInvoke({
+                            this.#sendEndSession(
                                 nodeId,
                                 endpointId,
-                                clusterId: WebRtcTransportProvider.id,
-                                commandName: "endSession",
-                                data: {
-                                    webRtcSessionId,
-                                    reason: WebRtcTransportDefinitions.WebRtcEndReason.OutOfResources,
-                                },
-                            }),
+                                webRtcSessionId,
+                                WebRtcTransportDefinitions.WebRtcEndReason.OutOfResources,
+                            ),
                         () => dropWebRtcSessionTracking(this.#commandHandler, webRtcSessionId, nodeId, endpointId),
                     ),
                 ),

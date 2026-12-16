@@ -265,7 +265,7 @@ describe("WebRtcProviderSessions", () => {
             f.requestor.push(trackedSession({ id: 2, fabricIndex: OTHER_FABRIC }));
             f.requestor.push(trackedSession({ id: 3, peerNodeId: OTHER_CAMERA }));
 
-            await f.sessions.nodeRemoved(CAMERA);
+            await f.sessions.forgetNode(CAMERA);
             f.cameraSessions.set(ENDPOINT, [{ id: 7, peerNodeId: SERVER }]);
             f.sessions.reportCompleted(CAMERA);
             await flush();
@@ -278,7 +278,7 @@ describe("WebRtcProviderSessions", () => {
             const f = fixture();
             await f.sessions.establish(offer());
 
-            await f.sessions.nodeRemoved(CAMERA);
+            await f.sessions.forgetNode(CAMERA);
 
             expect(answerSdp(f, trackedSession())).to.equal(CAMERA_ANSWER);
         });
