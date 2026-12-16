@@ -337,7 +337,7 @@ def test_aqara_lighting_music_sync():
 
     lighting = AqaraLightingCluster
     attributes = lighting.Attributes
-    assert lighting.Bitmaps.Feature.kMusicSync == 0x10
+    assert int(lighting.Bitmaps.Feature.kMusicSync) == 0x10
     assert [
         attributes.EnableMusicSync.attribute_id,
         attributes.SupportedMusicSyncEffects.attribute_id,
