@@ -967,7 +967,8 @@ export class ControllerCommandHandler {
 
     /**
      * The node for a request that is sent to the device. Every such request has to use this, because matter.js itself
-     * connects to a disabled node when it is asked to send something.
+     * connects to a disabled node when it is asked to send something. Call it in the same synchronous step as the
+     * request: the node can be disabled during any `await`, so a request that follows one calls this again.
      * @throws ServerError if node not found, or with code NodeNotResolving if it is disabled or being disabled
      */
     enabledNode(nodeId: NodeId): ClientNode {
@@ -1490,6 +1491,8 @@ export class ControllerCommandHandler {
     /**
      * Read multiple attributes from a node by path strings.
      * Supports wildcards in paths. Batches up to 9 paths per read call.
+     * @throws ServerError with code NodeNotResolving if the node is disabled or being disabled, also before a later
+     *   batch; the batches read until then are not returned.
      */
     async handleReadAttributes(
         nodeId: NodeId,
@@ -1497,7 +1500,7 @@ export class ControllerCommandHandler {
         fabricFiltered = false,
     ): Promise<AttributesData> {
         const result: AttributesData = {};
-        const node = this.enabledNode(nodeId);
+        this.enabledNode(nodeId);
         const batchSize = 9;
         const parsedPaths = attributePaths.map(path => splitAttributePath(path));
 
@@ -1515,7 +1518,7 @@ export class ControllerCommandHandler {
                 includeKnownVersions: true,
             };
 
-            for await (const chunk of node.interaction.read(readRequest)) {
+            for await (const chunk of this.enabledNode(nodeId).interaction.read(readRequest)) {
                 for await (const entry of chunk) {
                     if (entry.kind === "attr-value") {
                         const { pathStr, value: wsValue } = this.#convertAttributeToWebSocket(
@@ -1548,6 +1551,7 @@ export class ControllerCommandHandler {
      * @throws {ServerError} with code InvalidArguments, before anything is sent, for a malformed path or invalid id, a
      *   request without paths, an `eventMin` or data version out of range, or `eventMin` without event paths and data
      *   version filters without attribute paths.
+     * @throws {ServerError} with code NodeNotResolving if the node is disabled or being disabled.
      */
     async read(request: InteractionReadRequest): Promise<InteractionReport> {
         checkInteractionRequest(request);
@@ -2862,7 +2866,11 @@ export class ControllerCommandHandler {
         return result;
     }
 
-    /** Enables a disabled node first, so that the device can be told, and disables it again if the removal fails. */
+    /**
+     * Enables a disabled node first, so that the device can be told, and disables it again if the removal fails. Waits up
+     * to {@link REMOVAL_CONNECT_TIMEOUT} for the connection, then removes the node from the server only. Throws when the
+     * controller shuts down during the wait; the node then stays disabled.
+     */
     async decommissionNode(nodeId: NodeId) {
         await this.#withEnablementLock(nodeId, async node => {
             if (!this.#isDisabled(node)) {
@@ -2903,7 +2911,7 @@ export class ControllerCommandHandler {
                 await abort.race(connected);
             }
         } catch (error) {
-            logger.warn(`Enabling node ${this.formatNode(nodeId)} for its removal failed:`, error);
+            logger.warn(`Node ${this.formatNode(nodeId)} did not connect for its removal:`, error);
         } finally {
             observers.close();
             abort.close();
@@ -3095,8 +3103,9 @@ export class ControllerCommandHandler {
      * node run one after the other, so the last one decides.
      *
      * @param endCameraSessions called before an enabled node is disabled, and has to limit its own duration. While it
-     * runs, only the commands that end a session or release a stream reach the device, and after it none. A camera streams to
-     * the client directly, so closing the server's connection does not end a stream.
+     * runs, the server sends only the commands that end a session or release a stream, and after it none. The node's own
+     * subscription runs until the node is disabled. A camera streams to the client directly, so closing the server's
+     * connection does not end a stream.
      */
     async setNodeEnabled(nodeId: NodeId, enabled: boolean, endCameraSessions?: () => Promise<void>): Promise<void> {
         await this.#withEnablementLock(nodeId, async node => {
@@ -3166,7 +3175,7 @@ export class ControllerCommandHandler {
      * subscriptions, because the server's subscription does not keep other subscriptions. It fails when matter.js finds
      * the device unreachable while waiting, after {@link DEFAULT_CASE_CONNECTION_TIMEOUT}, or when the node is removed,
      * disabled, switched off with this method or the handler closes. Except when switched off, the setting stays enabled
-     * and matter.js keeps trying, for a disabled node once it is enabled. Fails at once for a node already disabled.
+     * and matter.js keeps trying, for a disabled node once it is enabled. Enabling fails at once for a disabled node.
      */
     async setAutoSubscription(nodeId: NodeId, enabled: boolean): Promise<void> {
         if (!this.#autoSubscriptionDisabled) {
@@ -3430,6 +3439,7 @@ export class ControllerCommandHandler {
         if (!this.#nodes.has(nodeId)) {
             throw ServerError.nodeNotExists(nodeId);
         }
+        this.#requireUpdatable(nodeId);
         if (!this.#nodes.isAvailable(nodeId)) {
             throw ServerError.updateError(`Node ${this.formatNode(nodeId)} is not connected. Retry later`);
         }
@@ -3462,6 +3472,8 @@ export class ControllerCommandHandler {
             }
         }
 
+        // The lookup above can wait while the node is being disabled.
+        this.#requireUpdatable(nodeId);
         logger.info(`Starting update for node ${this.formatNode(nodeId)} to version ${softwareVersion}`);
 
         try {
@@ -3480,6 +3492,15 @@ export class ControllerCommandHandler {
         }
 
         return this.#convertToMatterSoftwareVersion(updateInfo);
+    }
+
+    /** @throws ServerError with code UpdateError if the node is disabled or being disabled */
+    #requireUpdatable(nodeId: NodeId) {
+        const node = this.#nodes.get(nodeId);
+        if (this.#isDisabled(node) || this.#disabling.has(node)) {
+            const state = this.#isDisabled(node) ? "is disabled" : "is being disabled";
+            throw ServerError.updateError(`Node ${this.formatNode(nodeId)} ${state}`);
+        }
     }
 
     /**

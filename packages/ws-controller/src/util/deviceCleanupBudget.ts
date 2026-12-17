@@ -11,7 +11,7 @@ const logger = Logger.get("CameraStreamManager");
 
 /**
  * Time one {@link withCleanupBudget} call may wait on the device. Bounded because a request holds the
- * endpoint lock while it gives back, and shutdown waits for the release pass. The budget is per call:
+ * endpoint lock while it gives back, and shutdown and `disable_node` wait for the release pass. The budget is per call:
  * one `camera_start_stream` can make several calls (ending a session, then the allocation scope's
  * give-backs), so its cleanup can wait a multiple of this.
  */

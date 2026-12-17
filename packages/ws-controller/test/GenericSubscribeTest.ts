@@ -12,6 +12,7 @@ import { OnOffServer } from "@matter/node/behaviors/on-off";
 import { AttributeChange, EventChange } from "../src/controller/PeerChangeBus.js";
 import { InteractionReport, InteractionSubscribeRequest } from "../src/types/CommandHandler.js";
 import { ServerError, ServerErrorCode, TEST_NODE_START } from "../src/types/WebSocketMessageTypes.js";
+import { DEVICE_CLEANUP_BUDGET_MS } from "../src/util/deviceCleanupBudget.js";
 import { HandlerSite, NODE_ID } from "./support/HandlerSite.js";
 import { InteractionWsHarness } from "./support/InteractionWsHarness.js";
 
@@ -582,7 +583,7 @@ describe("subscribe over WebSocket", () => {
         expect(harness.autoSubscriptionRequests).deep.equals([]);
     });
 
-    it("maps enable_node and disable_node onto the controller", async () => {
+    it("maps enable_node and disable_node onto the controller and ends the camera sessions first", async () => {
         const client = await harness.connect();
 
         const disabled = await client.command("disable_node", { node_id: 42 });
@@ -668,6 +669,51 @@ describe("subscribe over WebSocket", () => {
 
             expect(endedSessions()).deep.equals([endOf(1, 7), endOf(2, 8), endOf(1, 9)]);
             expect(harness.enablementRequests).deep.equals([{ nodeId: NodeId(42), enabled: false }]);
+        });
+
+        it("ends no session once the time for ending them ran out", async () => {
+            let answer = () => {};
+            harness.offersSettled = new Promise<void>(resolve => (answer = resolve));
+            const client = await harness.connect();
+            MockTime.enable();
+            try {
+                const disabled = client.command("disable_node", { node_id: 42 });
+                await client.command("get_loglevel", {});
+                await MockTime.advance(DEVICE_CLEANUP_BUDGET_MS);
+                expect((await disabled).result).equals(null);
+
+                harness.webRtcSessions.push({ endpointId: EndpointNumber(1), webRtcSessionId: 9 });
+                answer();
+                await client.command("get_loglevel", {});
+            } finally {
+                MockTime.disable();
+            }
+
+            expect(endedSessions()).deep.equals([endOf(1, 7), endOf(2, 8)]);
+        });
+
+        it("ends the session of an offer answered late while the camera manager still ends its sessions", async () => {
+            let answer = () => {};
+            harness.offersSettled = new Promise<void>(resolve => (answer = resolve));
+            let cameraStopped = () => {};
+            harness.cameraStopped = new Promise<void>(resolve => (cameraStopped = resolve));
+            const client = await harness.connect();
+            MockTime.enable();
+            try {
+                const disabled = client.command("disable_node", { node_id: 42 });
+                await client.command("get_loglevel", {});
+                await MockTime.advance(DEVICE_CLEANUP_BUDGET_MS);
+
+                harness.webRtcSessions.push({ endpointId: EndpointNumber(1), webRtcSessionId: 9 });
+                answer();
+                await client.command("get_loglevel", {});
+                cameraStopped();
+                expect((await disabled).result).equals(null);
+            } finally {
+                MockTime.disable();
+            }
+
+            expect(endedSessions()).deep.equals([endOf(1, 7), endOf(2, 8), endOf(1, 9)]);
         });
     });
 
