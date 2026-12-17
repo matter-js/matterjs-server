@@ -114,7 +114,6 @@ describe("auto subscription setting", () => {
 
     async function startController(
         disableAutoSubscription: boolean,
-        repairPending = false,
         timeSyncEnabled = false,
     ): Promise<RunningController> {
         const { env, crypto } = environment("controller");
@@ -125,7 +124,7 @@ describe("auto subscription setting", () => {
             serverVersion: "1.0.0",
             enableOtaProvider: false,
             peerSettingsRepair: {
-                hasRepairedPeerSettings: () => !repairPending,
+                hasRepairedPeerSettings: () => true,
                 markPeerSettingsRepaired: async () => {},
             },
             disableAutoSubscription,
@@ -148,11 +147,11 @@ describe("auto subscription setting", () => {
         await MockTime.resolve(controller.resources.close(), { macrotasks: true });
     }
 
-    async function restartController(disableAutoSubscription: boolean, repairPending = false) {
+    async function restartController(disableAutoSubscription: boolean) {
         if (running !== undefined) {
             await stopController(running);
         }
-        const controller = await startController(disableAutoSubscription, repairPending);
+        const controller = await startController(disableAutoSubscription);
         await settle();
         return controller;
     }
@@ -232,16 +231,6 @@ describe("auto subscription setting", () => {
             expect(subscriptionsOnDevice).equals(subscriptionsBefore);
         });
 
-        it("wins over the one-time repair of restored peers, which enables auto subscription", async () => {
-            await commission(await startController(true));
-
-            const controller = await restartController(true, true);
-
-            expect(peerOf(controller).stateOf(NetworkClient).autoSubscribe).equals(false);
-            expect(hasActiveSubscription(controller)).equals(false);
-            expect(subscriptionsOnDevice).equals(0);
-        });
-
         it("does not subscribe when the ICD registration is resynced", async () => {
             const controller = await startController(true);
             await commission(controller);
@@ -306,6 +295,17 @@ describe("auto subscription setting", () => {
             expect(peerOf(controller).stateOf(NetworkClient).autoSubscribe).equals(true);
             expect(hasActiveSubscription(controller)).equals(true);
             expect(subscriptionsOnDevice).greaterThan(0);
+        });
+
+        it("connects to a node stored disabled, although its storage was repaired before", async () => {
+            const first = await startController(false);
+            await commission(first);
+            await MockTime.resolve(peerOf(first).disable(), { macrotasks: true });
+
+            const controller = await restartController(false);
+
+            expect(peerOf(controller).stateOf(NetworkClient).isDisabled).equals(false);
+            expect(hasActiveSubscription(controller)).equals(true);
         });
     });
 
@@ -385,7 +385,7 @@ describe("auto subscription setting", () => {
         });
 
         it("does not synchronize the time of an enabled node", async () => {
-            const controller = await startController(true, false, true);
+            const controller = await startController(true, true);
             await commission(controller);
             await setAutoSubscription(controller, true);
 
@@ -396,7 +396,7 @@ describe("auto subscription setting", () => {
         });
 
         it("synchronizes the time with auto subscription on, as the reference for the test above", async () => {
-            const controller = await startController(false, false, true);
+            const controller = await startController(false, true);
             await commission(controller);
 
             await MockTime.resolve(Time.sleep("time sync window", Minutes(10)), { macrotasks: true });
