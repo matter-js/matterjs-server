@@ -40,6 +40,8 @@ __all__ = [
     "AdministratorCommissioning",
     "AirQuality",
     "AmbientContextSensing",
+    "AppleEnergyEfficiencyClientCluster",
+    "AppleEnergyEfficiencyCluster",
     "ApplicationBasic",
     "ApplicationLauncher",
     "AqaraAmbientSensingConfigurationCluster",

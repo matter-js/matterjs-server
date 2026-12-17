@@ -20,6 +20,7 @@ This page shows a detailed overview of the changes between versions without the 
 - Enhancement: (@lboue) Dashboard: The Electrical Grid Conditions cluster has its own panel showing whether local generation is available, and the current and forecast carbon intensity and level of the grid and of the premises
 - Enhancement: Dashboard: Every node page has an "Export node" button. It saves the node as a file that the "Import node" button on the server page loads as a test node, like a Home Assistant diagnostics download
 - Enhancement: (@lboue) Adds Apple's manufacturer attributes of the Thermostat cluster, which back the Adaptive Temperature feature of Apple Home, to the custom cluster definitions
+- Enhancement: (@lboue) Adds Apple's Energy Efficiency clusters (0x1349FC05 and 0x1349FC06), which back the grid forecast feature of Apple Home, to the custom cluster definitions. Their attributes are not documented by Apple, so they have placeholder names
 - Enhancement: A camera stream for a browser can be larger than the browser's stated decoding level allows (H.264 level 3.1, at most 1280x720): a larger `max_resolution` raises that limit, at the frame rate the level allows
 - Enhancement: Dashboard: the camera resolution picker also lists the sizes the camera states for its streams
 - Enhancement: When a camera refuses a video size, the server also tries the stream sizes the camera states between the halved sizes, so a 1440p request on a camera that states 1080p and 360p gets 1080p
