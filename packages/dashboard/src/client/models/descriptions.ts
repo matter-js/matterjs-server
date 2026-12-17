@@ -11190,7 +11190,7 @@ export const clusters: Record<number, ClusterDescription> = {
                 "id": 323551245,
                 "cluster_id": 513,
                 "label": "AppleAdaptiveTemperatureVersion",
-                "type": "Optional[uint8]",
+                "type": "Optional[Nullable[uint8]]",
                 "writable": false
             },
             "323551246": {
@@ -11204,7 +11204,7 @@ export const clusters: Record<number, ClusterDescription> = {
                 "id": 323551247,
                 "cluster_id": 513,
                 "label": "AppleLastPresetChangeReason",
-                "type": "Optional[uint8]",
+                "type": "Optional[Nullable[uint8]]",
                 "writable": false
             },
             "323551248": {

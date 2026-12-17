@@ -166,9 +166,9 @@ unconfirmed in `src/extensions/thermostat.ts` are best guesses.
 | Home / Away / Extended away temperatures      | standard `Presets` (0x0050)                    | not an Apple attribute                                                                                           |
 | "When" (presence in a room)                   | none                                           | kept by the Apple home hub, not written to the device                                                            |
 
-`AppleLastPresetChangeReason` (0x1349000F) is not an Apple Home setting: it is the reason code of the last preset
-change, and the next Apple event 0x13490000, which reports a preset change, carries the same value in field 0. Values
-`1`, `3` and `5` were observed; their meanings are unconfirmed.
+`AppleLastPresetChangeReason` (0x1349000F) is not an Apple Home setting: it is the nullable reason code of the last
+preset change, and the next Apple event 0x13490000, which reports a preset change, carries the same value in field 0.
+Values `1`, `3` and `5` were observed; their meanings are unconfirmed.
 
 Turning Adaptive Temperature off also sets `AppleScheduledPresetHandle` (0x13490009) and
 `AppleScheduledPresetHoldExpiry` (0x1349000B) to `null`. Turning it back on cancels a manual hold. The expiry of a

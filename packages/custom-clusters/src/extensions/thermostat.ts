@@ -76,8 +76,9 @@ clusterExtension(
             name: "AppleAdaptiveTemperatureVersion",
             type: "uint8",
             access: "R V",
-            default: 1,
-            details: "Adaptive Temperature feature/capability version; only ever observed as 1.",
+            quality: "X",
+            default: null,
+            details: "Adaptive Temperature feature/capability version; observed as 1 or null.",
         },
         {
             id: 0x1349000e,
@@ -94,9 +95,10 @@ clusterExtension(
             name: "AppleLastPresetChangeReason",
             type: "uint8",
             access: "R V",
-            default: 5,
+            quality: "X",
+            default: null,
             details:
-                "Reason code of the last preset change; the next Apple event 0x13490000 reports the same value in field 0. Observed values are 1, 3 and 5; their meanings are unconfirmed.",
+                "Reason code of the last preset change, or null; the next Apple event 0x13490000 reports the same value in field 0. Observed values are 1, 3 and 5; their meanings are unconfirmed.",
         },
         {
             id: 0x13490010,
