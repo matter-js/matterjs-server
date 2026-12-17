@@ -210,6 +210,23 @@ describe("VideoWindowSearch", () => {
             expect(window.maxFrameRate).to.equal(Math.floor((1264 * 672 * 60) / (1264 * 688)));
         });
 
+        it("halves the frame rate before it caps it at what the offer decodes", () => {
+            const plan: VideoPlan = {
+                ...PLAN,
+                envelope: { ...WINDOW, codec: 0, minFrameRate: 15, maxFrameRate: 60 },
+                frameRateFloor: 15,
+                frameRateCeiling: 60,
+                limits: { maxPixelsPerSecond: 1264 * 672 * 60 },
+                frameSizes: [
+                    { width: 1264, height: 672 },
+                    { width: 1250, height: 678 },
+                ],
+            };
+            const window = videoRetryWindow(plan, { bitRate: 0, frameRate: 1, resolution: 3, frameRateTarget: 60 });
+            expect(window.maxResolution).to.deep.equal({ width: 1250, height: 678 });
+            expect(window.maxFrameRate).to.equal(30);
+        });
+
         it("skips a point size below the second halving", () => {
             expect(sizesAsked([{ width: 480, height: 270 }], { width: 320, height: 180 })).to.deep.equal([
                 "2560x1440",

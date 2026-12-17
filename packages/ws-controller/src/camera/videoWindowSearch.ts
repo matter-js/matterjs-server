@@ -111,19 +111,18 @@ const RETRY_DIMENSIONS: readonly RetryDimension[] = [
 
 /**
  * The plan's window with each ceiling lowered as often as `steps` says, never below its floor. The frame rate
- * never exceeds what the offer decodes at the window's frame size: a later size step can code larger than an
- * earlier one when trade-off point sizes are not multiples of the codec's block size.
+ * never exceeds what the offer decodes at the window's frame size, applied after the halvings so a cap does not
+ * halve a rate that still fits: a later size step can code larger than an earlier one when trade-off point
+ * sizes are not multiples of the codec's block size.
  */
 export function videoRetryWindow(plan: VideoPlan, steps: VideoRetrySteps): VideoEnvelope {
     const { envelope, frameRateFloor } = plan;
     const maxResolution = retryResolution(plan, steps.resolution);
-    let frameRate = Math.max(
-        frameRateFloor,
-        Math.min(steps.frameRateTarget ?? envelope.maxFrameRate, planFrameRate(plan, maxResolution)),
-    );
+    let frameRate = Math.max(frameRateFloor, steps.frameRateTarget ?? envelope.maxFrameRate);
     for (let taken = 0; taken < steps.frameRate; taken++) {
         frameRate = Math.max(frameRateFloor, Math.floor(frameRate / 2));
     }
+    frameRate = Math.max(frameRateFloor, Math.min(frameRate, planFrameRate(plan, maxResolution)));
     const minBitRate = planBitRateFloor(plan, maxResolution);
     let maxBitRate = envelope.maxBitRate;
     for (let taken = 0; taken < steps.bitRate; taken++) {
