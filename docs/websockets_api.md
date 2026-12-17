@@ -1113,10 +1113,9 @@ unless an update is known already. A group command still reaches the device, bec
 are told. Ending them takes up to 10 seconds when the camera does not answer. Meanwhile commands for the device already
 fail with `NodeNotResolving` (4), except those that end a session or release a stream, and `update_node` fails with
 `UpdateError` (11). A `read_attribute` with more than 9 paths that runs while the node is being disabled fails before its
-next batch. Any other session the camera holds
-for this server, such as one that could not be ended, is ended after the node is enabled and the server's own
-subscription has reported. `disable_node` also cancels a firmware update of the node, unless the device is applying it
-already.
+next batch, and a `ping_node` fails before it pings. Any other session the camera holds for this server, such as one that
+could not be ended, is ended after the node is enabled and the server's own subscription has reported. `disable_node`
+also cancels a firmware update of the node, unless the device is applying it already.
 
 `remove_node` enables a disabled node first, so that the device can be told to leave the fabric. If the device is not
 connected within 60 seconds, the node is removed only from the server. If the server stops meanwhile, the node stays

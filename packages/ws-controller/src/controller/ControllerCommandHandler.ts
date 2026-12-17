@@ -2826,6 +2826,8 @@ export class ControllerCommandHandler {
      * @param nodeId The node ID to ping
      * @param attempts Number of ping attempts per IP (default: 1)
      * @returns A record of IP addresses to ping success status
+     * @throws {ServerError} with code NodeNotResolving if the node is disabled or being disabled, also after the address
+     *   lookup.
      */
     async pingNode(nodeId: NodeId, attempts = 1): Promise<NodePingResult> {
         this.enabledNode(nodeId);
@@ -2833,6 +2835,7 @@ export class ControllerCommandHandler {
 
         // Get all IP addresses for the node (fresh lookup, not cached)
         const ipAddresses = await this.getNodeIpAddresses(nodeId, false);
+        this.enabledNode(nodeId);
 
         if (ipAddresses.length === 0) {
             logger.info(`No IP addresses found for node ${this.formatNode(nodeId)}`);
