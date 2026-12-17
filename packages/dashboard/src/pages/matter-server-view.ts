@@ -94,7 +94,7 @@ class MatterServerView extends LitElement {
 
     override render() {
         const allNodes = this.getNodeEntries(this.nodes);
-        const nodes = allNodes.filter(([_id, node]) => nodeMatchesSearch(node, this._search, this._nodeAddress(node)));
+        const nodes = allNodes.filter(([_id, node]) => nodeMatchesSearch(node, this._search));
 
         return html`
             <dashboard-header

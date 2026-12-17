@@ -38,12 +38,11 @@ export function nodeCountText(shown: number, total: number, query: string): stri
  * Whether a node matches a search query of the node list.
  *
  * The query is split at whitespace and every word must occur, ignoring case, in one of: the node ID in decimal or
- * hex (also as `0x` with leading zeros, like `0x001F`), the headline `Node 31` as shown in the list, the node label,
- * the vendor name, the product name or the serial number. A word with `@` or `:` is searched in the address as shown
- * in the list (`@1:1f`) instead, so `1` does not match every node through the fabric index. An empty query matches
- * every node.
+ * hex (also as `0x` with leading zeros, like `0x001F`, or as the address shown in the list, like `@1:1f`), the
+ * headline `Node 31` as shown in the list, the node label, the vendor name, the product name or the serial number.
+ * The fabric index of an address is ignored, so `@2:1f` also matches node `0x1f`. An empty query matches every node.
  */
-export function nodeMatchesSearch(node: SearchableNode, query: string, address: string): boolean {
+export function nodeMatchesSearch(node: SearchableNode, query: string): boolean {
     const hexId = node.node_id.toString(16);
     const texts = [
         `node ${node.node_id}`,
@@ -53,20 +52,18 @@ export function nodeMatchesSearch(node: SearchableNode, query: string, address: 
         node.productName,
         node.serialNumber,
     ].map(text => text.toLowerCase());
-    const lowerAddress = address.toLowerCase();
 
     return query
         .toLowerCase()
         .split(/\s+/)
-        .every(word =>
-            /[@:]/.test(word)
-                ? lowerAddress.includes(word)
-                : texts.some(text => text.includes(word)) || matchesHexId(hexId, word),
-        );
+        .every(word => texts.some(text => text.includes(word)) || matchesHexId(hexId, word));
 }
 
-/** Whether `word` is a `0x` hex number whose significant digits (`0x001f` → `1f`) occur in `hexId`; a bare `0x` matches. */
+/**
+ * Whether `word` is a hex node ID written as `0x001f` or as an address `@1:1f`, `1:1f` or `:1f`, whose significant
+ * digits occur in `hexId`. A bare `0x` or `@1:` matches, so the list does not empty while an ID is typed.
+ */
 function matchesHexId(hexId: string, word: string): boolean {
-    const match = /^0x0*([0-9a-f]*)$/.exec(word);
+    const match = /^0x0*([0-9a-f]*)$/.exec(word) ?? /^@?(?:\d+|\?)?:([0-9a-f]*)$/.exec(word);
     return match !== null && hexId.includes(match[1]);
 }

@@ -19,10 +19,9 @@ const LAMP: SearchableNode = {
     productName: "Smart Bulb",
     serialNumber: "SN-4711",
 };
-const LAMP_ADDRESS = "@1:1f";
 
-function matches(query: string, node: SearchableNode = LAMP, address = LAMP_ADDRESS): boolean {
-    return nodeMatchesSearch(node, query, address);
+function matches(query: string, node: SearchableNode = LAMP): boolean {
+    return nodeMatchesSearch(node, query);
 }
 
 describe("nodeMatchesSearch", () => {
@@ -41,19 +40,34 @@ describe("nodeMatchesSearch", () => {
 
     it("matches the node ID in decimal, in hex and with the word Node of the headline", () => {
         expect(matches("31")).to.be.true;
-        expect(matches("1F", LAMP, "")).to.be.true;
+        expect(matches("1F")).to.be.true;
         expect(matches("Node 31")).to.be.true;
         expect(matches("32")).to.be.false;
         expect(matches("node 32")).to.be.false;
     });
 
-    it("matches the shown address only for a word with @ or :", () => {
+    it("matches the hex node ID of an address and ignores its fabric index", () => {
         const node = { ...LAMP, node_id: 0x22, serialNumber: "" };
-        expect(matches("@1:22", node, "@1:22")).to.be.true;
-        expect(matches("1:22", node, "@1:22")).to.be.true;
-        expect(matches("@1:2a", { ...node, node_id: 0x2a }, "@1:2A")).to.be.true;
-        expect(matches("@2:22", node, "@1:22")).to.be.false;
-        expect(matches("1", node, "@1:22")).to.be.false;
+        expect(matches("@1:22", node)).to.be.true;
+        expect(matches("1:22", node)).to.be.true;
+        expect(matches(":22", node)).to.be.true;
+        expect(matches("@?:22", node)).to.be.true;
+        expect(matches("@2:22", node)).to.be.true;
+        expect(matches("@1:2A", { ...node, node_id: 0x2a })).to.be.true;
+        expect(matches("@1:23", node)).to.be.false;
+        expect(matches("1", node)).to.be.false;
+        expect(matches("ab:22", node)).to.be.false;
+    });
+
+    it("keeps every node while only the fabric part of an address is typed", () => {
+        expect(matches("@1:")).to.be.true;
+    });
+
+    it("matches label and serial number values that contain a colon", () => {
+        const node = { ...LAMP, nodeLabel: "Office:Desk", serialNumber: "SN:4711" };
+        expect(matches("office:desk", node)).to.be.true;
+        expect(matches("sn:4711", node)).to.be.true;
+        expect(matches("sn:4712", node)).to.be.false;
     });
 
     it("matches a 0x hex node ID with or without leading zeros", () => {
@@ -72,7 +86,7 @@ describe("nodeMatchesSearch", () => {
     });
 
     it("matches a bigint node ID in decimal", () => {
-        expect(matches("1311768467294899695", { ...LAMP, node_id: 0x1234567890abcdefn }, "")).to.be.true;
+        expect(matches("1311768467294899695", { ...LAMP, node_id: 0x1234567890abcdefn })).to.be.true;
     });
 
     it("requires every word to match, each in any field", () => {
