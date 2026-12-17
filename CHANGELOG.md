@@ -8,7 +8,7 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
-- Enhancement: Update matter.js to 0.18.2 and the bundled DCL data to 2026.12.11
+- Enhancement: Update matter.js to 0.18.2 and the bundled DCL data to 2026.12.17
     - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
     - Several optimizations and fixes
 - Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
