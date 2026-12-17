@@ -192,5 +192,7 @@ __all__ = [
     "YeelightCubeControlCluster",
     "YeelightEnhancedColorEffectConfigV2Cluster",
     "YeelightOverTheAirCluster",
+    "ZimiSenoaCluster",
+    "ZimiSwitchCluster",
     "ZoneManagement",
 ]

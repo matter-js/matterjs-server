@@ -16,3 +16,4 @@ export * from "./thirdreality.js";
 export * from "./unit-testing.js";
 export * from "./wago.js";
 export * from "./yeelight.js";
+export * from "./zimi.js";
