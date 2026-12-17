@@ -127,6 +127,44 @@ def test_heiman_short_attribute_ids():
     assert HeimanCluster.Attributes.IndicatorEnable.attribute_id == 0x1004
 
 
+def test_heiman_function_specific_clusters():
+    """Heiman's published clusters expose their attributes, struct, enums and command fields."""
+    from chip.clusters.Types import NullValue
+    from chip.tlv import uint
+    from matter_server.common.custom_clusters import (
+        HeimanSmokeCoCluster,
+        HeimanSoundCluster,
+        HeimanSystemSettingsCluster,
+        HeimanTemperatureHumidityCluster,
+        HeimanVisualIndicatorCluster,
+    )
+
+    climate = HeimanTemperatureHumidityCluster
+    assert climate.id == 0x120BFE90
+    assert climate.Attributes.TemperatureOffset.attribute_type.Type == (int | None)
+    assert climate.Attributes.VpdLowThreshold.attribute_id == 0x0011
+
+    assert HeimanSmokeCoCluster.id == 0x120BFE91
+    assert HeimanSmokeCoCluster.Attributes.SmokeRawValue.FromTagDictOrRawValue(None) == NullValue
+    assert HeimanSmokeCoCluster.Attributes.SmokeRawValue.FromTagDictOrRawValue(b"\x01\xff") == b"\x01\xff"
+    assert HeimanSmokeCoCluster.Enums.SmokeParticleTypeEnum.kFoam == 4
+
+    assert HeimanVisualIndicatorCluster.id == 0x120BFE92
+    assert HeimanVisualIndicatorCluster.Attributes.IndicatorLightLevelControl.attribute_id == 0x0001
+
+    sound = HeimanSoundCluster
+    assert sound.id == 0x120BFE93
+    assert int(sound.Bitmaps.SoundBitmap.kTone911) == 0x40
+    start = sound.Commands.StartSiren(sound=sound.Bitmaps.SoundBitmap.kDoorbell, duration=uint(60))
+    assert start.ToTLV() == bytes.fromhex("1524000424013c18")
+
+    settings = HeimanSystemSettingsCluster
+    assert settings.id == 0x120BFEFF
+    schedule = settings.Structs.HeimanDoNotDisturbScheduleStruct(startMinute=uint(1200), endMinute=uint(480))
+    assert settings.Attributes.DoNotDisturbSchedule.FromTagDictOrRawValue({0: uint(1200), 1: uint(480)}) == schedule
+    assert settings.Commands.PermitChildDeviceJoin.command_id == 0x00
+
+
 def test_yeelight_vendor_ids():
     """Yeelight clusters use vendor-prefixed attribute and command ids, as the device reports them."""
     from matter_server.common.custom_clusters import (
@@ -300,6 +338,36 @@ def test_aqara_ambient_sensing_clusters():
     assert decoded_event.location[0].targetZoneID == 0
     assert decoded_event.location[1].targetZoneID is None
     assert decoded_event.location[1].targetPosture == location.Enums.PostureEnum.kSuspectedFall
+
+
+def test_aqara_lighting_cluster():
+    """The Aqara lighting cluster decodes the attribute values a Floor Lamp T1 reports."""
+    from chip.clusters.Types import NullValue
+    from chip.tlv import uint
+    from matter_server.common.custom_clusters import AqaraLightingCluster
+
+    lighting = AqaraLightingCluster
+    assert lighting.id == 0x115FFC0F
+    assert lighting.Attributes.MaxBrightness.attribute_id == 0x0001
+    assert lighting.Attributes.CurrentEffectID.attribute_id == 0x0006
+    assert lighting.Attributes.ColorTemperatureMode.attribute_id == 0x0022
+    assert lighting.Commands.StartEffect.command_id == 0x00
+    assert lighting.Commands.StartEffect.response_type == "StartEffectResponse"
+    assert lighting.Commands.RemoveUserDefinedEffects.response_type == "RemoveUserDefinedEffectsResponse"
+
+    labels = lighting.Enums.BuiltInEffectLabelIDEnum
+    built_in = lighting.Attributes.BuiltInEffects.FromTagDictOrRawValue([{0: uint(1), 1: uint(18)}])
+    assert built_in == [
+        lighting.Structs.AqaraBuiltInEffectStruct(effectID=uint(1), builtInEffectLabelID=labels.kReading)
+    ]
+    assert labels.kUnknownEnumValue not in {label.value for label in labels if label is not labels.kUnknownEnumValue}
+
+    assert lighting.Attributes.CurrentEffectID.FromTagDictOrRawValue(None) is NullValue
+    assert lighting.Attributes.UserDefinedEffects.FromTagDictOrRawValue([]) == []
+    assert lighting.Attributes.FlowModeEffect.FromTagDictOrRawValue(0) == lighting.Enums.FlowModeEffectIDEnum.kUndefined
+    assert lighting.Attributes.InstallationConfiguration.FromTagDictOrRawValue({}) == (
+        lighting.Structs.AqaraInstallationConfigurationStruct()
+    )
 
 
 def test_signed_custom_cluster_attributes():

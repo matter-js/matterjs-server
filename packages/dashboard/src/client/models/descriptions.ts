@@ -11190,7 +11190,7 @@ export const clusters: Record<number, ClusterDescription> = {
                 "id": 323551245,
                 "cluster_id": 513,
                 "label": "AppleAdaptiveTemperatureVersion",
-                "type": "Optional[uint8]",
+                "type": "Optional[Nullable[uint8]]",
                 "writable": false
             },
             "323551246": {
@@ -11204,7 +11204,7 @@ export const clusters: Record<number, ClusterDescription> = {
                 "id": 323551247,
                 "cluster_id": 513,
                 "label": "AppleLastPresetChangeReason",
-                "type": "Optional[uint8]",
+                "type": "Optional[Nullable[uint8]]",
                 "writable": false
             },
             "323551248": {
@@ -19010,27 +19010,251 @@ export const clusters: Record<number, ClusterDescription> = {
     },
     "291503119": {
         "id": 291503119,
-        "label": "AqaraLedStripCluster",
+        "label": "AqaraLightingCluster",
         "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 291503119,
+                "label": "XCode",
+                "type": "Optional[uint16]",
+                "writable": false
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 291503119,
+                "label": "MaxBrightness",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 291503119,
+                "label": "MinBrightness",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "3": {
+                "id": 3,
+                "cluster_id": 291503119,
+                "label": "InitialBrightness",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "4": {
+                "id": 4,
+                "cluster_id": 291503119,
+                "label": "LightingCurvePower",
+                "type": "Optional[single]",
+                "writable": true
+            },
+            "5": {
+                "id": 5,
+                "cluster_id": 291503119,
+                "label": "BuiltInEffects",
+                "type": "List[AqaraBuiltInEffectStruct]",
+                "writable": false
+            },
+            "6": {
+                "id": 6,
+                "cluster_id": 291503119,
+                "label": "CurrentEffectId",
+                "type": "Optional[Nullable[uint8]]",
+                "writable": false
+            },
+            "7": {
+                "id": 7,
+                "cluster_id": 291503119,
+                "label": "MaxUserDefinedEffects",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "8": {
+                "id": 8,
+                "cluster_id": 291503119,
+                "label": "UserDefinedEffects",
+                "type": "List[AqaraUserDefinedEffectStruct]",
+                "writable": false
+            },
+            "9": {
+                "id": 9,
+                "cluster_id": 291503119,
+                "label": "MaxEffectNameLength",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "10": {
+                "id": 10,
+                "cluster_id": 291503119,
+                "label": "EffectOperationState",
+                "type": "Optional[enum8]",
+                "writable": false
+            },
+            "11": {
+                "id": 11,
+                "cluster_id": 291503119,
+                "label": "SupportedActionTypes",
+                "type": "List[enum8]",
+                "writable": false
+            },
+            "12": {
+                "id": 12,
+                "cluster_id": 291503119,
+                "label": "SupportedDynamicEffectIds",
+                "type": "List[enum8]",
+                "writable": false
+            },
+            "13": {
+                "id": 13,
+                "cluster_id": 291503119,
+                "label": "SupportedSegmentPatterns",
+                "type": "List[enum8]",
+                "writable": false
+            },
+            "14": {
+                "id": 14,
+                "cluster_id": 291503119,
+                "label": "LightStripModel",
+                "type": "Optional[Nullable[enum8]]",
+                "writable": true
+            },
+            "15": {
+                "id": 15,
+                "cluster_id": 291503119,
+                "label": "SupportedLightStripModels",
+                "type": "List[enum8]",
+                "writable": false
+            },
+            "16": {
+                "id": 16,
+                "cluster_id": 291503119,
+                "label": "LightType",
+                "type": "Optional[enum8]",
+                "writable": false
+            },
+            "17": {
+                "id": 17,
+                "cluster_id": 291503119,
+                "label": "LedGridEnableMask",
+                "type": "Optional[bytes]",
+                "writable": true
+            },
+            "18": {
+                "id": 18,
+                "cluster_id": 291503119,
+                "label": "SupportedLedGridMask",
+                "type": "Optional[bytes]",
+                "writable": false
+            },
             "19": {
                 "id": 19,
                 "cluster_id": 291503119,
-                "label": "MusicSyncEnabled",
+                "label": "EnableFlowMode",
                 "type": "Optional[bool]",
                 "writable": true
+            },
+            "20": {
+                "id": 20,
+                "cluster_id": 291503119,
+                "label": "SupportedFlowModeEffects",
+                "type": "List[enum8]",
+                "writable": false
             },
             "21": {
                 "id": 21,
                 "cluster_id": 291503119,
-                "label": "MusicSyncEffect",
-                "type": "Optional[uint8]",
+                "label": "FlowModeEffect",
+                "type": "Optional[enum8]",
                 "writable": true
             },
             "22": {
                 "id": 22,
                 "cluster_id": 291503119,
-                "label": "MusicSyncSensitivity",
+                "label": "FlowModeSensitivity",
                 "type": "Optional[uint8]",
+                "writable": true
+            },
+            "23": {
+                "id": 23,
+                "cluster_id": 291503119,
+                "label": "FlowModeColorList",
+                "type": "List[AqaraCieXyStruct]",
+                "writable": true
+            },
+            "24": {
+                "id": 24,
+                "cluster_id": 291503119,
+                "label": "MaxFlowModeColors",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "25": {
+                "id": 25,
+                "cluster_id": 291503119,
+                "label": "InstallationConfiguration",
+                "type": "Optional[AqaraInstallationConfigurationStruct]",
+                "writable": true
+            },
+            "26": {
+                "id": 26,
+                "cluster_id": 291503119,
+                "label": "ShortcutEffects",
+                "type": "List[uint8]",
+                "writable": true
+            },
+            "27": {
+                "id": 27,
+                "cluster_id": 291503119,
+                "label": "MaxShortcutEffects",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "28": {
+                "id": 28,
+                "cluster_id": 291503119,
+                "label": "MaxOnTransitionTime",
+                "type": "Optional[uint16]",
+                "writable": false
+            },
+            "29": {
+                "id": 29,
+                "cluster_id": 291503119,
+                "label": "MaxOffTransitionTime",
+                "type": "Optional[uint16]",
+                "writable": false
+            },
+            "30": {
+                "id": 30,
+                "cluster_id": 291503119,
+                "label": "WireReversed",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "31": {
+                "id": 31,
+                "cluster_id": 291503119,
+                "label": "EndpointList",
+                "type": "List[uint16]",
+                "writable": false
+            },
+            "32": {
+                "id": 32,
+                "cluster_id": 291503119,
+                "label": "SupportedNaturalEffectIds",
+                "type": "List[enum8]",
+                "writable": false
+            },
+            "33": {
+                "id": 33,
+                "cluster_id": 291503119,
+                "label": "LedLayoutPositions",
+                "type": "List[AqaraLedLayoutPointStruct]",
+                "writable": false
+            },
+            "34": {
+                "id": 34,
+                "cluster_id": 291503119,
+                "label": "ColorTemperatureMode",
+                "type": "Optional[enum8]",
                 "writable": true
             },
             "65528": {
@@ -19069,8 +19293,125 @@ export const clusters: Record<number, ClusterDescription> = {
                 "writable": false
             }
         },
-        "commands": {},
-        "features": {}
+        "commands": {
+            "0": {
+                "id": 0,
+                "cluster_id": 291503119,
+                "name": "startEffect",
+                "label": "Start Effect"
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 291503119,
+                "name": "getEffectData",
+                "label": "Get Effect Data"
+            },
+            "4": {
+                "id": 4,
+                "cluster_id": 291503119,
+                "name": "addUserDefinedEffect",
+                "label": "Add User Defined Effect"
+            },
+            "6": {
+                "id": 6,
+                "cluster_id": 291503119,
+                "name": "updateUserDefinedEffect",
+                "label": "Update User Defined Effect"
+            },
+            "8": {
+                "id": 8,
+                "cluster_id": 291503119,
+                "name": "removeUserDefinedEffect",
+                "label": "Remove User Defined Effect"
+            },
+            "10": {
+                "id": 10,
+                "cluster_id": 291503119,
+                "name": "previewEffect",
+                "label": "Preview Effect"
+            },
+            "12": {
+                "id": 12,
+                "cluster_id": 291503119,
+                "name": "stopPreview",
+                "label": "Stop Preview"
+            },
+            "14": {
+                "id": 14,
+                "cluster_id": 291503119,
+                "name": "previewTransition",
+                "label": "Preview Transition"
+            },
+            "16": {
+                "id": 16,
+                "cluster_id": 291503119,
+                "name": "enterConfigurationMode",
+                "label": "Enter Configuration Mode"
+            },
+            "18": {
+                "id": 18,
+                "cluster_id": 291503119,
+                "name": "removeUserDefinedEffects",
+                "label": "Remove User Defined Effects"
+            }
+        },
+        "features": {
+            "0": {
+                "bit": 0,
+                "code": "DL",
+                "label": "Dynamic Lighting"
+            },
+            "1": {
+                "bit": 1,
+                "code": "NL",
+                "label": "Natural Light"
+            },
+            "2": {
+                "bit": 2,
+                "code": "LSM",
+                "label": "Light Strip Model"
+            },
+            "3": {
+                "bit": 3,
+                "code": "LGC",
+                "label": "Led Grid Configuration"
+            },
+            "4": {
+                "bit": 4,
+                "code": "FM",
+                "label": "Flow Mode"
+            },
+            "5": {
+                "bit": 5,
+                "code": "IC",
+                "label": "Installation Configuration"
+            },
+            "6": {
+                "bit": 6,
+                "code": "SE",
+                "label": "Shortcut Effects"
+            },
+            "7": {
+                "bit": 7,
+                "code": "DIM",
+                "label": "Dimming"
+            },
+            "8": {
+                "bit": 8,
+                "code": "EO",
+                "label": "Effect Owner"
+            },
+            "9": {
+                "bit": 9,
+                "code": "EC",
+                "label": "Effect Capability"
+            },
+            "10": {
+                "bit": 10,
+                "code": "LL",
+                "label": "Led Layout"
+            }
+        }
     },
     "293403649": {
         "id": 293403649,
@@ -19244,6 +19585,454 @@ export const clusters: Record<number, ClusterDescription> = {
                 "cluster_id": 302775297,
                 "name": "sirenActivate",
                 "label": "Siren Activate"
+            }
+        },
+        "features": {}
+    },
+    "302775952": {
+        "id": 302775952,
+        "label": "HeimanTemperatureHumidityCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775952,
+                "label": "TemperatureOffset",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775952,
+                "label": "HumidityOffset",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 302775952,
+                "label": "DewPointTemperature",
+                "type": "Optional[Nullable[int16]]",
+                "writable": false
+            },
+            "3": {
+                "id": 3,
+                "cluster_id": 302775952,
+                "label": "DewPointHighThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "4": {
+                "id": 4,
+                "cluster_id": 302775952,
+                "label": "DewPointLowThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "5": {
+                "id": 5,
+                "cluster_id": 302775952,
+                "label": "TemperatureHumidityIndex",
+                "type": "Optional[Nullable[int16]]",
+                "writable": false
+            },
+            "6": {
+                "id": 6,
+                "cluster_id": 302775952,
+                "label": "ThiLowThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "7": {
+                "id": 7,
+                "cluster_id": 302775952,
+                "label": "ThiHighThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "8": {
+                "id": 8,
+                "cluster_id": 302775952,
+                "label": "HeatIndex",
+                "type": "Optional[Nullable[int16]]",
+                "writable": false
+            },
+            "9": {
+                "id": 9,
+                "cluster_id": 302775952,
+                "label": "HeatIndexHighThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "10": {
+                "id": 10,
+                "cluster_id": 302775952,
+                "label": "HeatIndexLowThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "11": {
+                "id": 11,
+                "cluster_id": 302775952,
+                "label": "TemperatureHighThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "12": {
+                "id": 12,
+                "cluster_id": 302775952,
+                "label": "HumidityHighThreshold",
+                "type": "Optional[uint16]",
+                "writable": true
+            },
+            "13": {
+                "id": 13,
+                "cluster_id": 302775952,
+                "label": "TemperatureLowThreshold",
+                "type": "Optional[int16]",
+                "writable": true
+            },
+            "14": {
+                "id": 14,
+                "cluster_id": 302775952,
+                "label": "HumidityLowThreshold",
+                "type": "Optional[uint16]",
+                "writable": true
+            },
+            "15": {
+                "id": 15,
+                "cluster_id": 302775952,
+                "label": "Vpd",
+                "type": "Optional[Nullable[uint16]]",
+                "writable": false
+            },
+            "16": {
+                "id": 16,
+                "cluster_id": 302775952,
+                "label": "VpdHighThreshold",
+                "type": "Optional[uint16]",
+                "writable": true
+            },
+            "17": {
+                "id": 17,
+                "cluster_id": 302775952,
+                "label": "VpdLowThreshold",
+                "type": "Optional[uint16]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302775952,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302775952,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302775952,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302775952,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302775952,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
+    "302775953": {
+        "id": 302775953,
+        "label": "HeimanSmokeCoCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775953,
+                "label": "SmokeRawValue",
+                "type": "Optional[Nullable[bytes]]",
+                "writable": false
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775953,
+                "label": "SmokeParticleType",
+                "type": "Optional[Nullable[enum8]]",
+                "writable": false
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302775953,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302775953,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302775953,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302775953,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302775953,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {
+            "0": {
+                "bit": 0,
+                "code": "SMOKE",
+                "label": "Smoke Alarm"
+            },
+            "1": {
+                "bit": 1,
+                "code": "CO",
+                "label": "Co Alarm"
+            }
+        }
+    },
+    "302775954": {
+        "id": 302775954,
+        "label": "HeimanVisualIndicatorCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775954,
+                "label": "IndicatorLightOnOffControl",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775954,
+                "label": "IndicatorLightLevelControl",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302775954,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302775954,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302775954,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302775954,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302775954,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
+    "302775955": {
+        "id": 302775955,
+        "label": "HeimanSoundCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775955,
+                "label": "VolumePercent",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775955,
+                "label": "VolumeLevel",
+                "type": "Optional[enum8]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 302775955,
+                "label": "SupportedSounds",
+                "type": "Optional[map8]",
+                "writable": false
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302775955,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302775955,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302775955,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302775955,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302775955,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302775955,
+                "name": "startSiren",
+                "label": "Start Siren"
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302775955,
+                "name": "stopSiren",
+                "label": "Stop Siren"
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 302775955,
+                "name": "mute",
+                "label": "Mute"
+            }
+        },
+        "features": {}
+    },
+    "302776063": {
+        "id": 302776063,
+        "label": "HeimanSystemSettingsCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302776063,
+                "label": "DoNotDisturbEnabled",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 302776063,
+                "label": "DoNotDisturbSchedule",
+                "type": "Optional[HeimanDoNotDisturbScheduleStruct]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 302776063,
+                "label": "DiagnosticsEnable",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 302776063,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 302776063,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 302776063,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 302776063,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 302776063,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {
+            "0": {
+                "id": 0,
+                "cluster_id": 302776063,
+                "name": "permitChildDeviceJoin",
+                "label": "Permit Child Device Join"
             }
         },
         "features": {}

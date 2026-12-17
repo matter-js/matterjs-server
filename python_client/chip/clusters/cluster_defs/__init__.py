@@ -14,7 +14,7 @@ from .ApplicationBasic import ApplicationBasic
 from .ApplicationLauncher import ApplicationLauncher
 from .AqaraAmbientSensingConfigurationCluster import AqaraAmbientSensingConfigurationCluster
 from .AqaraAmbientSensingUnionCluster import AqaraAmbientSensingUnionCluster
-from .AqaraLedStripCluster import AqaraLedStripCluster
+from .AqaraLightingCluster import AqaraLightingCluster
 from .AqaraOccupantLocationCluster import AqaraOccupantLocationCluster
 from .AudioOutput import AudioOutput
 from .BasicInformation import BasicInformation
@@ -65,6 +65,11 @@ from .GroupKeyManagement import GroupKeyManagement
 from .Groupcast import Groupcast
 from .Groups import Groups
 from .HeimanCluster import HeimanCluster
+from .HeimanSmokeCoCluster import HeimanSmokeCoCluster
+from .HeimanSoundCluster import HeimanSoundCluster
+from .HeimanSystemSettingsCluster import HeimanSystemSettingsCluster
+from .HeimanTemperatureHumidityCluster import HeimanTemperatureHumidityCluster
+from .HeimanVisualIndicatorCluster import HeimanVisualIndicatorCluster
 from .HepaFilterMonitoring import HepaFilterMonitoring
 from .IcdManagement import IcdManagement
 from .Identify import Identify
@@ -174,7 +179,7 @@ __all__ = [
     "ApplicationLauncher",
     "AqaraAmbientSensingConfigurationCluster",
     "AqaraAmbientSensingUnionCluster",
-    "AqaraLedStripCluster",
+    "AqaraLightingCluster",
     "AqaraOccupantLocationCluster",
     "AudioOutput",
     "BasicInformation",
@@ -225,6 +230,11 @@ __all__ = [
     "Groupcast",
     "Groups",
     "HeimanCluster",
+    "HeimanSmokeCoCluster",
+    "HeimanSoundCluster",
+    "HeimanSystemSettingsCluster",
+    "HeimanTemperatureHumidityCluster",
+    "HeimanVisualIndicatorCluster",
     "HepaFilterMonitoring",
     "IcdManagement",
     "Identify",

@@ -4,11 +4,16 @@ from chip.clusters.cluster_defs.AppleEnergyEfficiencyClientCluster import AppleE
 from chip.clusters.cluster_defs.AppleEnergyEfficiencyCluster import AppleEnergyEfficiencyCluster
 from chip.clusters.cluster_defs.AqaraAmbientSensingConfigurationCluster import AqaraAmbientSensingConfigurationCluster
 from chip.clusters.cluster_defs.AqaraAmbientSensingUnionCluster import AqaraAmbientSensingUnionCluster
-from chip.clusters.cluster_defs.AqaraLedStripCluster import AqaraLedStripCluster
+from chip.clusters.cluster_defs.AqaraLightingCluster import AqaraLightingCluster
 from chip.clusters.cluster_defs.AqaraOccupantLocationCluster import AqaraOccupantLocationCluster
 from chip.clusters.cluster_defs.DraftElectricalMeasurementCluster import DraftElectricalMeasurementCluster
 from chip.clusters.cluster_defs.EveCluster import EveCluster
 from chip.clusters.cluster_defs.HeimanCluster import HeimanCluster
+from chip.clusters.cluster_defs.HeimanSmokeCoCluster import HeimanSmokeCoCluster
+from chip.clusters.cluster_defs.HeimanSoundCluster import HeimanSoundCluster
+from chip.clusters.cluster_defs.HeimanSystemSettingsCluster import HeimanSystemSettingsCluster
+from chip.clusters.cluster_defs.HeimanTemperatureHumidityCluster import HeimanTemperatureHumidityCluster
+from chip.clusters.cluster_defs.HeimanVisualIndicatorCluster import HeimanVisualIndicatorCluster
 from chip.clusters.cluster_defs.IkeaValveCalibrationCluster import IkeaValveCalibrationCluster
 from chip.clusters.cluster_defs.InovelliCluster import InovelliCluster
 from chip.clusters.cluster_defs.NeoCluster import NeoCluster
@@ -29,11 +34,16 @@ ALL_CUSTOM_CLUSTERS: dict = {
     AppleEnergyEfficiencyCluster.id: AppleEnergyEfficiencyCluster,
     AqaraAmbientSensingConfigurationCluster.id: AqaraAmbientSensingConfigurationCluster,
     AqaraAmbientSensingUnionCluster.id: AqaraAmbientSensingUnionCluster,
-    AqaraLedStripCluster.id: AqaraLedStripCluster,
+    AqaraLightingCluster.id: AqaraLightingCluster,
     AqaraOccupantLocationCluster.id: AqaraOccupantLocationCluster,
     DraftElectricalMeasurementCluster.id: DraftElectricalMeasurementCluster,
     EveCluster.id: EveCluster,
     HeimanCluster.id: HeimanCluster,
+    HeimanSmokeCoCluster.id: HeimanSmokeCoCluster,
+    HeimanSoundCluster.id: HeimanSoundCluster,
+    HeimanSystemSettingsCluster.id: HeimanSystemSettingsCluster,
+    HeimanTemperatureHumidityCluster.id: HeimanTemperatureHumidityCluster,
+    HeimanVisualIndicatorCluster.id: HeimanVisualIndicatorCluster,
     IkeaValveCalibrationCluster.id: IkeaValveCalibrationCluster,
     InovelliCluster.id: InovelliCluster,
     NeoCluster.id: NeoCluster,
@@ -54,11 +64,16 @@ __all__ = [
     "AppleEnergyEfficiencyCluster",
     "AqaraAmbientSensingConfigurationCluster",
     "AqaraAmbientSensingUnionCluster",
-    "AqaraLedStripCluster",
+    "AqaraLightingCluster",
     "AqaraOccupantLocationCluster",
     "DraftElectricalMeasurementCluster",
     "EveCluster",
     "HeimanCluster",
+    "HeimanSmokeCoCluster",
+    "HeimanSoundCluster",
+    "HeimanSystemSettingsCluster",
+    "HeimanTemperatureHumidityCluster",
+    "HeimanVisualIndicatorCluster",
     "IkeaValveCalibrationCluster",
     "InovelliCluster",
     "NeoCluster",

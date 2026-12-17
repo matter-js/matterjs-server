@@ -8,9 +8,9 @@ Every rule and argument is described in full in [the WebSocket API reference](we
 
 ### Picture size: 1280x720 in a browser
 
-- **What you see:** a live view in a browser is at most 1280x720, even on a 1080p camera.
-- **Why:** every browser offers H.264 at level 3.1. That level decodes at most 1280x720 at 30 fps. The server never asks the camera for video the viewer cannot decode, because that gives no picture at all.
-- **What to do:** a client that can decode more must offer a higher H.264 level. `max_resolution` can lower the size, but it cannot raise it above what the offer decodes.
+- **What you see:** a live view in a browser with "Auto" resolution is at most 1280x720, even on a 1080p camera. A camera whose stream sizes skip 1280x720 may then give a smaller size, such as 640x360.
+- **Why:** every browser offers H.264 at level 3.1. That level decodes at most 1280x720 at 30 fps. Without `max_resolution`, the server does not ask the camera for more than the offer states, because a viewer that cannot decode the video shows no picture at all.
+- **What to do:** set `max_resolution`. A larger size raises the offer's limit on the frame size, so the server asks the camera for up to that size, at the frame rate the offer allows (30 fps). Browsers usually decode larger frames than the level they offer. The dashboard sends it when you pick a resolution instead of "Auto".
 
 ### Frame rate: 30 fps by default
 
