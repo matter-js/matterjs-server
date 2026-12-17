@@ -1106,12 +1106,14 @@ also not after a restart, until `enable_node`. The node keeps its last known att
 `available: false` and `disabled: true`. Every command that needs the device, such as `device_command`,
 `read_attribute`, `interview_node` or `ping_node`, fails at once with `NodeNotResolving` (4), and `update_node` with
 `UpdateError` (11). Commands answered from stored data, such as `get_node`, still work, and so does
-`unregister_icd` with `force`. `check_node_update` does not ask the device either; it answers `null` unless an update
-is known already. A group command still reaches the device, because it is not sent to one node.
+`unregister_icd` with `force`. `check_node_update` does not look for new updates for a disabled node; it answers `null`
+unless an update is known already. A group command still reaches the device, because it is not sent to one node.
 `disable_node` first ends the camera sessions that were opened with `camera_start_stream` or
 `send_webrtc_provider_command` since the server started. [`camera_session_ended`](#server-events) describes which clients
 are told. Ending them takes up to 10 seconds when the camera does not answer. Meanwhile commands for the device already
-fail with `NodeNotResolving` (4), except those that end a session or release a stream. Any other session the camera holds
+fail with `NodeNotResolving` (4), except those that end a session or release a stream, and `update_node` fails with
+`UpdateError` (11). A `read_attribute` with more than 9 paths that runs while the node is being disabled fails before its
+next batch. Any other session the camera holds
 for this server, such as one that could not be ended, is ended after the node is enabled and the server's own
 subscription has reported. `disable_node` also cancels a firmware update of the node, unless the device is applying it
 already.
@@ -1246,7 +1248,8 @@ write to the node, also when the bindings equal the current ones.
 **update_node** - Apply a firmware update
 
 Fails with `UpdateError` (11) when the device cannot take the update: it already runs this or a newer version, it
-transfers another update right now, or it does not support OTA updates.
+transfers another update right now, or it does not support OTA updates. It also fails with `UpdateError` when the node is
+disabled or being disabled.
 
 ```json
 {

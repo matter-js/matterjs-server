@@ -1653,18 +1653,26 @@ export class WebSocketControllerHandler implements WebServerHandler {
     /** Ends the sessions of both `camera_start_stream` and `send_webrtc_provider_command`. Never throws. */
     async #endCameraSessions(nodeId: NodeId, requestedBy: string): Promise<void> {
         const attempted = new Set<string>();
-        await Promise.all([
-            this.#controller.cameraStreamsIfCreated?.stopNode(nodeId, requestedBy),
-            withCleanupBudget("ending the sessions opened with send_webrtc_provider_command", async () => {
-                // A camera that does not answer an offer must not keep the open sessions from being ended.
-                await Promise.all([
-                    this.#endRawWebRtcSessions(nodeId, requestedBy, attempted),
-                    this.#commandHandler
-                        .webRtcOffersSettled(nodeId)
-                        .then(() => this.#endRawWebRtcSessions(nodeId, requestedBy, attempted)),
-                ]);
-            }),
-        ]);
+        let ended = false;
+        try {
+            await Promise.all([
+                this.#controller.cameraStreamsIfCreated?.stopNode(nodeId, requestedBy),
+                withCleanupBudget("ending the sessions opened with send_webrtc_provider_command", async () => {
+                    // A camera that does not answer an offer must not keep the open sessions from being ended.
+                    await Promise.all([
+                        this.#endRawWebRtcSessions(nodeId, requestedBy, attempted),
+                        this.#commandHandler.webRtcOffersSettled(nodeId).then(async () => {
+                            // Once this returns, the node can be enabled again, with new sessions that must stay open.
+                            if (!ended) {
+                                await this.#endRawWebRtcSessions(nodeId, requestedBy, attempted);
+                            }
+                        }),
+                    ]);
+                }),
+            ]);
+        } finally {
+            ended = true;
+        }
     }
 
     /** Ends the node's sessions that neither the camera manager tracks nor `attempted` names. A failed end is logged. */

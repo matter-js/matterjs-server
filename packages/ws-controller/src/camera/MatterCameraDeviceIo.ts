@@ -14,6 +14,7 @@ import { WebRtcTransportProviderClient } from "@matter/node/behaviors/web-rtc-tr
 import type { ControllerCommandHandler } from "../controller/ControllerCommandHandler.js";
 import { resolveWebRtcSessionStreams } from "../controller/webRtcSessionStreams.js";
 import { dropWebRtcSessionTracking, invokeEndSession } from "../controller/webRtcSessionTracking.js";
+import { ServerError, ServerErrorCode } from "../types/WebSocketMessageTypes.js";
 import type { CameraDeviceIo, CameraState } from "./CameraStreamManager.js";
 import type { CameraFeatures, DeviceWebRtcSession, Resolution } from "./cameraTypes.js";
 
@@ -205,6 +206,10 @@ export class MatterCameraDeviceIo implements CameraDeviceIo {
                 for await (const _entry of chunk);
             }
         } catch (error) {
+            if (error instanceof ServerError && error.code === ServerErrorCode.NodeNotResolving) {
+                logger.debug(`Node ${nodeId} endpoint ${endpointId}: not reading ${attribute}, the node is disabled`);
+                return;
+            }
             // The command succeeded; the subscription report will still bring the list up to date.
             logger.warn(
                 `Node ${nodeId} endpoint ${endpointId}: reading ${attribute} after the change failed: ${error}`,

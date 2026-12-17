@@ -124,6 +124,8 @@ export class InteractionWsHarness {
     offersSettled = Promise.resolve();
     /** Ids of {@link webRtcSessions} the camera manager tracks. */
     readonly managedSessionIds = new Set<number>();
+    /** Pending while the camera manager ends a node's sessions. */
+    cameraStopped = Promise.resolve();
     /** Node and number of enablement requests already received when its camera streams were stopped. */
     readonly stoppedCameraNodes = new Array<{ nodeId: NodeId; enablementRequests: number }>();
     readonly subscriptions = new Array<FakeSubscription>();
@@ -230,6 +232,7 @@ export class InteractionWsHarness {
                         nodeId,
                         enablementRequests: harness.enablementRequests.length,
                     });
+                    await harness.cameraStopped;
                 },
             },
             threadDiagnostics: { events: { batchUpdated: new Observable() } },

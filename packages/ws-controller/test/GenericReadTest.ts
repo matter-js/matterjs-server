@@ -202,6 +202,39 @@ describe("generic read", () => {
         expect(captured).deep.equals([]);
     });
 
+    it("sends no further read_attribute batch once the node is being disabled", async () => {
+        let reads = 0;
+        let release = () => {};
+        const released = new Promise<void>(resolve => (release = resolve));
+        let disabling: Promise<void> | undefined;
+        const interaction = site.peer.interaction;
+        const read = interaction.read.bind(interaction);
+        interaction.read = (request, session) => {
+            reads++;
+            disabling ??= site.handler.setNodeEnabled(NODE_ID, false, () => released);
+            return read(request, session);
+        };
+
+        const error = await MockTime.resolve(
+            site.handler
+                .handleReadAttributes(
+                    NODE_ID,
+                    Array.from({ length: 10 }, () => "1/6/0"),
+                )
+                .then(
+                    () => undefined,
+                    (error: unknown) => error,
+                ),
+            { macrotasks: true },
+        );
+        release();
+        await MockTime.resolve(disabling ?? Promise.resolve(), { macrotasks: true });
+
+        expect(reads).equals(1);
+        expect(error).instanceOf(ServerError);
+        expect(error instanceof ServerError && error.code).equals(ServerErrorCode.NodeNotResolving);
+    });
+
     it("rejects an out-of-range id in read_attribute without contacting the device", async () => {
         const captured = captureReads(site.peer);
 
