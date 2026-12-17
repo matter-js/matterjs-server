@@ -332,7 +332,7 @@ def test_aqara_lighting_cluster():
 
 
 def test_aqara_lighting_music_sync():
-    """Music Sync uses the same feature bit and wire IDs as Flow Mode."""
+    """Music Sync keeps feature bit 4, attribute IDs 0x0013 to 0x0018 and its effect enum values."""
     from matter_server.common.custom_clusters import AqaraLightingCluster
 
     lighting = AqaraLightingCluster
