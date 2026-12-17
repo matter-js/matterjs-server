@@ -41,12 +41,12 @@ class AqaraLightingCluster(Cluster):
                 ClusterObjectFieldDescriptor(Label="lightType", Tag=0x00000010, Type=typing.Optional[AqaraLightingCluster.Enums.LightTypeEnum]),
                 ClusterObjectFieldDescriptor(Label="ledGridEnableMask", Tag=0x00000011, Type=typing.Optional[bytes]),
                 ClusterObjectFieldDescriptor(Label="supportedLEDGridMask", Tag=0x00000012, Type=typing.Optional[bytes]),
-                ClusterObjectFieldDescriptor(Label="enableFlowMode", Tag=0x00000013, Type=typing.Optional[bool]),
-                ClusterObjectFieldDescriptor(Label="supportedFlowModeEffects", Tag=0x00000014, Type=typing.Optional[typing.List[AqaraLightingCluster.Enums.FlowModeEffectIDEnum]]),
-                ClusterObjectFieldDescriptor(Label="flowModeEffect", Tag=0x00000015, Type=typing.Optional[AqaraLightingCluster.Enums.FlowModeEffectIDEnum]),
-                ClusterObjectFieldDescriptor(Label="flowModeSensitivity", Tag=0x00000016, Type=typing.Optional[uint]),
-                ClusterObjectFieldDescriptor(Label="flowModeColorList", Tag=0x00000017, Type=typing.Optional[typing.List[AqaraLightingCluster.Structs.AqaraCieXyStruct]]),
-                ClusterObjectFieldDescriptor(Label="maxFlowModeColors", Tag=0x00000018, Type=typing.Optional[uint]),
+                ClusterObjectFieldDescriptor(Label="enableMusicSync", Tag=0x00000013, Type=typing.Optional[bool]),
+                ClusterObjectFieldDescriptor(Label="supportedMusicSyncEffects", Tag=0x00000014, Type=typing.Optional[typing.List[AqaraLightingCluster.Enums.MusicSyncEffectIDEnum]]),
+                ClusterObjectFieldDescriptor(Label="musicSyncEffect", Tag=0x00000015, Type=typing.Optional[AqaraLightingCluster.Enums.MusicSyncEffectIDEnum]),
+                ClusterObjectFieldDescriptor(Label="musicSyncSensitivity", Tag=0x00000016, Type=typing.Optional[uint]),
+                ClusterObjectFieldDescriptor(Label="musicSyncColorList", Tag=0x00000017, Type=typing.Optional[typing.List[AqaraLightingCluster.Structs.AqaraCieXyStruct]]),
+                ClusterObjectFieldDescriptor(Label="maxMusicSyncColors", Tag=0x00000018, Type=typing.Optional[uint]),
                 ClusterObjectFieldDescriptor(Label="installationConfiguration", Tag=0x00000019, Type=typing.Optional[AqaraLightingCluster.Structs.AqaraInstallationConfigurationStruct]),
                 ClusterObjectFieldDescriptor(Label="shortcutEffects", Tag=0x0000001A, Type=typing.Optional[typing.List[uint]]),
                 ClusterObjectFieldDescriptor(Label="maxShortcutEffects", Tag=0x0000001B, Type=typing.Optional[uint]),
@@ -83,12 +83,12 @@ class AqaraLightingCluster(Cluster):
     lightType: typing.Optional[AqaraLightingCluster.Enums.LightTypeEnum] = None
     ledGridEnableMask: typing.Optional[bytes] = None
     supportedLEDGridMask: typing.Optional[bytes] = None
-    enableFlowMode: typing.Optional[bool] = None
-    supportedFlowModeEffects: typing.Optional[typing.List[AqaraLightingCluster.Enums.FlowModeEffectIDEnum]] = None
-    flowModeEffect: typing.Optional[AqaraLightingCluster.Enums.FlowModeEffectIDEnum] = None
-    flowModeSensitivity: typing.Optional[uint] = None
-    flowModeColorList: typing.Optional[typing.List[AqaraLightingCluster.Structs.AqaraCieXyStruct]] = None
-    maxFlowModeColors: typing.Optional[uint] = None
+    enableMusicSync: typing.Optional[bool] = None
+    supportedMusicSyncEffects: typing.Optional[typing.List[AqaraLightingCluster.Enums.MusicSyncEffectIDEnum]] = None
+    musicSyncEffect: typing.Optional[AqaraLightingCluster.Enums.MusicSyncEffectIDEnum] = None
+    musicSyncSensitivity: typing.Optional[uint] = None
+    musicSyncColorList: typing.Optional[typing.List[AqaraLightingCluster.Structs.AqaraCieXyStruct]] = None
+    maxMusicSyncColors: typing.Optional[uint] = None
     installationConfiguration: typing.Optional[AqaraLightingCluster.Structs.AqaraInstallationConfigurationStruct] = None
     shortcutEffects: typing.Optional[typing.List[uint]] = None
     maxShortcutEffects: typing.Optional[uint] = None
@@ -283,7 +283,7 @@ class AqaraLightingCluster(Cluster):
             # enum value. This specific value should never be transmitted.
             kUnknownEnumValue = 10
 
-        class FlowModeEffectIDEnum(MatterIntEnum):
+        class MusicSyncEffectIDEnum(MatterIntEnum):
             kUndefined = 0x00
             kStretch = 0x01
             kPulse = 0x02
@@ -338,7 +338,7 @@ class AqaraLightingCluster(Cluster):
             kNaturalLight = 0x2
             kLightStripModel = 0x4
             kLEDGridConfiguration = 0x8
-            kFlowMode = 0x10
+            kMusicSync = 0x10
             kInstallationConfiguration = 0x20
             kShortcutEffects = 0x40
             kDimming = 0x80
@@ -1078,7 +1078,7 @@ class AqaraLightingCluster(Cluster):
             value: typing.Optional[bytes] = None
 
         @dataclass
-        class EnableFlowMode(ClusterAttributeDescriptor):
+        class EnableMusicSync(ClusterAttributeDescriptor):
             @ChipUtility.classproperty
             def cluster_id(cls) -> int:
                 return 0x115FFC0F
@@ -1094,7 +1094,7 @@ class AqaraLightingCluster(Cluster):
             value: typing.Optional[bool] = None
 
         @dataclass
-        class SupportedFlowModeEffects(ClusterAttributeDescriptor):
+        class SupportedMusicSyncEffects(ClusterAttributeDescriptor):
             @ChipUtility.classproperty
             def cluster_id(cls) -> int:
                 return 0x115FFC0F
@@ -1105,12 +1105,12 @@ class AqaraLightingCluster(Cluster):
 
             @ChipUtility.classproperty
             def attribute_type(cls) -> ClusterObjectFieldDescriptor:
-                return ClusterObjectFieldDescriptor(Type=typing.Optional[typing.List[AqaraLightingCluster.Enums.FlowModeEffectIDEnum]])
+                return ClusterObjectFieldDescriptor(Type=typing.Optional[typing.List[AqaraLightingCluster.Enums.MusicSyncEffectIDEnum]])
 
-            value: typing.Optional[typing.List[AqaraLightingCluster.Enums.FlowModeEffectIDEnum]] = None
+            value: typing.Optional[typing.List[AqaraLightingCluster.Enums.MusicSyncEffectIDEnum]] = None
 
         @dataclass
-        class FlowModeEffect(ClusterAttributeDescriptor):
+        class MusicSyncEffect(ClusterAttributeDescriptor):
             @ChipUtility.classproperty
             def cluster_id(cls) -> int:
                 return 0x115FFC0F
@@ -1121,12 +1121,12 @@ class AqaraLightingCluster(Cluster):
 
             @ChipUtility.classproperty
             def attribute_type(cls) -> ClusterObjectFieldDescriptor:
-                return ClusterObjectFieldDescriptor(Type=typing.Optional[AqaraLightingCluster.Enums.FlowModeEffectIDEnum])
+                return ClusterObjectFieldDescriptor(Type=typing.Optional[AqaraLightingCluster.Enums.MusicSyncEffectIDEnum])
 
-            value: typing.Optional[AqaraLightingCluster.Enums.FlowModeEffectIDEnum] = None
+            value: typing.Optional[AqaraLightingCluster.Enums.MusicSyncEffectIDEnum] = None
 
         @dataclass
-        class FlowModeSensitivity(ClusterAttributeDescriptor):
+        class MusicSyncSensitivity(ClusterAttributeDescriptor):
             @ChipUtility.classproperty
             def cluster_id(cls) -> int:
                 return 0x115FFC0F
@@ -1142,7 +1142,7 @@ class AqaraLightingCluster(Cluster):
             value: typing.Optional[uint] = None
 
         @dataclass
-        class FlowModeColorList(ClusterAttributeDescriptor):
+        class MusicSyncColorList(ClusterAttributeDescriptor):
             @ChipUtility.classproperty
             def cluster_id(cls) -> int:
                 return 0x115FFC0F
@@ -1158,7 +1158,7 @@ class AqaraLightingCluster(Cluster):
             value: typing.Optional[typing.List[AqaraLightingCluster.Structs.AqaraCieXyStruct]] = None
 
         @dataclass
-        class MaxFlowModeColors(ClusterAttributeDescriptor):
+        class MaxMusicSyncColors(ClusterAttributeDescriptor):
             @ChipUtility.classproperty
             def cluster_id(cls) -> int:
                 return 0x115FFC0F

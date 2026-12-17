@@ -883,7 +883,7 @@ const NaturalEffectIdEnum = enumeration("NaturalEffectIdEnum", "enum8", {
     Overcast: 0x05,
 });
 
-const FlowModeEffectIdEnum = enumeration("FlowModeEffectIdEnum", "enum8", {
+const MusicSyncEffectIdEnum = enumeration("MusicSyncEffectIdEnum", "enum8", {
     Undefined: 0x00,
     Stretch: 0x01,
     Pulse: 0x02,
@@ -1189,7 +1189,7 @@ class AqaraRemoveUserDefinedEffectsResponse {
     { code: "NL", bit: 1, title: "NaturalLight" },
     { code: "LSM", bit: 2, title: "LightStripModel" },
     { code: "LGC", bit: 3, title: "LedGridConfiguration" },
-    { code: "FM", bit: 4, title: "FlowMode" },
+    { code: "MS", bit: 4, title: "MusicSync" },
     { code: "IC", bit: 5, title: "InstallationConfiguration" },
     { code: "SE", bit: 6, title: "ShortcutEffects" },
     { code: "DIM", bit: 7, title: "Dimming" },
@@ -1282,32 +1282,32 @@ export class AqaraLightingCluster {
     @attribute(0x0012, octstr)
     supportedLedGridMask?: Bytes;
 
-    /** Turns flow mode on or off. */
+    /** Turns music sync on or off. */
     @attribute(0x0013, bool, writable, manage)
-    enableFlowMode?: boolean;
+    enableMusicSync?: boolean;
 
-    /** Flow mode effect engines the device supports. */
-    @attribute(0x0014, listOf(FlowModeEffectIdEnum))
-    supportedFlowModeEffects?: number[];
+    /** Music sync effect engines the device supports. */
+    @attribute(0x0014, listOf(MusicSyncEffectIdEnum))
+    supportedMusicSyncEffects?: number[];
 
-    /** Selected flow mode effect engine. */
-    @attribute(0x0015, FlowModeEffectIdEnum, writable, manage)
-    flowModeEffect?: number;
+    /** Selected music sync effect engine. */
+    @attribute(0x0015, MusicSyncEffectIdEnum, writable, manage)
+    musicSyncEffect?: number;
 
-    /** Flow mode sensitivity, in percent. */
+    /** Music sync sensitivity, in percent. */
     @constraint("1 to 100")
     @attribute(0x0016, uint8, writable, manage)
-    flowModeSensitivity?: number;
+    musicSyncSensitivity?: number;
 
-    /** Ordered colors flow mode uses, at most {@link maxFlowModeColors}. */
-    @constraint("max maxFlowModeColors")
+    /** Ordered colors music sync uses, at most {@link maxMusicSyncColors}. */
+    @constraint("max maxMusicSyncColors")
     @attribute(0x0017, listOf(AqaraCieXyStruct), writable, manage)
-    flowModeColorList?: AqaraCieXyStruct[];
+    musicSyncColorList?: AqaraCieXyStruct[];
 
-    /** Maximum number of entries in {@link flowModeColorList}. */
+    /** Maximum number of entries in {@link musicSyncColorList}. */
     @constraint("1 to 32")
     @attribute(0x0018, uint8)
-    maxFlowModeColors?: number;
+    maxMusicSyncColors?: number;
 
     /** Product layout parameters for the current light type. */
     @attribute(0x0019, AqaraInstallationConfigurationStruct, writable, manage)

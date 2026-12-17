@@ -364,10 +364,30 @@ def test_aqara_lighting_cluster():
 
     assert lighting.Attributes.CurrentEffectID.FromTagDictOrRawValue(None) is NullValue
     assert lighting.Attributes.UserDefinedEffects.FromTagDictOrRawValue([]) == []
-    assert lighting.Attributes.FlowModeEffect.FromTagDictOrRawValue(0) == lighting.Enums.FlowModeEffectIDEnum.kUndefined
     assert lighting.Attributes.InstallationConfiguration.FromTagDictOrRawValue({}) == (
         lighting.Structs.AqaraInstallationConfigurationStruct()
     )
+
+
+def test_aqara_lighting_music_sync():
+    """Music Sync keeps feature bit 4, attribute IDs 0x0013 to 0x0018 and its effect enum values."""
+    from matter_server.common.custom_clusters import AqaraLightingCluster
+
+    lighting = AqaraLightingCluster
+    attributes = lighting.Attributes
+    assert int(lighting.Bitmaps.Feature.kMusicSync) == 0x10
+    assert [
+        attributes.EnableMusicSync.attribute_id,
+        attributes.SupportedMusicSyncEffects.attribute_id,
+        attributes.MusicSyncEffect.attribute_id,
+        attributes.MusicSyncSensitivity.attribute_id,
+        attributes.MusicSyncColorList.attribute_id,
+        attributes.MaxMusicSyncColors.attribute_id,
+    ] == list(range(0x0013, 0x0019))
+
+    effects = lighting.Enums.MusicSyncEffectIDEnum
+    assert attributes.MusicSyncEffect.FromTagDictOrRawValue(0) == effects.kUndefined
+    assert attributes.SupportedMusicSyncEffects.FromTagDictOrRawValue([2, 3]) == [effects.kPulse, effects.kRunning]
 
 
 def test_signed_custom_cluster_attributes():

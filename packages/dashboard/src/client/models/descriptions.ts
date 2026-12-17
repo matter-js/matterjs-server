@@ -19148,42 +19148,42 @@ export const clusters: Record<number, ClusterDescription> = {
             "19": {
                 "id": 19,
                 "cluster_id": 291503119,
-                "label": "EnableFlowMode",
+                "label": "EnableMusicSync",
                 "type": "Optional[bool]",
                 "writable": true
             },
             "20": {
                 "id": 20,
                 "cluster_id": 291503119,
-                "label": "SupportedFlowModeEffects",
+                "label": "SupportedMusicSyncEffects",
                 "type": "List[enum8]",
                 "writable": false
             },
             "21": {
                 "id": 21,
                 "cluster_id": 291503119,
-                "label": "FlowModeEffect",
+                "label": "MusicSyncEffect",
                 "type": "Optional[enum8]",
                 "writable": true
             },
             "22": {
                 "id": 22,
                 "cluster_id": 291503119,
-                "label": "FlowModeSensitivity",
+                "label": "MusicSyncSensitivity",
                 "type": "Optional[uint8]",
                 "writable": true
             },
             "23": {
                 "id": 23,
                 "cluster_id": 291503119,
-                "label": "FlowModeColorList",
+                "label": "MusicSyncColorList",
                 "type": "List[AqaraCieXyStruct]",
                 "writable": true
             },
             "24": {
                 "id": 24,
                 "cluster_id": 291503119,
-                "label": "MaxFlowModeColors",
+                "label": "MaxMusicSyncColors",
                 "type": "Optional[uint8]",
                 "writable": false
             },
@@ -19378,8 +19378,8 @@ export const clusters: Record<number, ClusterDescription> = {
             },
             "4": {
                 "bit": 4,
-                "code": "FM",
-                "label": "Flow Mode"
+                "code": "MS",
+                "label": "Music Sync"
             },
             "5": {
                 "bit": 5,

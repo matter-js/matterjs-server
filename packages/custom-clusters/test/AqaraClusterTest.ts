@@ -183,7 +183,7 @@ describe("Aqara lighting cluster", () => {
             [1, "NL"],
             [2, "LSM"],
             [3, "LGC"],
-            [4, "FM"],
+            [4, "MS"],
             [5, "IC"],
             [6, "SE"],
             [7, "DIM"],
@@ -216,12 +216,12 @@ describe("Aqara lighting cluster", () => {
             [0x0010, "lightType"],
             [0x0011, "ledGridEnableMask"],
             [0x0012, "supportedLedGridMask"],
-            [0x0013, "enableFlowMode"],
-            [0x0014, "supportedFlowModeEffects"],
-            [0x0015, "flowModeEffect"],
-            [0x0016, "flowModeSensitivity"],
-            [0x0017, "flowModeColorList"],
-            [0x0018, "maxFlowModeColors"],
+            [0x0013, "enableMusicSync"],
+            [0x0014, "supportedMusicSyncEffects"],
+            [0x0015, "musicSyncEffect"],
+            [0x0016, "musicSyncSensitivity"],
+            [0x0017, "musicSyncColorList"],
+            [0x0018, "maxMusicSyncColors"],
             [0x0019, "installationConfiguration"],
             [0x001a, "shortcutEffects"],
             [0x001b, "maxShortcutEffects"],
@@ -287,9 +287,10 @@ describe("Aqara lighting cluster", () => {
         expect(names(userDefined?.listEntry?.operationalBase)).to.deep.equal(["effectId", "effectName"]);
     });
 
-    it("models flow mode with the FlowModeEffectId engines", () => {
+    it("keeps music sync engine IDs, write privileges and constraints", () => {
         const engines = attr(0x0015)?.operationalBase;
-        expect(engines?.name).to.equal("FlowModeEffectIdEnum");
+        expect(engines?.name).to.equal("MusicSyncEffectIdEnum");
+        expect(attr(0x0014)?.listEntry?.operationalBase).to.equal(engines);
         expect([...(engines?.children ?? [])].map(value => [value.id, value.name])).to.deep.equal([
             [0, "Undefined"],
             [1, "Stretch"],
@@ -297,8 +298,12 @@ describe("Aqara lighting cluster", () => {
             [3, "Running"],
             [4, "Blink"],
         ]);
-        expect(attr(0x0013)?.effectiveAccess.writePriv).to.equal(Access.Privilege.Manage);
+        for (const id of [0x0013, 0x0015, 0x0016, 0x0017]) {
+            expect(attr(id)?.effectiveAccess.writePriv).to.equal(Access.Privilege.Manage);
+        }
         expect(attr(0x0016)?.constraint.toString()).to.equal("1 to 100");
+        expect(attr(0x0017)?.constraint.toString()).to.equal("max maxMusicSyncColors");
+        expect(attr(0x0018)?.constraint.toString()).to.equal("1 to 32");
     });
 
     it("leaves every installation configuration field optional and nullable", () => {
