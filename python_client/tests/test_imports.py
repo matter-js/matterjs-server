@@ -127,6 +127,44 @@ def test_heiman_short_attribute_ids():
     assert HeimanCluster.Attributes.IndicatorEnable.attribute_id == 0x1004
 
 
+def test_heiman_function_specific_clusters():
+    """Heiman's published clusters expose their attributes, struct, enums and command fields."""
+    from chip.clusters.Types import NullValue
+    from chip.tlv import uint
+    from matter_server.common.custom_clusters import (
+        HeimanSmokeCoCluster,
+        HeimanSoundCluster,
+        HeimanSystemSettingsCluster,
+        HeimanTemperatureHumidityCluster,
+        HeimanVisualIndicatorCluster,
+    )
+
+    climate = HeimanTemperatureHumidityCluster
+    assert climate.id == 0x120BFE90
+    assert climate.Attributes.TemperatureOffset.attribute_type.Type == (int | None)
+    assert climate.Attributes.VpdLowThreshold.attribute_id == 0x0011
+
+    assert HeimanSmokeCoCluster.id == 0x120BFE91
+    assert HeimanSmokeCoCluster.Attributes.SmokeRawValue.FromTagDictOrRawValue(None) == NullValue
+    assert HeimanSmokeCoCluster.Attributes.SmokeRawValue.FromTagDictOrRawValue(b"\x01\xff") == b"\x01\xff"
+    assert HeimanSmokeCoCluster.Enums.SmokeParticleTypeEnum.kFoam == 4
+
+    assert HeimanVisualIndicatorCluster.id == 0x120BFE92
+    assert HeimanVisualIndicatorCluster.Attributes.IndicatorLightLevelControl.attribute_id == 0x0001
+
+    sound = HeimanSoundCluster
+    assert sound.id == 0x120BFE93
+    assert int(sound.Bitmaps.SoundBitmap.kTone911) == 0x40
+    start = sound.Commands.StartSiren(sound=sound.Bitmaps.SoundBitmap.kDoorbell, duration=uint(60))
+    assert start.ToTLV() == bytes.fromhex("1524000424013c18")
+
+    settings = HeimanSystemSettingsCluster
+    assert settings.id == 0x120BFEFF
+    schedule = settings.Structs.HeimanDoNotDisturbScheduleStruct(startMinute=uint(1200), endMinute=uint(480))
+    assert settings.Attributes.DoNotDisturbSchedule.FromTagDictOrRawValue({0: uint(1200), 1: uint(480)}) == schedule
+    assert settings.Commands.PermitChildDeviceJoin.command_id == 0x00
+
+
 def test_yeelight_vendor_ids():
     """Yeelight clusters use vendor-prefixed attribute and command ids, as the device reports them."""
     from matter_server.common.custom_clusters import (
@@ -326,10 +364,30 @@ def test_aqara_lighting_cluster():
 
     assert lighting.Attributes.CurrentEffectID.FromTagDictOrRawValue(None) is NullValue
     assert lighting.Attributes.UserDefinedEffects.FromTagDictOrRawValue([]) == []
-    assert lighting.Attributes.FlowModeEffect.FromTagDictOrRawValue(0) == lighting.Enums.FlowModeEffectIDEnum.kUndefined
     assert lighting.Attributes.InstallationConfiguration.FromTagDictOrRawValue({}) == (
         lighting.Structs.AqaraInstallationConfigurationStruct()
     )
+
+
+def test_aqara_lighting_music_sync():
+    """Music Sync keeps feature bit 4, attribute IDs 0x0013 to 0x0018 and its effect enum values."""
+    from matter_server.common.custom_clusters import AqaraLightingCluster
+
+    lighting = AqaraLightingCluster
+    attributes = lighting.Attributes
+    assert int(lighting.Bitmaps.Feature.kMusicSync) == 0x10
+    assert [
+        attributes.EnableMusicSync.attribute_id,
+        attributes.SupportedMusicSyncEffects.attribute_id,
+        attributes.MusicSyncEffect.attribute_id,
+        attributes.MusicSyncSensitivity.attribute_id,
+        attributes.MusicSyncColorList.attribute_id,
+        attributes.MaxMusicSyncColors.attribute_id,
+    ] == list(range(0x0013, 0x0019))
+
+    effects = lighting.Enums.MusicSyncEffectIDEnum
+    assert attributes.MusicSyncEffect.FromTagDictOrRawValue(0) == effects.kUndefined
+    assert attributes.SupportedMusicSyncEffects.FromTagDictOrRawValue([2, 3]) == [effects.kPulse, effects.kRunning]
 
 
 def test_signed_custom_cluster_attributes():

@@ -15,6 +15,7 @@ import WebSocket from "ws";
 import type { CameraSessionEnded, CameraStreamEvicted } from "../src/camera/cameraTypes.js";
 import type { SessionOwner } from "../src/camera/sessionRegistry.js";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";
+import { ICE_CANDIDATE_FRAMING_BYTES, ICE_CANDIDATES_BYTE_BUDGET } from "../src/server/startingSessionSignalling.js";
 import { WebSocketControllerHandler } from "../src/server/WebSocketControllerHandler.js";
 import type {
     AttributeResponseStatus,
@@ -1050,6 +1051,131 @@ describe("WebSocket Credentials API", () => {
             },
         });
         expect(result).to.equal(null);
+    });
+
+    it("splits candidates for an open session into invokes that each fit the byte budget, in order", async () => {
+        const sent = new Array<unknown[]>();
+        await h.close();
+        h = await createHarness(undefined, {
+            async invokeWebRtcSignallingCommand(args) {
+                const { iceCandidates } = args.fields;
+                sent.push(Array.isArray(iceCandidates) ? iceCandidates : []);
+            },
+        });
+        const iceCandidates = Array.from({ length: 12 }, (_, index) => ({
+            candidate: `candidate:${index}`.padEnd(150, "x"),
+            sdpMid: "0",
+            sdpMLineIndex: 0,
+        }));
+        await h.handle("camera_provide_ice_candidates", {
+            node_id: 1,
+            endpoint_id: 1,
+            webrtc_session_id: 4,
+            ice_candidates: iceCandidates,
+        });
+        expect(sent.length).to.be.greaterThan(1);
+        for (const send of sent) {
+            // Each entry costs its framing plus its candidate and sdpMid bytes.
+            expect(send.length * (ICE_CANDIDATE_FRAMING_BYTES + 151)).to.be.at.most(ICE_CANDIDATES_BYTE_BUDGET);
+        }
+        expect(sent.flat()).to.deep.equal(
+            iceCandidates.map(({ candidate, sdpMid, sdpMLineIndex }) => ({
+                candidate,
+                sdpMid,
+                sdpmLineIndex: sdpMLineIndex,
+            })),
+        );
+    });
+
+    describe("candidates for an open session named by client_session_key", () => {
+        const KEY = "open-1";
+        const iceCandidates = Array.from({ length: 12 }, (_, index) => ({
+            candidate: `candidate:${index}`.padEnd(150, "x"),
+            sdpMid: "0",
+            sdpMLineIndex: 0,
+        }));
+
+        async function openSession(invoke: (sendIndex: number) => void | Promise<void>) {
+            let trackedId: number | undefined = 4;
+            const sends = new Array<number>();
+            const order = new Array<string>();
+            await h.close();
+            h = await createHarness(
+                {
+                    async releaseConnection() {},
+                    clientSessionId: (_nodeId, _endpointId, _connectionId, clientSessionKey) =>
+                        clientSessionKey === KEY ? trackedId : undefined,
+                },
+                {
+                    async invokeWebRtcSignallingCommand(args) {
+                        const { iceCandidates: carried } = args.fields;
+                        const list = Array.isArray(carried) ? carried : [];
+                        sends.push(list.length);
+                        for (const entry of list) {
+                            order.push(
+                                typeof entry === "object" && entry !== null && "candidate" in entry
+                                    ? String(entry.candidate)
+                                    : "",
+                            );
+                        }
+                        await invoke(sends.length - 1);
+                    },
+                },
+            );
+            const provide = (list: ReadonlyArray<unknown> = iceCandidates) =>
+                h.handle("camera_provide_ice_candidates", {
+                    node_id: 1,
+                    endpoint_id: 1,
+                    client_session_key: KEY,
+                    ice_candidates: list,
+                });
+            return { sends, order, provide, endSession: () => (trackedId = undefined) };
+        }
+
+        it("sends a later command's candidates after every invoke of an earlier one", async () => {
+            let openGate = () => {};
+            const gate = new Promise<void>(resolve => {
+                openGate = resolve;
+            });
+            const session = await openSession(async index => {
+                if (index === 0) await gate;
+            });
+            const first = session.provide();
+            const later = session.provide([{ candidate: "late", sdpMid: "0", sdpMLineIndex: 0 }]);
+            await new Promise(resolve => setTimeout(resolve, 10));
+            openGate();
+            await Promise.all([first, later]);
+            expect(session.order.at(-1)).to.equal("late");
+            expect(session.order).to.have.length(iceCandidates.length + 1);
+        });
+
+        it("splits them into several invokes, every candidate once", async () => {
+            const { sends, provide } = await openSession(() => {});
+            await provide();
+            expect(sends.length).to.be.greaterThan(1);
+            expect(sends.reduce((sum, count) => sum + count, 0)).to.equal(iceCandidates.length);
+        });
+
+        it("tries every invoke after a refused one and answers the first refusal", async () => {
+            const { sends, provide } = await openSession(index => {
+                if (index === 0) throw new Error("first refused");
+            });
+            const thrown = await provide().catch(error => error);
+            expect(thrown).to.be.instanceOf(Error);
+            expect(String(thrown)).to.contain("first refused");
+            expect(sends.reduce((sum, count) => sum + count, 0)).to.equal(iceCandidates.length);
+        });
+
+        it("sends no further invoke once the key no longer names the session", async () => {
+            let ended = () => {};
+            const session = await openSession(index => {
+                if (index === 0) ended();
+            });
+            ended = session.endSession;
+            const thrown = await session.provide().catch(error => error);
+            expect(session.sends).to.have.length(1);
+            expect(String(thrown)).to.contain(`client_session_key "${KEY}" names no session`);
+        });
     });
 
     it("names the camera command a signalling refusal is about", async () => {

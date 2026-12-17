@@ -14,11 +14,16 @@ Custom clusters are used by device manufacturers to expose proprietary functiona
 | `AqaraAmbientSensingConfigurationCluster` | 0x115ffc0a | Aqara (0x115f/4447) | Occupancy Sensor leader: installation, zones, AI and fall configuration |
 | `AqaraAmbientSensingUnionCluster`   | 0x115ffc0b | Aqara (0x115f/4447) | Leader aggregate and per-zone child sensing (count, motion, deltas) |
 | `AqaraOccupantLocationCluster`      | 0x115ffc0c | Aqara (0x115f/4447) | Leader target locations; child endpoints report zone-scoped state |
-| `AqaraLightingCluster`              | 0x115ffc0f | Aqara (0x115f/4447) | Lighting effects, brightness limits, flow mode, LED grid and installation configuration |
+| `AqaraLightingCluster`              | 0x115ffc0f | Aqara (0x115f/4447) | Lighting effects, brightness limits, music sync, LED grid and installation configuration |
 | `EveCluster`                        | 0x130afc01 | Eve (0x130a/4874)          | Energy monitoring, weather, motion sensors |
 | `InovelliCluster`                   | 0x122ffc31 | Inovelli (0x122f/4961)     | LED indicator controls                     |
 | `NeoCluster`                        | 0x125dfc11 | Neo (0x125d/4991)          | Power metering                             |
-| `HeimanCluster`                     | 0x120bfc01 | Heiman (0x120b/4619)       | Sensor states, alarms                      |
+| `HeimanCluster`                     | 0x120bfc01 | Heiman (0x120b/4619)       | Legacy cluster: sensor states, alarms, siren |
+| `HeimanTemperatureHumidityCluster`  | 0x120bfe90 | Heiman (0x120b/4619)       | Offsets, dew point, heat index, VPD, thresholds |
+| `HeimanSmokeCoCluster`              | 0x120bfe91 | Heiman (0x120b/4619)       | Smoke sensor raw value and particle type   |
+| `HeimanVisualIndicatorCluster`      | 0x120bfe92 | Heiman (0x120b/4619)       | Indicator light switch and brightness      |
+| `HeimanSoundCluster`                | 0x120bfe93 | Heiman (0x120b/4619)       | Volume, siren and mute                     |
+| `HeimanSystemSettingsCluster`       | 0x120bfeff | Heiman (0x120b/4619)       | Do Not Disturb, diagnostics, child device joining |
 | `IkeaValveCalibrationCluster`       | 0x117cfc01 | IKEA (0x117c/4476)         | Thermostat valve calibration               |
 | `ThirdRealityMeteringCluster`       | 0x130dfc02 | ThirdReality (0x130d/4877) | Power metering                             |
 | `WagoCluster`                       | 0x1534fc00 | WAGO (0x1534/5428)         | Relay switch input configuration           |
@@ -161,9 +166,9 @@ unconfirmed in `src/extensions/thermostat.ts` are best guesses.
 | Home / Away / Extended away temperatures      | standard `Presets` (0x0050)                    | not an Apple attribute                                                                                           |
 | "When" (presence in a room)                   | none                                           | kept by the Apple home hub, not written to the device                                                            |
 
-`AppleLastPresetChangeReason` (0x1349000F) is not an Apple Home setting: it is the reason code of the last preset
-change, and the next Apple event 0x13490000, which reports a preset change, carries the same value in field 0. Values
-`1`, `3` and `5` were observed; their meanings are unconfirmed.
+`AppleLastPresetChangeReason` (0x1349000F) is not an Apple Home setting: it is the nullable reason code of the last
+preset change, and the next Apple event 0x13490000, which reports a preset change, carries the same value in field 0.
+Values `1`, `3` and `5` were observed; their meanings are unconfirmed.
 
 Turning Adaptive Temperature off also sets `AppleScheduledPresetHandle` (0x13490009) and
 `AppleScheduledPresetHoldExpiry` (0x1349000B) to `null`. Turning it back on cancels a manual hold. The expiry of a

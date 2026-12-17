@@ -572,6 +572,50 @@ describe("CameraStreamManager", () => {
                 );
             });
 
+            it("asks for the stated max_resolution past the offer's frame size at the offer's frame rate, and logs it", async () => {
+                const { manager, invokes } = managerWith(withStreams([]), async () => ({ videoStreamId: 9 }));
+                await manager.resolveVideoStream({
+                    nodeId: NODE,
+                    endpointId: ENDPOINT,
+                    streamUsage: LIVE_VIEW,
+                    limits: { codec: H265, maxPixels: 1280 * 720, maxPixelsPerSecond: 1280 * 720 * 30 },
+                    hints: { maxResolution: { width: 1920, height: 1080 } },
+                });
+                expect(invokes[0].fields.maxResolution).to.deep.equal({ width: 1920, height: 1080 });
+                expect(invokes[0].fields.maxFrameRate).to.equal(30);
+                expect(logs.lines).to.have.length(1);
+                expect(logs.lines[0]).to.contain(
+                    "max_resolution 1920x1080 raises the offer's H265 decode limits (frame size 921600 px, pixel rate 27648000 px/s) to frame size 2073600 px, pixel rate 62208000 px/s",
+                );
+            });
+
+            it("reuses a stream above the offer's frame size when it fits the stated max_resolution", async () => {
+                const { manager, invokes } = managerWith(withStreams([CONTAINED_STREAM]), async () => ({
+                    videoStreamId: 9,
+                }));
+                const resolved = await manager.resolveVideoStream({
+                    nodeId: NODE,
+                    endpointId: ENDPOINT,
+                    streamUsage: LIVE_VIEW,
+                    limits: { codec: H265, maxPixels: 1280 * 720 },
+                    hints: { maxResolution: { width: 1920, height: 1080 } },
+                });
+                expect(resolved.streamId).to.equal(CONTAINED_STREAM.videoStreamId);
+                expect(invokes.map(invoke => invoke.command)).to.not.include("videoStreamAllocate");
+            });
+
+            it("logs nothing when the stated max_resolution is within the offer's frame size", async () => {
+                const { manager } = managerWith(withStreams([]), async () => ({ videoStreamId: 9 }));
+                await manager.resolveVideoStream({
+                    nodeId: NODE,
+                    endpointId: ENDPOINT,
+                    streamUsage: LIVE_VIEW,
+                    limits: { codec: H265, maxPixels: 1280 * 720 },
+                    hints: { maxResolution: { width: 1280, height: 720 } },
+                });
+                expect(logs.lines).to.deep.equal([]);
+            });
+
             it("logs nothing when the offer allows the full window", async () => {
                 const { manager } = managerWith(withStreams([]), async () => ({ videoStreamId: 9 }));
                 await manager.resolveVideoStream({
@@ -719,6 +763,136 @@ describe("CameraStreamManager", () => {
             }
             expect((thrown as { code: number }).code).to.equal(UNSUPPORTED);
             expect(invokes).to.have.length(1);
+        });
+
+        describe("every encoder held by a stream the request cannot free", () => {
+            // Another controller's running 720p stream holds the camera's only encoder.
+            const RUNNING_720P = {
+                ...CONTAINED_STREAM,
+                minResolution: { width: 1280, height: 720 },
+                maxResolution: { width: 1280, height: 720 },
+            };
+            const STATED_1080P = { maxResolution: { width: 1920, height: 1080 } };
+
+            async function resolveWith(state: CameraState, allowEviction = true) {
+                const { manager, invokes } = managerWith(state, async invoke => {
+                    if (invoke.command === "videoStreamAllocate") throw statusError(Status.ResourceExhausted);
+                    return undefined;
+                });
+                const resolved = await manager
+                    .resolveVideoStream({
+                        nodeId: NODE,
+                        endpointId: ENDPOINT,
+                        streamUsage: LIVE_VIEW,
+                        limits: { codec: H265 },
+                        hints: STATED_1080P,
+                        allowEviction,
+                    })
+                    .catch(() => undefined);
+                return {
+                    resolved,
+                    allocates: invokes.filter(invoke => invoke.command === "videoStreamAllocate"),
+                    deallocates: invokes.filter(invoke => invoke.command.endsWith("Deallocate")),
+                };
+            }
+
+            /** A hardware-encoder snapshot stream next to the running stream fills a second encoder. */
+            const withSnapshot = (referenceCount: number) => ({
+                ...withStreams([RUNNING_720P]),
+                maxConcurrentEncoders: 2,
+                allocatedSnapshotStreams: [
+                    {
+                        snapshotStreamId: 5,
+                        overlays: NO_OVERLAYS,
+                        imageCodec: 0,
+                        minResolution: { width: 640, height: 360 },
+                        maxResolution: { width: 640, height: 360 },
+                        quality: 75,
+                        referenceCount,
+                        frameRate: 1,
+                        encodedPixels: true,
+                        hardwareEncoder: true,
+                    },
+                ],
+            });
+
+            it("counts a referenced snapshot stream as holding its encoder", async () => {
+                const { allocates } = await resolveWith(withSnapshot(1));
+                expect(allocates).to.have.length(1);
+            });
+
+            it("counts an unreferenced snapshot stream when eviction is not allowed", async () => {
+                const { allocates } = await resolveWith(withSnapshot(0), false);
+                expect(allocates).to.have.length(1);
+            });
+
+            it("searches when an unreferenced snapshot stream could be freed", async () => {
+                const { allocates } = await resolveWith(withSnapshot(0));
+                expect(allocates.length).to.be.greaterThan(1);
+            });
+
+            it("asks once for the first window, then hands out the existing stream as degraded", async () => {
+                const { resolved, allocates } = await resolveWith(withStreams([RUNNING_720P]));
+                expect(allocates.map(invoke => invoke.fields.maxResolution)).to.deep.equal([
+                    { width: 1920, height: 1080 },
+                ]);
+                expect(allocates[0].fields.minBitRate).to.not.equal(allocates[0].fields.maxBitRate);
+                expect(resolved?.streamId).to.equal(7);
+                expect(resolved?.degraded).to.equal(true);
+            });
+
+            it("searches as before when the camera states a second encoder", async () => {
+                const { allocates } = await resolveWith({ ...withStreams([RUNNING_720P]), maxConcurrentEncoders: 2 });
+                expect(allocates.length).to.be.greaterThan(1);
+            });
+
+            it("hands out another controller's idle stream within the bounds after one ask, without evicting", async () => {
+                const idle = { ...RUNNING_720P, referenceCount: 0 };
+                const { resolved, allocates, deallocates } = await resolveWith(withStreams([idle]));
+                expect(allocates).to.have.length(1);
+                expect(deallocates).to.have.length(0);
+                expect(resolved?.streamId).to.equal(7);
+            });
+
+            it("asks once when eviction is not allowed and the only stream is outside the bounds", async () => {
+                const idleH264 = { ...RUNNING_720P, videoCodec: 0, referenceCount: 0 };
+                const { allocates } = await resolveWith(withStreams([idleH264]), false);
+                expect(allocates).to.have.length(1);
+            });
+
+            it("reports no capacity, not an incompatibility, when the one ask is refused as unservable", async () => {
+                // Running 1080p is outside the stated 720p, so the degraded rung has nothing to hand out.
+                const { manager } = managerWith(withStreams([CONTAINED_STREAM]), async invoke => {
+                    if (invoke.command === "videoStreamAllocate") throw statusError(Status.DynamicConstraintError);
+                    return undefined;
+                });
+                const thrown = await manager
+                    .resolveVideoStream({
+                        nodeId: NODE,
+                        endpointId: ENDPOINT,
+                        streamUsage: LIVE_VIEW,
+                        limits: { codec: H265 },
+                        hints: { maxResolution: { width: 1280, height: 720 } },
+                    })
+                    .catch(error => error);
+                if (!(thrown instanceof ServerError)) expect.fail(`expected a ServerError, got ${String(thrown)}`);
+                expect(thrown.code).to.equal(ServerErrorCode.CameraResourceExhausted);
+            });
+
+            it("searches as before when the camera states no encoder count", async () => {
+                const { allocates } = await resolveWith({
+                    ...withStreams([RUNNING_720P]),
+                    maxConcurrentEncoders: undefined,
+                });
+                expect(allocates.length).to.be.greaterThan(1);
+            });
+
+            it("searches as before when the stream holding the encoder is idle and outside the caller's bounds", async () => {
+                // Make-room may free it, so a new stream is possible.
+                const idleH264 = { ...RUNNING_720P, videoCodec: 0, referenceCount: 0 };
+                const { allocates } = await resolveWith(withStreams([idleH264]));
+                expect(allocates.length).to.be.greaterThan(1);
+            });
         });
 
         it("hands out a stream of another usage when it meets the caller's bounds", async () => {
@@ -1121,7 +1295,13 @@ describe("CameraStreamManager", () => {
                 return undefined;
             });
             await manager.snapshot({ nodeId: NODE, endpointId: ENDPOINT });
-            holder.state = { ...STATE, allocatedVideoStreams: [inUse], allocatedSnapshotStreams: [SNAPSHOT_HOLDER] };
+            // A second encoder, held by the snapshot stream, so freeing it could make room.
+            holder.state = {
+                ...STATE,
+                maxConcurrentEncoders: 2,
+                allocatedVideoStreams: [inUse],
+                allocatedSnapshotStreams: [SNAPSHOT_HOLDER],
+            };
 
             const resolved = await manager.resolveVideoStream(videoRequest);
 
@@ -1756,7 +1936,7 @@ describe("CameraStreamManager", () => {
             // One 1920x1080 at 30 fps stream in use reserves 62.2 Mpx/s of the 110.6 Mpx/s budget, leaving
             // 48.4: the pinned sensor frame fits at 7 fps, which is the first window asked.
             const { manager, invokes } = managerWith(
-                { ...withStreams([CONTAINED_STREAM]), maxEncodedPixelRate: 110592000 },
+                { ...withStreams([CONTAINED_STREAM]), maxConcurrentEncoders: 2, maxEncodedPixelRate: 110592000 },
                 encoderBudgetedCamera(110592000 - 1920 * 1080 * 30),
             );
             const resolved = await manager.resolveVideoStream({
@@ -1930,10 +2110,13 @@ describe("CameraStreamManager", () => {
                 referenceCount: 1,
                 maxResolution: { width: 3840, height: 2160 },
             };
-            const { manager, invokes } = managerWith(withStreams([victim, busy]), async invoke => {
-                if (invoke.command === "videoStreamAllocate") throw statusError(Status.ResourceExhausted);
-                return undefined;
-            });
+            const { manager, invokes } = managerWith(
+                { ...withStreams([victim, busy]), maxConcurrentEncoders: 2 },
+                async invoke => {
+                    if (invoke.command === "videoStreamAllocate") throw statusError(Status.ResourceExhausted);
+                    return undefined;
+                },
+            );
             const resolved = await manager.resolveVideoStream({
                 nodeId: NODE,
                 endpointId: ENDPOINT,
@@ -2116,9 +2299,8 @@ describe("CameraStreamManager", () => {
             expect(JSON.parse((thrown as ServerError).message).allocated).to.deep.equal([
                 { kind: "video", stream_id: 7, reference_count: 1 },
             ]);
-            // 1280x720 at 30, 15 and 7 fps, then 640x360, and then eviction, which finds no
-            // candidate here because stream 7 is in use.
-            expect(invokes.length).to.equal(4);
+            // Stream 7 is in use and holds the only encoder: one ask, no eviction.
+            expect(invokes.length).to.equal(1);
         });
 
         it("fails typed when no codec suits both the camera and the offer", async () => {
@@ -3793,7 +3975,7 @@ describe("CameraStreamManager", () => {
                 call1ReachedOffer = resolve;
             });
 
-            const { manager, invokes, holder } = managerWith(STATE, async invoke => {
+            const { manager, invokes, holder } = managerWith({ ...STATE, maxConcurrentEncoders: 2 }, async invoke => {
                 if (invoke.command === "videoStreamAllocate") {
                     videoAllocateCount += 1;
                     if (videoAllocateCount === 1) {
@@ -3806,7 +3988,7 @@ describe("CameraStreamManager", () => {
                         };
                         return { videoStreamId: 20 };
                     }
-                    // Call 2 needs a size stream 20 cannot cover; the one-encoder camera refuses until attempt 4.
+                    // Call 2 needs a size stream 20 cannot cover; the camera refuses until attempt 4.
                     if (videoAllocateCount < 4) throw statusError(Status.ResourceExhausted);
                     return { videoStreamId: 30 };
                 }
@@ -7184,7 +7366,7 @@ describe("CameraStreamManager", () => {
                 maxResolution: { width: 3840, height: 2160 },
             };
             const { manager, invokes } = probeWith(
-                { ...STATE, allocatedVideoStreams: [FOREIGN_STREAM, inUse] },
+                { ...STATE, maxConcurrentEncoders: 2, allocatedVideoStreams: [FOREIGN_STREAM, inUse] },
                 async invoke => {
                     if (invoke.command !== "videoStreamAllocate") return undefined;
                     if (invoke.fields.streamUsage === LIVE_VIEW) throw statusError(Status.ResourceExhausted);
@@ -7311,7 +7493,7 @@ describe("CameraStreamManager", () => {
             };
             let freed = 0;
             const { manager, invokes, holder } = probeWith(
-                { ...STATE, allocatedVideoStreams: [FOREIGN_STREAM, held] },
+                { ...STATE, maxConcurrentEncoders: 2, allocatedVideoStreams: [FOREIGN_STREAM, held] },
                 async invoke => {
                     if (invoke.command === "videoStreamDeallocate") freed += 1;
                     if (invoke.command !== "videoStreamAllocate") return undefined;
@@ -9697,7 +9879,8 @@ describe("CameraStreamManager allocate answered with an existing stream outside 
             referenceCount: 0,
         };
         let freed = false;
-        const { manager, invokes } = probeWith({ ...STATE, allocatedVideoStreams: [idle, WIDER] }, async invoke => {
+        const state = { ...STATE, maxConcurrentEncoders: 2, allocatedVideoStreams: [idle, WIDER] };
+        const { manager, invokes } = probeWith(state, async invoke => {
             if (invoke.command === "videoStreamDeallocate") freed = true;
             if (invoke.command !== "videoStreamAllocate") return undefined;
             if (invoke.fields.streamUsage !== LIVE_VIEW) return { videoStreamId: 20 };
@@ -9864,11 +10047,14 @@ describe("CameraStreamManager allocate answered with an existing stream outside 
 
     it("names no device status when its own check refuses the stream the camera answered with", async () => {
         let asked = 0;
-        const { manager } = probeWith({ ...STATE, allocatedVideoStreams: [WIDER] }, async () => {
-            asked++;
-            if (asked === 1) throw statusError(Status.DynamicConstraintError);
-            return { videoStreamId: 7 };
-        });
+        const { manager } = probeWith(
+            { ...STATE, maxConcurrentEncoders: 2, allocatedVideoStreams: [WIDER] },
+            async () => {
+                asked++;
+                if (asked === 1) throw statusError(Status.DynamicConstraintError);
+                return { videoStreamId: 7 };
+            },
+        );
         const error = await serverErrorOf(manager.resolveVideoStream(PINNED_1080P_REQUEST));
         expect(error.code).to.equal(ServerErrorCode.CameraStreamIncompatible);
         expect(asked).to.equal(2);

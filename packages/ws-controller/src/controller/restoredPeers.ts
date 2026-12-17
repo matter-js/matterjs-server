@@ -15,14 +15,14 @@ export interface PeerSettingsRepairMarker {
 }
 
 /**
- * Repair the stored auto-connect settings of peers commissioned before the controller handed peer startup to
- * matter.js. Those versions connected each peer by hand and persisted `isDisabled: true` and
- * `autoSubscribe: false` to keep matter.js out of it, so a peer left as stored is skipped by the
- * controller's own start-up connect, or started without a subscription: no reports, no connection state,
- * and nothing for consumers to observe.
+ * Repair the stored connection settings of peers commissioned before the controller handed peer startup to
+ * matter.js. Those versions connected each peer by hand and persisted `isDisabled: true` to keep matter.js out
+ * of it, so a peer left as stored is skipped by the controller's own start-up connect without any log entry.
  *
- * Runs once per storage scope. Repeating it on every start would fight any later feature that disables a
- * peer on purpose, because `isDisabled` is exactly where such a decision is persisted.
+ * Checks every commissioned peer on every start, because a marked scope can still hold such a peer: one that
+ * failed to load is not among the commissioned peers, so the pass that set the marker did not see it. The marker
+ * only records that a pass completed. This enables every disabled peer, so nothing else may use `isDisabled` to
+ * keep a peer disabled. `autoSubscribe` is not part of the repair, {@link applyAutoSubscribe} owns it.
  *
  * Call before the controller node goes online, so the corrected settings are what matter.js acts on.
  *
@@ -33,49 +33,47 @@ export async function repairRestoredPeers(
     scope: string,
     marker: PeerSettingsRepairMarker,
 ): Promise<number> {
-    if (marker.hasRepairedPeerSettings(scope)) {
-        return 0;
-    }
-
-    let repaired = 0;
+    const repaired = new Array<string>();
     let failed = 0;
     for (const peer of node.peers.commissioned) {
         try {
             if (await repairRestoredPeer(peer)) {
-                repaired++;
+                repaired.push(`${peer}`);
             }
         } catch (error) {
             failed++;
-            logger.warn(`Could not repair the stored auto-connect settings of ${peer}:`, error);
+            logger.warn(`Could not repair the stored connection settings of ${peer}:`, error);
         }
     }
 
-    if (repaired > 0) {
-        logger.info(`Repaired the stored auto-connect settings of ${repaired} peer(s) from an earlier version`);
+    const repairedBefore = marker.hasRepairedPeerSettings(scope);
+    if (repaired.length > 0) {
+        logger.notice(
+            `Repaired the stored connection settings of ${repaired.length} peer(s) from an earlier version${
+                repairedBefore ? " (an earlier start already ran this repair)" : ""
+            }: ${repaired.join(", ")}`,
+        );
     }
     if (failed > 0) {
-        // Recording the scope as done would strand those peers disabled forever, so the next start
-        // repeats the pass. Repairing an already-repaired peer writes nothing.
         logger.warn(`${failed} peer(s) still need repairing; the next start tries again`);
-        return repaired;
+        return repaired.length;
     }
 
-    await marker.markPeerSettingsRepaired(scope);
-    return repaired;
+    if (!repairedBefore) {
+        await marker.markPeerSettingsRepaired(scope);
+    }
+    return repaired.length;
 }
 
-export async function repairRestoredPeer(peer: ClientNode): Promise<boolean> {
+async function repairRestoredPeer(peer: ClientNode): Promise<boolean> {
     const network = peer.maybeStateOf(NetworkClient);
     if (network === undefined) {
         return false;
     }
 
-    const patch: { autoSubscribe?: boolean; isDisabled?: boolean; defaultSubscription?: undefined } = {};
-    if (network.isDisabled === true) {
+    const patch: { isDisabled?: boolean; defaultSubscription?: undefined } = {};
+    if (network.isDisabled) {
         patch.isDisabled = false;
-    }
-    if (!network.autoSubscribe) {
-        patch.autoSubscribe = true;
     }
     if (network.defaultSubscription !== undefined) {
         patch.defaultSubscription = undefined;
