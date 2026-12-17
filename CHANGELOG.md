@@ -8,7 +8,7 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
-- Enhancement: Update matter.js to 0.18.2 and the bundled DCL data to 2026.12.11
+- Enhancement: Update matter.js to 0.18.2
     - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
     - Several optimizations and fixes
 - Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
@@ -19,6 +19,7 @@ This page shows a detailed overview of the changes between versions without the 
 - Enhancement: (@lboue) Dashboard: The Thermostat panel can create, edit, remove and activate schedules
 - Enhancement: (@lboue) Dashboard: The Electrical Grid Conditions cluster has its own panel showing whether local generation is available, and the current and forecast carbon intensity and level of the grid and of the premises
 - Enhancement: Dashboard: Every node page has an "Export node" button. It saves the node as a file that the "Import node" button on the server page loads as a test node, like a Home Assistant diagnostics download
+- Enhancement: Dashboard: The node list has a search field that filters the nodes by name, node ID (decimal or hex), vendor, product or serial number while you type. The search is kept in the URL (`?q=`), so a filtered list can be bookmarked
 - Enhancement: (@lboue) Adds Apple's manufacturer attributes of the Thermostat cluster, which back the Adaptive Temperature feature of Apple Home, to the custom cluster definitions
 - Enhancement: A camera stream for a browser can be larger than the browser's stated decoding level allows (H.264 level 3.1, at most 1280x720): a larger `max_resolution` raises that limit, at the frame rate the level allows
 - Enhancement: Dashboard: the camera resolution picker also lists the sizes the camera states for its streams
