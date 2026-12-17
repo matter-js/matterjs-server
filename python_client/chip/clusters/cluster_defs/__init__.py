@@ -160,6 +160,8 @@ from .YeelightBasicConfigCluster import YeelightBasicConfigCluster
 from .YeelightCubeControlCluster import YeelightCubeControlCluster
 from .YeelightEnhancedColorEffectConfigV2Cluster import YeelightEnhancedColorEffectConfigV2Cluster
 from .YeelightOverTheAirCluster import YeelightOverTheAirCluster
+from .ZimiSenoaCluster import ZimiSenoaCluster
+from .ZimiSwitchCluster import ZimiSwitchCluster
 from .ZoneManagement import ZoneManagement
 
 __all__ = [
@@ -323,6 +325,8 @@ __all__ = [
     "YeelightCubeControlCluster",
     "YeelightEnhancedColorEffectConfigV2Cluster",
     "YeelightOverTheAirCluster",
+    "ZimiSenoaCluster",
+    "ZimiSwitchCluster",
     "ZoneManagement",
 ]
 

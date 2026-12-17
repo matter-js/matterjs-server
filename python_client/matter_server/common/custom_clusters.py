@@ -26,6 +26,8 @@ from chip.clusters.cluster_defs.YeelightEnhancedColorEffectConfigV2Cluster impor
     YeelightEnhancedColorEffectConfigV2Cluster,
 )
 from chip.clusters.cluster_defs.YeelightOverTheAirCluster import YeelightOverTheAirCluster
+from chip.clusters.cluster_defs.ZimiSenoaCluster import ZimiSenoaCluster
+from chip.clusters.cluster_defs.ZimiSwitchCluster import ZimiSwitchCluster
 
 ALL_CUSTOM_CLUSTERS: dict = {
     AqaraAmbientSensingConfigurationCluster.id: AqaraAmbientSensingConfigurationCluster,
@@ -52,6 +54,8 @@ ALL_CUSTOM_CLUSTERS: dict = {
     YeelightCubeControlCluster.id: YeelightCubeControlCluster,
     YeelightEnhancedColorEffectConfigV2Cluster.id: YeelightEnhancedColorEffectConfigV2Cluster,
     YeelightOverTheAirCluster.id: YeelightOverTheAirCluster,
+    ZimiSenoaCluster.id: ZimiSenoaCluster,
+    ZimiSwitchCluster.id: ZimiSwitchCluster,
 }
 
 __all__ = [
@@ -80,4 +84,6 @@ __all__ = [
     "YeelightCubeControlCluster",
     "YeelightEnhancedColorEffectConfigV2Cluster",
     "YeelightOverTheAirCluster",
+    "ZimiSenoaCluster",
+    "ZimiSwitchCluster",
 ]

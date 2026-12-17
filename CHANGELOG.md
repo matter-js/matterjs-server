@@ -25,6 +25,7 @@ This page shows a detailed overview of the changes between versions without the 
 - Enhancement: Dashboard: the camera resolution picker also lists the sizes the camera states for its streams
 - Enhancement: When a camera refuses a video size, the server also tries the stream sizes the camera states between the halved sizes, so a 1440p request on a camera that states 1080p and 360p gets 1080p
 - Enhancement: Adds the five custom clusters that Heiman published: temperature and humidity (offsets, dew point, heat index, thresholds), smoke and CO (particle type), indicator lights, sound (volume, siren, mute) and system settings (Do Not Disturb, diagnostics, child device joining)
+- Enhancement: (@BryanH1128) Adds the custom clusters of the Zimi Smarter Switch and Smarter Power Point (button colors and brightness, proximity, child lock and auto-off) to the custom cluster definitions
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
 - Fix: Nodes that an older server version stored as disabled are enabled on every start. Before, the server did this only once, so a node that was missed then was never connected and stayed unavailable
 - Fix: A group command with the name of a response command, such as `addGroupResponse`, is refused as an invalid argument instead of failing with an unknown error
