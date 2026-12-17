@@ -235,6 +235,29 @@ describe("generic read", () => {
         expect(error instanceof ServerError && error.code).equals(ServerErrorCode.NodeNotResolving);
     });
 
+    it("sends no ping once the node is being disabled during the address lookup", async () => {
+        let release = () => {};
+        const released = new Promise<void>(resolve => (release = resolve));
+        let disabling: Promise<void> | undefined;
+        site.handler.getNodeIpAddresses = async () => {
+            disabling = site.handler.setNodeEnabled(NODE_ID, false, () => released);
+            return ["127.0.0.1"];
+        };
+
+        const error = await MockTime.resolve(
+            site.handler.pingNode(NODE_ID).then(
+                () => undefined,
+                (error: unknown) => error,
+            ),
+            { macrotasks: true },
+        );
+        release();
+        await MockTime.resolve(disabling ?? Promise.resolve(), { macrotasks: true });
+
+        expect(error).instanceOf(ServerError);
+        expect(error instanceof ServerError && error.code).equals(ServerErrorCode.NodeNotResolving);
+    });
+
     it("rejects an out-of-range id in read_attribute without contacting the device", async () => {
         const captured = captureReads(site.peer);
 
