@@ -6,7 +6,7 @@ This page shows a detailed overview of the changes between versions without the 
 	Placeholder for the next version (at the beginning of the line):
 	## **WORK IN PROGRESS**
 -->
-## **WORK IN PROGRESS**
+## 1.6.2 (2026-12-17)
 
 - Enhancement: Update matter.js to 0.18.2
     - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
