@@ -63,6 +63,11 @@ from .GroupKeyManagement import GroupKeyManagement
 from .Groupcast import Groupcast
 from .Groups import Groups
 from .HeimanCluster import HeimanCluster
+from .HeimanSmokeCoCluster import HeimanSmokeCoCluster
+from .HeimanSoundCluster import HeimanSoundCluster
+from .HeimanSystemSettingsCluster import HeimanSystemSettingsCluster
+from .HeimanTemperatureHumidityCluster import HeimanTemperatureHumidityCluster
+from .HeimanVisualIndicatorCluster import HeimanVisualIndicatorCluster
 from .HepaFilterMonitoring import HepaFilterMonitoring
 from .IcdManagement import IcdManagement
 from .Identify import Identify
@@ -221,6 +226,11 @@ __all__ = [
     "Groupcast",
     "Groups",
     "HeimanCluster",
+    "HeimanSmokeCoCluster",
+    "HeimanSoundCluster",
+    "HeimanSystemSettingsCluster",
+    "HeimanTemperatureHumidityCluster",
+    "HeimanVisualIndicatorCluster",
     "HepaFilterMonitoring",
     "IcdManagement",
     "Identify",
