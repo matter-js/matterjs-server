@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Bytes } from "@matter/main";
 import {
     attribute,
     bool,
@@ -11,9 +12,9 @@ import {
     command,
     field,
     int16,
-    listOf,
     mandatory,
     nullable,
+    octstr,
     percent,
     uint8,
     uint16,
@@ -97,7 +98,10 @@ export class HeimanCluster {
     sirenActivate(_request: SirenActivateCommand): void {}
 }
 
-/** Temperature and humidity measurements and settings. Heiman has not published the units of most values yet. */
+/**
+ * Calibration offsets, dew point, temperature-humidity index (THI), heat index, vapor pressure deficit (VPD) and their
+ * alarm thresholds. A threshold uses the unit of its measurement. The product defines the threshold ranges and steps.
+ */
 @revision(1)
 @cluster(0x120bfe90)
 export class HeimanTemperatureHumidityCluster {
@@ -111,15 +115,19 @@ export class HeimanTemperatureHumidityCluster {
     @attribute(0x0001, int16, writable, manage)
     humidityOffset?: number;
 
+    /** Hundredths of a degree Celsius. */
     @attribute(0x0002, int16, nullable)
     dewPointTemperature?: number | null;
 
+    /** Hundredths of a degree Celsius. */
     @attribute(0x0003, int16, writable, manage)
     dewPointHighThreshold?: number;
 
+    /** Hundredths of a degree Celsius. */
     @attribute(0x0004, int16, writable, manage)
     dewPointLowThreshold?: number;
 
+    /** Unitless, in steps of 1. */
     @attribute(0x0005, int16, nullable)
     temperatureHumidityIndex?: number | null;
 
@@ -131,34 +139,45 @@ export class HeimanTemperatureHumidityCluster {
     @attribute(0x0007, int16, writable, manage)
     thiHighThreshold?: number;
 
+    /** Apparent temperature, in hundredths of a degree Celsius. */
     @attribute(0x0008, int16, nullable)
     heatIndex?: number | null;
 
+    /** Hundredths of a degree Celsius. */
     @attribute(0x0009, int16, writable, manage)
     heatIndexHighThreshold?: number;
 
+    /** Hundredths of a degree Celsius. */
     @attribute(0x000a, int16, writable, manage)
     heatIndexLowThreshold?: number;
 
+    /** Hundredths of a degree Celsius. */
     @attribute(0x000b, int16, writable, manage)
     temperatureHighThreshold?: number;
 
+    /** Hundredths of a percent relative humidity. */
+    @constraint("0 to 10000")
     @attribute(0x000c, uint16, writable, manage)
     humidityHighThreshold?: number;
 
+    /** Hundredths of a degree Celsius. */
     @attribute(0x000d, int16, writable, manage)
     temperatureLowThreshold?: number;
 
+    /** Hundredths of a percent relative humidity. */
+    @constraint("0 to 10000")
     @attribute(0x000e, uint16, writable, manage)
     humidityLowThreshold?: number;
 
-    /** Vapor pressure deficit. */
+    /** Hundredths of a kilopascal. 0 at 100% relative humidity. */
     @attribute(0x000f, uint16, nullable)
     vpd?: number | null;
 
+    /** Hundredths of a kilopascal. */
     @attribute(0x0010, uint16, writable, manage)
     vpdHighThreshold?: number;
 
+    /** Hundredths of a kilopascal. */
     @attribute(0x0011, uint16, writable, manage)
     vpdLowThreshold?: number;
 }
@@ -179,9 +198,10 @@ const SmokeParticleTypeEnum = enumeration("SmokeParticleTypeEnum", "enum8", {
 ])
 @cluster(0x120bfe91)
 export class HeimanSmokeCoCluster {
-    /** ADC samples of the smoke sensor, in ADC counts. */
-    @attribute(0x0000, listOf(uint8), nullable)
-    smokeRawValue?: number[] | null;
+    /** Raw sensor data in a format the product defines. Null when no valid sample is available. */
+    @constraint("max 512")
+    @attribute(0x0000, octstr, nullable)
+    smokeRawValue?: Bytes | null;
 
     /** Null when the sensor cannot determine the particle type. Does not change the smoke alarm state by itself. */
     @attribute(0x0001, SmokeParticleTypeEnum, nullable)
@@ -218,16 +238,16 @@ const VolumeLevelEnum = enumeration("VolumeLevelEnum", "enum8", {
 });
 
 /**
- * Input to the {@link HeimanSoundCluster.startSiren} command. Heiman's field ids start at 1.
+ * Input to the {@link HeimanSoundCluster.startSiren} command.
  */
 class StartSirenRequest {
-    /** Exactly one bit, which must also be set in {@link HeimanSoundCluster.supportedSounds}. */
-    @field(0x1, SoundBitmap, mandatory)
+    /** Exactly one bit, for a sound the device supports (see {@link HeimanSoundCluster.supportedSounds}). */
+    @field(0x0, SoundBitmap, mandatory)
     sound!: number;
 
     /** Seconds. */
     @constraint("min 1")
-    @field(0x2, uint32, mandatory)
+    @field(0x1, uint32, mandatory)
     duration!: number;
 }
 
@@ -300,7 +320,7 @@ class PermitChildDeviceJoinRequest {
 @revision(1)
 @cluster(0x120bfeff)
 export class HeimanSystemSettingsCluster {
-    /** Whether the device follows {@link doNotDisturbSchedule}. */
+    /** Whether Do Not Disturb applies, at the times of {@link doNotDisturbSchedule} if the device has it. */
     @attribute(0x0000, bool, writable, manage)
     doNotDisturbEnabled?: boolean;
 

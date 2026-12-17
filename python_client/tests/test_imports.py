@@ -146,6 +146,7 @@ def test_heiman_function_specific_clusters():
 
     assert HeimanSmokeCoCluster.id == 0x120BFE91
     assert HeimanSmokeCoCluster.Attributes.SmokeRawValue.FromTagDictOrRawValue(None) == NullValue
+    assert HeimanSmokeCoCluster.Attributes.SmokeRawValue.FromTagDictOrRawValue(b"\x01\xff") == b"\x01\xff"
     assert HeimanSmokeCoCluster.Enums.SmokeParticleTypeEnum.kFoam == 4
 
     assert HeimanVisualIndicatorCluster.id == 0x120BFE92
@@ -155,7 +156,7 @@ def test_heiman_function_specific_clusters():
     assert sound.id == 0x120BFE93
     assert int(sound.Bitmaps.SoundBitmap.kTone911) == 0x40
     start = sound.Commands.StartSiren(sound=sound.Bitmaps.SoundBitmap.kDoorbell, duration=uint(60))
-    assert start.ToTLV() == bytes.fromhex("1524010424023c18")
+    assert start.ToTLV() == bytes.fromhex("1524000424013c18")
 
     settings = HeimanSystemSettingsCluster
     assert settings.id == 0x120BFEFF

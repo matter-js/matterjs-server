@@ -74,8 +74,8 @@ class HeimanSoundCluster(Cluster):
             def descriptor(cls) -> ClusterObjectDescriptor:
                 return ClusterObjectDescriptor(
                     Fields=[
-                        ClusterObjectFieldDescriptor(Label="sound", Tag=1, Type=HeimanSoundCluster.Bitmaps.SoundBitmap),
-                        ClusterObjectFieldDescriptor(Label="duration", Tag=2, Type=uint),
+                        ClusterObjectFieldDescriptor(Label="sound", Tag=0, Type=HeimanSoundCluster.Bitmaps.SoundBitmap),
+                        ClusterObjectFieldDescriptor(Label="duration", Tag=1, Type=uint),
                     ])
 
             sound: HeimanSoundCluster.Bitmaps.SoundBitmap = 0

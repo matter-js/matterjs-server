@@ -90,6 +90,14 @@ describe("Heiman function-specific clusters", () => {
         ]);
     });
 
+    it("declares a range of 0 to 100.00 for both humidity thresholds", () => {
+        for (const name of ["humidityHighThreshold", "humidityLowThreshold"]) {
+            const tlv = attributeTlv(0x120bfe90, name);
+            expect(() => tlv.encode(10000), name).not.to.throw();
+            expect(() => tlv.encode(10001), name).to.throw(/above the maximum/);
+        }
+    });
+
     it("declares a range of -15.00 to 15.00 for both offsets", () => {
         for (const name of ["temperatureOffset", "humidityOffset"]) {
             const tlv = attributeTlv(0x120bfe90, name);
@@ -110,13 +118,15 @@ describe("Heiman function-specific clusters", () => {
             [1, "CO", "O.a+"],
         ]);
         expect(attributes(0x120bfe91)).to.deep.equal([
-            [0x0000, "smokeRawValue", "list[uint8]", true, undefined],
+            [0x0000, "smokeRawValue", "octstr", true, undefined],
             [0x0001, "smokeParticleType", "SmokeParticleTypeEnum", true, undefined],
         ]);
 
         const raw = attributeTlv(0x120bfe91, "smokeRawValue");
-        expect(raw.decode(raw.encode([1, 255]))).to.deep.equal([1, 255]);
+        expect(raw.decode(raw.encode(Bytes.fromHex("01ff")))).to.deep.equal(Bytes.fromHex("01ff"));
         expect(raw.decode(raw.encode(null))).to.equal(null);
+        expect(() => raw.encode(new Uint8Array(512))).not.to.throw();
+        expect(() => raw.encode(new Uint8Array(513))).to.throw(/too long/);
     });
 
     it("models the visual indicator cluster", () => {
@@ -156,9 +166,9 @@ describe("Heiman function-specific clusters", () => {
         ).to.deep.equal(["0401", "0402", "0404", "0408", "0410", "0420", "0440"]);
     });
 
-    it("encodes startSiren with field tags 1 and 2", () => {
+    it("encodes startSiren with field tags 0 and 1", () => {
         const { tlv } = commandSchema("startSiren", 0x120bfe93);
-        expect(Bytes.toHex(tlv.encode({ sound: { doorbell: true }, duration: 60 }))).to.equal("1524010424023c18");
+        expect(Bytes.toHex(tlv.encode({ sound: { doorbell: true }, duration: 60 }))).to.equal("1524000424013c18");
         expect(() => tlv.encode({ sound: { doorbell: true }, duration: 0 })).to.throw(/below the minimum/);
     });
 

@@ -19766,7 +19766,7 @@ export const clusters: Record<number, ClusterDescription> = {
                 "id": 0,
                 "cluster_id": 302775953,
                 "label": "SmokeRawValue",
-                "type": "List[uint8]",
+                "type": "Optional[Nullable[bytes]]",
                 "writable": false
             },
             "1": {
