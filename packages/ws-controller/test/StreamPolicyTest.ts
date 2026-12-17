@@ -19,6 +19,8 @@ import {
     chooseEvictionVictim,
     computeAudioEnvelope,
     computeVideoEnvelope,
+    encodersPinned,
+    requestVideoLimits,
     findDegradedVideoStream,
     findReusableVideoStream,
     planBitRateFloor,
@@ -178,6 +180,78 @@ describe("streamPolicy", () => {
             const area = envelope.maxResolution.width * envelope.maxResolution.height;
             expect(area).to.be.at.most(3600 * 256);
             expect(envelope.maxResolution).to.deep.equal({ width: 1280, height: 720 });
+        });
+
+        describe("a stated max_resolution against the offer's level", () => {
+            const PROFILES_4K = {
+                sensor: { width: 3840, height: 2160 },
+                maxFrameRate: 20,
+                minViewport: { width: 640, height: 360 },
+                rateDistortionPoints: [
+                    { codec: H264, resolution: { width: 640, height: 360 }, minBitRate: 512000 },
+                    { codec: H264, resolution: { width: 1920, height: 1080 }, minBitRate: 1280000 },
+                    { codec: H264, resolution: { width: 3840, height: 2160 }, minBitRate: 5120000 },
+                ],
+                maxNetworkBandwidth: 128000000,
+            };
+
+            it("asks for a stated max_resolution past the offer's level, at the full frame rate", () => {
+                const hints = { maxResolution: { width: 1920, height: 1080 } };
+                const envelope = videoEnvelope({
+                    capabilities: PROFILES_4K,
+                    limits: requestVideoLimits(FIREFOX_LIMITS, hints),
+                    hints,
+                });
+                expect(envelope.maxResolution).to.deep.equal({ width: 1920, height: 1080 });
+                expect(envelope.maxFrameRate).to.equal(20);
+                expect(envelope.minBitRate).to.equal(1280000);
+            });
+        });
+
+        describe("requestVideoLimits", () => {
+            const LIMITS = {
+                codec: H264,
+                maxPixels: 3600 * 256,
+                maxPixelsPerSecond: 108000 * 256,
+                maxFrameRate: 60,
+                maxBitRate: 4,
+            };
+
+            it("keeps the offer's limits without a stated max_resolution, or one within them", () => {
+                expect(requestVideoLimits(LIMITS, undefined)).to.equal(LIMITS);
+                expect(requestVideoLimits(LIMITS, { minResolution: { width: 1920, height: 1080 } })).to.equal(LIMITS);
+                expect(requestVideoLimits(LIMITS, { maxResolution: { width: 1280, height: 720 } })).to.equal(LIMITS);
+            });
+
+            it("raises the frame size to the coded stated size and the pixel rate in proportion", () => {
+                // 1920x1080 codes as 1920x1088; level 3.1 decodes 30 fps at its frame size.
+                expect(requestVideoLimits(LIMITS, { maxResolution: { width: 1920, height: 1080 } })).to.deep.equal({
+                    codec: H264,
+                    maxPixels: 1920 * 1088,
+                    maxPixelsPerSecond: 1920 * 1088 * 30,
+                    maxFrameRate: 60,
+                    maxBitRate: 4,
+                });
+            });
+
+            it("keeps an offer that states a frame size of 0", () => {
+                const zero = { ...LIMITS, maxPixels: 0 };
+                expect(requestVideoLimits(zero, { maxResolution: { width: 1920, height: 1080 } })).to.equal(zero);
+            });
+
+            it("raises the frame size of an offer without a pixel rate limit", () => {
+                const { maxPixelsPerSecond: _, ...frameSizeOnly } = LIMITS;
+                expect(
+                    requestVideoLimits(frameSizeOnly, { maxResolution: { width: 1920, height: 1080 } }),
+                ).to.deep.equal({ ...frameSizeOnly, maxPixels: 1920 * 1088 });
+            });
+
+            it("keeps an offer without a frame size limit", () => {
+                const pixelRateOnly = { codec: H264, maxPixelsPerSecond: 1 };
+                expect(requestVideoLimits(pixelRateOnly, { maxResolution: { width: 1920, height: 1080 } })).to.equal(
+                    pixelRateOnly,
+                );
+            });
         });
 
         describe("the ceiling before the offer's limits", () => {
@@ -936,6 +1010,76 @@ describe("streamPolicy", () => {
         });
     });
 
+    describe("encodersPinned", () => {
+        const video = (videoStreamId: number): AllocatedVideoStream => ({
+            videoStreamId,
+            overlays: NO_OVERLAYS,
+            streamUsage: 3,
+            videoCodec: H265,
+            minResolution: { width: 640, height: 360 },
+            maxResolution: { width: 640, height: 360 },
+            minFrameRate: 30,
+            maxFrameRate: 30,
+            minBitRate: 512000,
+            maxBitRate: 512000,
+            keyFrameInterval: 4000,
+            referenceCount: 1,
+        });
+        const snapshot = (encodedPixels: boolean, hardwareEncoder: boolean): AllocatedSnapshotStream => ({
+            overlays: NO_OVERLAYS,
+            snapshotStreamId: 1,
+            imageCodec: 0,
+            minResolution: { width: 640, height: 360 },
+            maxResolution: { width: 640, height: 360 },
+            quality: 90,
+            referenceCount: 0,
+            frameRate: 1,
+            encodedPixels,
+            hardwareEncoder,
+        });
+        const pinned = (
+            maxConcurrentEncoders: number | undefined,
+            videoStreams: AllocatedVideoStream[],
+            snapshotStreams = new Array<AllocatedSnapshotStream>(),
+            canFree = (): boolean => false,
+        ): boolean =>
+            encodersPinned({
+                maxConcurrentEncoders,
+                videoStreams,
+                snapshotStreams,
+                canFreeVideo: canFree,
+                canFreeSnapshot: canFree,
+            });
+
+        it("is true when streams that cannot be freed fill every encoder", () => {
+            expect(pinned(1, [video(1)])).to.equal(true);
+        });
+
+        it("is false while an encoder is left", () => {
+            expect(pinned(2, [video(1)])).to.equal(false);
+        });
+
+        it("does not count a stream the request can free", () => {
+            expect(pinned(1, [video(1)], [], () => true)).to.equal(false);
+        });
+
+        it("is false when the camera states no encoder count", () => {
+            expect(pinned(undefined, [video(1)])).to.equal(false);
+        });
+
+        it("counts a snapshot stream with encoded pixels and a hardware encoder", () => {
+            expect(pinned(2, [video(1)], [snapshot(true, true)])).to.equal(true);
+        });
+
+        it("does not count a snapshot stream without encoded pixels", () => {
+            expect(pinned(2, [video(1)], [snapshot(false, true)])).to.equal(false);
+        });
+
+        it("does not count a snapshot stream without a hardware encoder", () => {
+            expect(pinned(2, [video(1)], [snapshot(true, false)])).to.equal(false);
+        });
+    });
+
     describe("findReusableVideoStream", () => {
         const LIVE_VIEW_H265 = videoCallerBounds({ codec: H265 }, undefined);
 
@@ -947,6 +1091,7 @@ describe("streamPolicy", () => {
                 allowedFrameRate: envelope.maxFrameRate,
                 limits: {},
                 bitRatePoints: [],
+                frameSizes: [],
                 certificationWindow: undefined,
             };
         }
@@ -957,7 +1102,7 @@ describe("streamPolicy", () => {
             envelope: VideoEnvelope,
             bounds: ReturnType<typeof videoCallerBounds>,
         ): AllocatedVideoStream | undefined {
-            return findReusableVideoStream(streams, planOf(envelope), bounds, () => envelope.maxFrameRate);
+            return findReusableVideoStream(streams, planOf(envelope), bounds, () => envelope);
         }
 
         const REQUEST = {
@@ -971,6 +1116,9 @@ describe("streamPolicy", () => {
             keyFrameInterval: 2000,
             overlays: {},
         };
+
+        /** A first window at `maxFrameRate`, the size the request's own. */
+        const atRate = (maxFrameRate: number): VideoEnvelope => ({ ...REQUEST, maxFrameRate });
 
         function stream(
             overrides: Partial<{
@@ -1028,7 +1176,7 @@ describe("streamPolicy", () => {
                     maxBitRate: 1000000,
                 });
             const reused = (candidate: AllocatedVideoStream) =>
-                findReusableVideoStream([candidate], plan, LIVE_VIEW_H265, () => 30)?.videoStreamId;
+                findReusableVideoStream([candidate], plan, LIVE_VIEW_H265, () => atRate(30))?.videoStreamId;
 
             it("reuses a smaller stream down to the floor of its own frame size", () => {
                 expect(reused(smaller(500000))).to.equal(1);
@@ -1060,7 +1208,8 @@ describe("streamPolicy", () => {
                     hints: undefined,
                 });
                 const reusedBy = (minBitRate: number) =>
-                    findReusableVideoStream([smaller(minBitRate)], hdPlan, LIVE_VIEW_H265, () => 30)?.videoStreamId;
+                    findReusableVideoStream([smaller(minBitRate)], hdPlan, LIVE_VIEW_H265, () => atRate(30))
+                        ?.videoStreamId;
                 expect(reusedBy(1000000)).to.equal(1);
                 expect(reusedBy(900000)).to.equal(undefined);
             });
@@ -1073,8 +1222,10 @@ describe("streamPolicy", () => {
         it("reuses a stream above the default frame rate cap, up to the rate the plan allows", () => {
             const fast = stream({ minFrameRate: 30, maxFrameRate: 120 });
             const plan = (allowedFrameRate: number) => ({ ...planOf(REQUEST, 1), allowedFrameRate });
-            expect(findReusableVideoStream([fast], plan(120), LIVE_VIEW_H265, () => 30)?.videoStreamId).to.equal(1);
-            expect(findReusableVideoStream([fast], plan(60), LIVE_VIEW_H265, () => 30)).to.equal(undefined);
+            expect(
+                findReusableVideoStream([fast], plan(120), LIVE_VIEW_H265, () => atRate(30))?.videoStreamId,
+            ).to.equal(1);
+            expect(findReusableVideoStream([fast], plan(60), LIVE_VIEW_H265, () => atRate(30))).to.equal(undefined);
         });
 
         it("refuses a stream whose floor is below the requested floor", () => {
@@ -1102,6 +1253,33 @@ describe("streamPolicy", () => {
             expect(reusable([internal], REQUEST, LIVE_VIEW_H265)).to.equal(internal);
         });
 
+        describe("a stated max_resolution", () => {
+            const WIDE = { ...REQUEST, minResolution: { width: 640, height: 360 } };
+            const SMALL = stream({
+                minResolution: { width: 640, height: 360 },
+                maxResolution: { width: 640, height: 360 },
+            });
+            const STATED = videoCallerBounds({ codec: H265 }, { maxResolution: { width: 1920, height: 1080 } });
+
+            it("refuses a running stream smaller than the first window an allocate would ask", () => {
+                expect(findReusableVideoStream([SMALL], planOf(WIDE), STATED, () => WIDE)).to.equal(undefined);
+            });
+
+            it("reuses a stream that reaches the first window's size", () => {
+                expect(findReusableVideoStream([stream()], planOf(WIDE), STATED, () => WIDE)?.videoStreamId).to.equal(
+                    1,
+                );
+            });
+
+            it("reuses the smaller stream when the caller states no size", () => {
+                expect(findReusableVideoStream([SMALL], planOf(WIDE), LIVE_VIEW_H265, () => WIDE)).to.equal(SMALL);
+            });
+
+            it("reuses the smaller stream when no window fits the encoder budget", () => {
+                expect(findReusableVideoStream([SMALL], planOf(WIDE), STATED, () => undefined)).to.equal(SMALL);
+            });
+        });
+
         it("prefers a stream of the session's usage among equal candidates", () => {
             const recording = stream({ videoStreamId: 1, streamUsage: RECORDING_USAGE });
             const liveView = stream({ videoStreamId: 2 });
@@ -1109,7 +1287,7 @@ describe("streamPolicy", () => {
                 [recording, liveView],
                 planOf(REQUEST),
                 LIVE_VIEW_H265,
-                () => REQUEST.maxFrameRate,
+                () => REQUEST,
                 LIVE_VIEW,
             );
             expect(found?.videoStreamId).to.equal(2);
@@ -1122,7 +1300,7 @@ describe("streamPolicy", () => {
                 [runningRecording, idleLiveView],
                 planOf(REQUEST),
                 LIVE_VIEW_H265,
-                () => REQUEST.maxFrameRate,
+                () => REQUEST,
                 LIVE_VIEW,
             );
             expect(found?.videoStreamId).to.equal(2);
@@ -1160,8 +1338,9 @@ describe("streamPolicy", () => {
         it("measures the frame rate range from the plan's floor, not from its target rate", () => {
             const target = { ...REQUEST, minFrameRate: 30 };
             expect(
-                findReusableVideoStream([stream({ minFrameRate: 15 })], planOf(target, 1), LIVE_VIEW_H265, () => 30)
-                    ?.videoStreamId,
+                findReusableVideoStream([stream({ minFrameRate: 15 })], planOf(target, 1), LIVE_VIEW_H265, () =>
+                    atRate(30),
+                )?.videoStreamId,
             ).to.equal(1);
         });
 
@@ -1170,9 +1349,11 @@ describe("streamPolicy", () => {
             const target = { ...REQUEST, minFrameRate: 30 };
             const slower = stream({ minFrameRate: 15, maxFrameRate: 15 });
             expect(
-                findReusableVideoStream([slower], planOf(target, 1), LIVE_VIEW_H265, () => 15)?.videoStreamId,
+                findReusableVideoStream([slower], planOf(target, 1), LIVE_VIEW_H265, () => atRate(15))?.videoStreamId,
             ).to.equal(1);
-            expect(findReusableVideoStream([slower], planOf(target, 1), LIVE_VIEW_H265, () => 30)).to.equal(undefined);
+            expect(findReusableVideoStream([slower], planOf(target, 1), LIVE_VIEW_H265, () => atRate(30))).to.equal(
+                undefined,
+            );
         });
 
         it("reuses a slower stream when no window fits the encoder budget", () => {

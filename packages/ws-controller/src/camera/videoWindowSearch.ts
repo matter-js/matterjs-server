@@ -23,21 +23,51 @@ export const NO_RETRY_STEPS: VideoRetrySteps = { bitRate: 0, frameRate: 0, resol
 
 /**
  * Windows asked per request, eviction retries included; bounds how long the endpoint lock is held. A
- * camera refusing everything from a start of at most 8 Mbit/s takes at most 31: 1 + 22 bit rate
- * halvings from 8 Mbit/s to a floor of 1 + 2 frame rate steps + 2 size steps with 2 frame rate steps
- * each. A size step keeps the halvings taken, so all sizes together halve at most as often as the
- * lowest floor needs.
+ * camera refusing everything from a start of at most 8 Mbit/s takes 1 + B + 2 + 3 × (S − 1): B bit rate
+ * halvings (at most 22, from 8 Mbit/s to a floor of 1), 2 frame rate steps, and for each of the S − 1
+ * frame sizes after the first ({@link frameSizeSteps}) a size step and 2 frame rate steps. A size step keeps the halvings
+ * taken, so all sizes together halve at most as often as the lowest floor needs. With trade-off point
+ * sizes between the halvings the cap can cut the smallest sizes.
  */
 export const MAX_VIDEO_ASKS = 32;
 
 type BoundedDimension = Exclude<VideoRetryDimension, "bitRate">;
 type BoundedLimits = Readonly<Record<BoundedDimension, number>>;
 
+/** How often frame rate is halved; frame size steps are {@link frameSizeSteps}. */
+const FRAME_RATE_STEPS = 2;
+
 /**
  * Frame rate and frame size are bounded, so a camera refusing everything fails after a known number
  * of attempts. Bit rate is not ({@link bitRateSteps}).
  */
-const BOUNDED_LIMITS: BoundedLimits = { frameRate: 2, resolution: 2 };
+function boundedLimits(plan: VideoPlan): BoundedLimits {
+    return { frameRate: FRAME_RATE_STEPS, resolution: frameSizeSteps(plan).length - 1 };
+}
+
+/**
+ * The frame sizes a search steps through, largest first: the envelope's ceiling, each side halved twice, and
+ * the trade-off point sizes between the ceiling and the second halving. A tested camera refused every range
+ * whose maximum was not one of its point sizes, so 2560x1440 steps to a 1920x1080 point before 1280x720.
+ */
+function frameSizeSteps(plan: VideoPlan): Resolution[] {
+    const { maxResolution: ceiling, minResolution: floor } = plan.envelope;
+    const once = halveResolution(ceiling, floor);
+    const twice = halveResolution(once, floor);
+    const area = (size: Resolution) => size.width * size.height;
+    const between = plan.frameSizes.filter(
+        size =>
+            size.width <= ceiling.width &&
+            size.height <= ceiling.height &&
+            size.width >= floor.width &&
+            size.height >= floor.height &&
+            area(size) < area(ceiling) &&
+            area(size) > area(twice),
+    );
+    const steps = new Map<string, Resolution>();
+    for (const size of [ceiling, once, twice, ...between]) steps.set(`${size.width}x${size.height}`, size);
+    return [...steps.values()].sort((a, b) => area(b) - area(a));
+}
 
 /**
  * The bit rate halvings that reach the floor of the frame size `resolutionSteps` size steps make: the
@@ -79,14 +109,20 @@ const RETRY_DIMENSIONS: readonly RetryDimension[] = [
     { name: "resolution", unpublishedFloor: false, chargesEncoder: true },
 ];
 
-/** The plan's window with each ceiling lowered as often as `steps` says, never below its floor. */
+/**
+ * The plan's window with each ceiling lowered as often as `steps` says, never below its floor. The frame rate
+ * never exceeds what the offer decodes at the window's frame size, applied after the halvings so a cap does not
+ * halve a rate that still fits: a later size step can code larger than an earlier one when trade-off point
+ * sizes are not multiples of the codec's block size.
+ */
 export function videoRetryWindow(plan: VideoPlan, steps: VideoRetrySteps): VideoEnvelope {
     const { envelope, frameRateFloor } = plan;
     const maxResolution = retryResolution(plan, steps.resolution);
-    let frameRate = steps.frameRateTarget ?? envelope.maxFrameRate;
+    let frameRate = Math.max(frameRateFloor, steps.frameRateTarget ?? envelope.maxFrameRate);
     for (let taken = 0; taken < steps.frameRate; taken++) {
         frameRate = Math.max(frameRateFloor, Math.floor(frameRate / 2));
     }
+    frameRate = Math.max(frameRateFloor, Math.min(frameRate, planFrameRate(plan, maxResolution)));
     const minBitRate = planBitRateFloor(plan, maxResolution);
     let maxBitRate = envelope.maxBitRate;
     for (let taken = 0; taken < steps.bitRate; taken++) {
@@ -96,9 +132,8 @@ export function videoRetryWindow(plan: VideoPlan, steps: VideoRetrySteps): Video
 }
 
 function retryResolution(plan: VideoPlan, steps: number): Resolution {
-    let resolution = plan.envelope.maxResolution;
-    for (let taken = 0; taken < steps; taken++) resolution = halveResolution(resolution, plan.envelope.minResolution);
-    return resolution;
+    const sizes = frameSizeSteps(plan);
+    return sizes[Math.min(steps, sizes.length - 1)];
 }
 
 /**
@@ -193,7 +228,7 @@ export class VideoWindowSearch {
     #asked = NO_RETRY_STEPS;
     #wanted = NO_RETRY_STEPS;
     #budgetBefore: VideoRetrySteps | undefined;
-    #limits = BOUNDED_LIMITS;
+    #limits: BoundedLimits;
     #lastStep: Step | undefined;
     #refused = new Array<{ readonly window: VideoEnvelope; readonly refusal: VideoRefusal }>();
     #bestServable: VideoRetrySteps | undefined;
@@ -211,6 +246,7 @@ export class VideoWindowSearch {
         this.#plan = plan;
         this.#fits = fits;
         this.#askLimit = askLimit;
+        this.#limits = boundedLimits(plan);
         this.#askedWindow = plan.envelope;
         this.#move = this.#settle(this.#propose(NO_RETRY_STEPS, undefined));
     }
@@ -432,6 +468,6 @@ function sameSteps(a: VideoRetrySteps, b: VideoRetrySteps): boolean {
  * budget said would not fit.
  */
 export function firstVideoWindow(plan: VideoPlan, fits: (window: VideoEnvelope) => boolean): VideoEnvelope | undefined {
-    const fitted = fitToBudget(plan, NO_RETRY_STEPS, BOUNDED_LIMITS, fits);
+    const fitted = fitToBudget(plan, NO_RETRY_STEPS, boundedLimits(plan), fits);
     return fitted.fits ? videoRetryWindow(plan, fitted.steps) : undefined;
 }

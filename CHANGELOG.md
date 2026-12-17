@@ -20,11 +20,16 @@ This page shows a detailed overview of the changes between versions without the 
 - Enhancement: (@lboue) Dashboard: The Electrical Grid Conditions cluster has its own panel showing whether local generation is available, and the current and forecast carbon intensity and level of the grid and of the premises
 - Enhancement: Dashboard: Every node page has an "Export node" button. It saves the node as a file that the "Import node" button on the server page loads as a test node, like a Home Assistant diagnostics download
 - Enhancement: (@lboue) Adds Apple's manufacturer attributes of the Thermostat cluster, which back the Adaptive Temperature feature of Apple Home, to the custom cluster definitions
+- Enhancement: A camera stream for a browser can be larger than the browser's stated decoding level allows (H.264 level 3.1, at most 1280x720): a larger `max_resolution` raises that limit, at the frame rate the level allows
+- Enhancement: Dashboard: the camera resolution picker also lists the sizes the camera states for its streams
+- Enhancement: When a camera refuses a video size, the server also tries the stream sizes the camera states between the halved sizes, so a 1440p request on a camera that states 1080p and 360p gets 1080p
 - Enhancement: Adds the five custom clusters that Heiman published: temperature and humidity (offsets, dew point, heat index, thresholds), smoke and CO (particle type), indicator lights, sound (volume, siren, mute) and system settings (Do Not Disturb, diagnostics, child device joining)
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
 - Fix: Nodes that an older server version stored as disabled are enabled on every start. Before, the server did this only once, so a node that was missed then was never connected and stayed unavailable
 - Fix: A group command with the name of a response command, such as `addGroupResponse`, is refused as an invalid argument instead of failing with an unknown error
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused
+- Fix: When every camera encoder is held by streams the server cannot free, a camera stream start asks the camera once and then uses an existing stream or fails with no capacity, instead of sending up to 32 requests that can narrow another controller's stream
+- Fix: `camera_provide_ice_candidates` with many candidates for an open camera session sends them to the camera in several messages that each fit, as it already did for a session that is still starting
 - Fix: Dashboard: the camera live view now uses the connection candidates a camera sends before its answer
 - Fix: A camera stream for a browser stays within the decoding level the browser states, such as H.264 level 3.1, also when the frame size is not a multiple of 16 pixels (8 for H.265), as with a 4:3 image sensor
 - Fix: Dashboard: the Node Label field no longer jumps back to the stored label while you type it, and the panel stays visible (read only) while the node is offline
