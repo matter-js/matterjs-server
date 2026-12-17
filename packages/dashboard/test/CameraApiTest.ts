@@ -84,6 +84,29 @@ describe("camera API helpers", () => {
             ]);
         });
 
+        it("adds the camera's trade-off point sizes to the common sizes", () => {
+            const caps = capabilities({
+                video: {
+                    sensor: { width: 3840, height: 2160 },
+                    min_viewport: { width: 640, height: 360 },
+                    rate_distortion_points: [
+                        { codec: "H264", resolution: { width: 2688, height: 1512 }, min_bit_rate: 2000000 },
+                        { codec: "H264", resolution: { width: 1920, height: 1080 }, min_bit_rate: 1280000 },
+                    ],
+                    codecs: ["H264"],
+                },
+            });
+            expect(videoResolutionOptions(caps)).to.deep.equal([
+                { width: 3840, height: 2160 },
+                { width: 2688, height: 1512 },
+                { width: 2560, height: 1440 },
+                { width: 1920, height: 1080 },
+                { width: 1280, height: 720 },
+                { width: 640, height: 480 },
+                { width: 640, height: 360 },
+            ]);
+        });
+
         it("starts at the smallest common size when the camera states no minimum viewport", () => {
             const caps = capabilities({
                 video: { sensor: { width: 1280, height: 720 }, rate_distortion_points: [], codecs: ["H264"] },

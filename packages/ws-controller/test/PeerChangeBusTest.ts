@@ -419,22 +419,21 @@ describe("repairRestoredPeers", () => {
         return commissioned;
     }
 
-    it("re-enables a peer stored disabled and unsubscribed by an earlier version", async () => {
-        await peer().set({ network: { autoSubscribe: false, isDisabled: true } });
+    it("re-enables a peer stored disabled by an earlier version", async () => {
+        await peer().set({ network: { isDisabled: true } });
 
         expect(await repairRestoredPeers(controller, "scope", marker)).equals(1);
 
-        expect(peer().stateOf(NetworkClient).autoSubscribe).equals(true);
         expect(peer().stateOf(NetworkClient).isDisabled).equals(false);
         expect(marker.markedFor).deep.equals(["scope"]);
     });
 
-    it("subscribes a peer that was stored enabled but unsubscribed", async () => {
+    it("does not count or change a peer that only has auto subscription off", async () => {
         await peer().set({ network: { autoSubscribe: false } });
 
-        expect(await repairRestoredPeers(controller, "scope", marker)).equals(1);
+        expect(await repairRestoredPeers(controller, "scope", marker)).equals(0);
 
-        expect(peer().stateOf(NetworkClient).autoSubscribe).equals(true);
+        expect(peer().stateOf(NetworkClient).autoSubscribe).equals(false);
     });
 
     it("clears subscription parameters pinned by an earlier version", async () => {
@@ -450,39 +449,36 @@ describe("repairRestoredPeers", () => {
         expect(marker.markedFor).deep.equals(["scope"]);
     });
 
-    it("remembers every scope it repaired, so switching back does not repeat one", async () => {
-        await peer().set({ network: { autoSubscribe: false, isDisabled: true } });
-
-        expect(await repairRestoredPeers(controller, "scope-a", marker)).equals(1);
-        await repairRestoredPeers(controller, "scope-b", marker);
-
-        // Back to the first scope: a single-slot marker would have forgotten it and repaired again,
-        // overwriting whatever the peer was set to since.
-        await peer().set({ network: { isDisabled: true } });
-        expect(await repairRestoredPeers(controller, "scope-a", marker)).equals(0);
-        expect(peer().stateOf(NetworkClient).isDisabled).equals(true);
-    });
-
     it("leaves a peer that is not commissioned alone", async () => {
         const uncommissioned = await controller.peers.forDescriptor({
             addresses: [{ type: "udp", ip: "10.10.10.99", port: 5540 }],
         });
-        await uncommissioned.set({ network: { autoSubscribe: false } });
+        await uncommissioned.set({ network: { isDisabled: true } });
 
         expect(await repairRestoredPeers(controller, "scope", marker)).equals(0);
 
-        expect(uncommissioned.stateOf(NetworkClient).autoSubscribe).equals(false);
+        expect(uncommissioned.stateOf(NetworkClient).isDisabled).equals(true);
     });
 
-    it("does not run again for a scope it already repaired", async () => {
-        await peer().set({ network: { autoSubscribe: false, isDisabled: true } });
-        marker.repaired.push("scope");
+    it("does not mark the scope when a peer could not be repaired", async () => {
+        await peer().set({ network: { isDisabled: true } });
+        peer().set = async () => {
+            throw new Error("storage is gone");
+        };
 
         expect(await repairRestoredPeers(controller, "scope", marker)).equals(0);
 
-        expect(peer().stateOf(NetworkClient).autoSubscribe).equals(false);
-        expect(peer().stateOf(NetworkClient).isDisabled).equals(true);
         expect(marker.markedFor).deep.equals([]);
+    });
+
+    it("repairs a peer stored disabled in a scope already marked, without marking it twice", async () => {
+        await repairRestoredPeers(controller, "scope", marker);
+        await peer().set({ network: { isDisabled: true } });
+
+        expect(await repairRestoredPeers(controller, "scope", marker)).equals(1);
+
+        expect(peer().stateOf(NetworkClient).isDisabled).equals(false);
+        expect(marker.markedFor).deep.equals(["scope"]);
     });
 });
 

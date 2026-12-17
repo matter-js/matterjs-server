@@ -52,15 +52,17 @@ const COMMON_VIDEO_SIZES: CameraResolution[] = [
 ];
 
 /**
- * Common sizes from the camera's minimum viewport up to its sensor, each sent as `max_resolution`.
- * Nothing without a reported sensor size: the list would be a guess.
+ * The camera's trade-off point sizes, which are sizes it states it encodes, and common sizes, from the camera's
+ * minimum viewport up to its sensor. Each is sent as `max_resolution`. Nothing without a reported sensor size:
+ * the list would be a guess.
  */
 export function videoResolutionOptions(caps: CameraCapabilitiesResult | null): CameraResolution[] {
     if (caps === null || caps.video.sensor === undefined) return [];
     const sensor = caps.video.sensor;
     const floor = caps.video.min_viewport ?? { width: 0, height: 0 };
+    const pointSizes = caps.video.rate_distortion_points.map(point => point.resolution);
     return distinctResolutions(
-        COMMON_VIDEO_SIZES.filter(
+        [...pointSizes, ...COMMON_VIDEO_SIZES].filter(
             ({ width, height }) =>
                 width >= floor.width && height >= floor.height && width <= sensor.width && height <= sensor.height,
         ),

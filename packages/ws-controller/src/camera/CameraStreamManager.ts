@@ -74,11 +74,14 @@ import {
     computeVideoEnvelope,
     findDegradedVideoStream,
     encodedPixelRate,
+    encodersPinned,
     findReusableVideoStream,
+    isDeallocatableVideoStream,
     freeEncodedPixelRate,
     satisfiesAudioCallerBounds,
     satisfiesVideoCallerBounds,
     statedHints,
+    requestVideoLimits,
     trackRequest,
     usageRank,
     videoCallerBounds,
@@ -1157,9 +1160,16 @@ export class CameraStreamManager {
             maxNetworkBandwidth: state.maxNetworkBandwidth,
         };
 
+        const limits = requestVideoLimits(args.limits, args.hints);
+        const statedMaxResolution = args.hints?.maxResolution;
+        if (limits !== args.limits && statedMaxResolution !== undefined) {
+            logger.info(
+                `Node ${nodeId} endpoint ${endpointId}: max_resolution ${statedMaxResolution.width}x${statedMaxResolution.height} raises the offer's ${videoCodecName(codec)} decode limits (${decodeLimitsText(args.limits)}) to ${decodeLimitsText(limits)}`,
+            );
+        }
         const selection = computeVideoEnvelope({
             capabilities,
-            limits: args.limits,
+            limits,
             hints: args.hints,
             overlays: overlaySelection.overlays,
         });
@@ -1174,7 +1184,7 @@ export class CameraStreamManager {
         }
         if (selection.beforeOffer !== undefined) {
             logger.info(
-                `Node ${nodeId} endpoint ${endpointId}: the offer's ${videoCodecName(codec)} decode limits (${decodeLimitsText(args.limits)}) lower the video ceiling from ${videoCeilingText(selection.beforeOffer)} to ${videoCeilingText(selection.plan.envelope)}`,
+                `Node ${nodeId} endpoint ${endpointId}: the offer's ${videoCodecName(codec)} decode limits (${decodeLimitsText(limits)}) lower the video ceiling from ${videoCeilingText(selection.beforeOffer)} to ${videoCeilingText(selection.plan.envelope)}`,
             );
         }
         // Ladder-local copies; freeing updates these, never `state`. Unreported snapshot streams count
@@ -1187,7 +1197,7 @@ export class CameraStreamManager {
         // Never freed or listed as occupying: only the device can state their reference counts.
         const unreported = this.unreportedVideoStreams(nodeId, endpointId, liveStreams);
 
-        const bounds = videoCallerBounds(args.limits, args.hints);
+        const bounds = videoCallerBounds(limits, args.hints);
         // Unreported allocations count, so the free budget is not overstated.
         const fitsBudget =
             (without?: AllocatedVideoStream) =>
@@ -1203,7 +1213,7 @@ export class CameraStreamManager {
             [...liveStreams, ...unreported],
             selection.plan,
             bounds,
-            candidate => firstVideoWindow(selection.plan, fitsBudget(candidate))?.maxFrameRate,
+            candidate => firstVideoWindow(selection.plan, fitsBudget(candidate)),
             streamUsage,
         );
         if (reused !== undefined) {
@@ -1214,8 +1224,6 @@ export class CameraStreamManager {
             };
         }
 
-        const search = new VideoWindowSearch(selection.plan, fitsBudget());
-
         // Another controller's stream the degraded rung could hand out is never evicted for the same request.
         // Each candidate is tried once, freed or not, so the candidate lists strictly shrink.
         let videoCandidates = liveStreams.filter(
@@ -1224,6 +1232,24 @@ export class CameraStreamManager {
                 !satisfiesVideoCallerBounds(stream, bounds),
         );
         let snapshotCandidates = liveSnapshotStreams;
+
+        const pinned = encodersPinned({
+            maxConcurrentEncoders: state.maxConcurrentEncoders,
+            videoStreams: [...liveStreams, ...unreported],
+            snapshotStreams: liveSnapshotStreams,
+            canFreeVideo: stream =>
+                allowEviction && videoCandidates.includes(stream) && isDeallocatableVideoStream(stream),
+            canFreeSnapshot: stream => allowEviction && stream.referenceCount === 0,
+        });
+        if (pinned) {
+            logger.info(
+                `Node ${nodeId} endpoint ${endpointId}: streams this request cannot free hold all ${state.maxConcurrentEncoders} encoders; asking once for the first window, which the camera can only answer with a stream it has`,
+            );
+        }
+        // The one ask is the first window, not the certification window the last ask would be.
+        const search = pinned
+            ? new VideoWindowSearch({ ...selection.plan, certificationWindow: undefined }, fitsBudget(), 1)
+            : new VideoWindowSearch(selection.plan, fitsBudget());
 
         let lastStatus: number | undefined;
         let answeredOutsideBounds: number | undefined;
@@ -1367,8 +1393,7 @@ export class CameraStreamManager {
                     break;
                 }
                 const withinEnvelope =
-                    findReusableVideoStream([current], selection.plan, bounds, () => envelope.maxFrameRate) !==
-                    undefined;
+                    findReusableVideoStream([current], selection.plan, bounds, () => envelope) !== undefined;
                 return reporting({
                     streamId,
                     envelope: envelopeOfVideoStream(current),
@@ -1423,7 +1448,7 @@ export class CameraStreamManager {
             });
         }
 
-        if (answeredOutsideBounds !== undefined || search.outcome === "unservable") {
+        if (answeredOutsideBounds !== undefined || (!pinned && search.outcome === "unservable")) {
             throw ServerError.cameraStreamIncompatible({
                 reason: "bounds",
                 track: "video",

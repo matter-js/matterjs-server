@@ -302,6 +302,13 @@ describe("VideoStreamAllocate against a camera with fixed stream profiles", () =
         it("follows the caller's max_frame_rate above the default, up to the offer's decode ceiling", async () => {
             expect(await firstRate({ maxResolution: VGA, maxFrameRate: 120 })).to.deep.equal([90, 90]);
         });
+
+        it("keeps the offer's frame rate at a stated max_resolution above the offer's frame size", async () => {
+            // H.264 level 3.1 decodes 30 fps at its 1280x720 frame size, so 1920x1080 also gets 30.
+            expect(await firstRate({ maxResolution: { width: 1920, height: 1080 }, maxFrameRate: 120 })).to.deep.equal([
+                30, 30,
+            ]);
+        });
     });
 
     it("finds a window without an offer, starting at the default bit rate, not the network bandwidth", async () => {
@@ -375,6 +382,47 @@ describe("VideoStreamAllocate against a camera with fixed stream profiles", () =
         );
         expect(result).to.deep.include({ streamId: 7 });
         expect(allocates(invokes).at(-1)?.fields).to.deep.include({ minBitRate: 10000, maxBitRate: 10000 });
+    });
+
+    it("steps the frame size to a trade-off point size before halving it", async () => {
+        // A tested camera refused every window whose maximum was not one of its point sizes.
+        const pointSizes = [
+            { width: 640, height: 360 },
+            { width: 1920, height: 1080 },
+            { width: 3840, height: 2160 },
+        ];
+        const state: CameraState = {
+            ...FIXED_PROFILE_STATE,
+            videoSensorParams: {
+                sensorWidth: 3840,
+                sensorHeight: 2160,
+                maxFps: 20,
+                maxHdrFps: undefined,
+                hdrCapable: false,
+            },
+            minViewportResolution: { width: 640, height: 360 },
+            rateDistortionTradeOffPoints: pointSizes.map((resolution, index) => ({
+                codec: H264,
+                resolution,
+                minBitRate: [512000, 1280000, 5120000][index],
+            })),
+        };
+        const { invokes, result } = await resolveOn(
+            state,
+            async invoke => {
+                if (invoke.command !== "videoStreamAllocate") return undefined;
+                const max = resolutionField(invoke, "maxResolution");
+                if (!pointSizes.some(size => size.width === max.width && size.height === max.height)) {
+                    throw StatusResponseError.create(Status.DynamicConstraintError);
+                }
+                return { videoStreamId: 2 };
+            },
+            { maxResolution: { width: 2560, height: 1440 } },
+            { codec: H264 },
+        );
+        expect(result).to.deep.include({ streamId: 2 });
+        const asked = allocates(invokes).map(invoke => resolutionField(invoke, "maxResolution"));
+        expect(asked.at(-1)).to.deep.equal({ width: 1920, height: 1080 });
     });
 
     it("skips the certification window when the caller's bounds exclude it", async () => {
@@ -558,7 +606,7 @@ describe("VideoStreamAllocate against a camera with fixed stream profiles", () =
     });
 
     it("never turns a capacity refusal into an incompatibility when nothing can be taken", async () => {
-        const state = { ...FIXED_PROFILE_STATE, allocatedVideoStreams: [recordingStream(1)] };
+        const state = { ...FIXED_PROFILE_STATE, maxConcurrentEncoders: 2, allocatedVideoStreams: [recordingStream(1)] };
         const { invokes, result } = await resolveOn(state, fixedProfileCamera([3]));
         expect(result).to.have.property("code", ServerErrorCode.CameraResourceExhausted);
         const frameRates = allocates(invokes).map(invoke => numberField(invoke, "maxFrameRate"));
@@ -605,7 +653,7 @@ describe("VideoStreamAllocate against a camera with fixed stream profiles", () =
             .resolveVideoStream({ nodeId: NODE, endpointId: ENDPOINT, streamUsage: LIVE_VIEW, limits: { codec: 1 } })
             .catch(error => error);
         expect(refused).to.have.property("code", ServerErrorCode.CameraStreamIncompatible);
-        // Four bit rate steps and two frame rate steps at each of the three sizes.
-        expect(allocates(invokes)).to.have.length(13);
+        // The sensor size, the 1920x1080 trade-off point and the two halvings.
+        expect(allocates(invokes)).to.have.length(16);
     });
 });

@@ -360,7 +360,7 @@ const stream = await client.sendCommand("camera_start_stream", 14, {
 });
 ```
 
-This gets the best video stream the camera can serve, within what the offer can decode and within the camera's free encoder capacity. A stream already on the camera is reused when it fits. A browser's offer (H.264 level 3.1) gets at most 1280x720. Audio is added when the camera can serve it; otherwise `audio` is `null` and the session still opens. When the camera is full, the server may deallocate a stream nothing references, possibly another controller's (see `allow_eviction` below). Without `sdp` the server sends `SolicitOffer` and the camera writes the offer.
+This gets the best video stream the camera can serve, within what the offer can decode and within the camera's free encoder capacity. A stream already on the camera is reused when it fits. A browser's offer (H.264 level 3.1) gets at most 1280x720, unless `video.max_resolution` states a larger size. Audio is added when the camera can serve it; otherwise `audio` is `null` and the session still opens. When the camera is full, the server may deallocate a stream nothing references, possibly another controller's (see `allow_eviction` below). Without `sdp` the server sends `SolicitOffer` and the camera writes the offer.
 
 **More control.** The optional arguments:
 

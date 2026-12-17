@@ -234,20 +234,26 @@ interface CandidatePart {
 
 /** The candidates of `commands` in order, cut into sends that each fit `ICE_CANDIDATES_BYTE_BUDGET`. */
 function sendsFor(commands: ReadonlyArray<QueuedCandidates>): Array<Array<CandidatePart>> {
-    const sends = new Array<Array<CandidatePart>>();
-    let current = new Array<CandidatePart>();
+    return iceCandidateSends(
+        commands.flatMap(command => command.candidates.map(candidate => ({ command, candidate }))),
+        part => part.candidate,
+    );
+}
+
+/** `items` in order, cut into sends whose candidates each fit `ICE_CANDIDATES_BYTE_BUDGET`. */
+export function iceCandidateSends<T>(items: ReadonlyArray<T>, candidateOf: (item: T) => unknown): Array<Array<T>> {
+    const sends = new Array<Array<T>>();
+    let current = new Array<T>();
     let currentBytes = 0;
-    for (const command of commands) {
-        for (const candidate of command.candidates) {
-            const bytes = candidateBytes(candidate);
-            if (current.length > 0 && currentBytes + bytes > ICE_CANDIDATES_BYTE_BUDGET) {
-                sends.push(current);
-                current = new Array<CandidatePart>();
-                currentBytes = 0;
-            }
-            current.push({ command, candidate });
-            currentBytes += bytes;
+    for (const item of items) {
+        const bytes = candidateBytes(candidateOf(item));
+        if (current.length > 0 && currentBytes + bytes > ICE_CANDIDATES_BYTE_BUDGET) {
+            sends.push(current);
+            current = new Array<T>();
+            currentBytes = 0;
         }
+        current.push(item);
+        currentBytes += bytes;
     }
     if (current.length > 0) sends.push(current);
     return sends;
