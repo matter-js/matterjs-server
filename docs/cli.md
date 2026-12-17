@@ -153,6 +153,18 @@ A useful example is specifying a self-hosted node of the Matter CSA Device Certi
 MATTER_DCL_PRODUCTIONURL=https://on-ledger.dcl.my-company.example
 ```
 
+Development certificates from the `project-chip/connectedhomeip` GitHub repository are not downloaded by default,
+because the bundled DCL seed already contains them. Each download uses up part of GitHub's API limit of 60 requests
+per hour, which all devices on the network share. To download them at startup and in the daily update anyway, for
+example for a development certificate added after the bundled DCL data was built, set:
+
+```bash
+MATTER_DCL_FETCHGITHUBCERTIFICATES=true
+```
+
+With `--disable-dcl-seed` they are downloaded by default, because GitHub is then their only source. With
+`--dcl-offline` or `MATTER_DCL_FETCHTESTCERTIFICATES=false` they are never downloaded.
+
 For the full list of supported variables refer to the
 [matter.js `NodeJsEnvironment` source](https://github.com/project-chip/matter.js/blob/main/packages/nodejs/src/environment/NodeJsEnvironment.ts)
 and the
