@@ -4,19 +4,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { attribute, bool, cluster, enum8, nullable, uint8, uint32, writable } from "@matter/main/model";
+import { attribute, bool, cluster, nullable, percent, uint8, uint32, writable } from "@matter/main/model";
+import { constraint, enumeration } from "../model-helpers.js";
 
 // Vendor clusters of the Zimi Smarter Switch (SMSW1/2/4/6) and Smarter Power Point (SMPP), vendor 0x1522 / 5410.
-// Names and types follow the device firmware's cluster definitions; verified on an SMSW6 with firmware 1.0.1+93.
+// Names and types follow the device firmware's cluster definitions.
 // Left out on purpose: statusIdleOff (0x0000) has no effect in current firmware; operatingHours (0x0005),
 // commissionedHours (0x0006) and brightness (0x0011) are read-only diagnostics.
 
-/** {@link ZimiSenoaCluster.ledMode} values. */
-const enum ZimiLedMode {
-    /** Follows the room light, between minBrightness and maxBrightness. */
-    Ambient = 0,
-    Fixed = 1,
-}
+/** Ambient follows the room light, between minBrightness and maxBrightness. */
+const LedModeEnum = enumeration("LedModeEnum", "enum8", {
+    Ambient: 0,
+    Fixed: 1,
+});
 
 /**
  * Device-wide button and keypad settings, on the root endpoint.
@@ -27,20 +27,18 @@ export class ZimiSenoaCluster {
     @attribute(0x0001, bool, writable)
     proxEnable?: boolean;
 
-    /** Percent. */
-    @attribute(0x0002, uint8, writable)
+    @attribute(0x0002, percent, writable)
     proxIdleBrightness?: number;
 
-    /** See {@link ZimiLedMode}. */
-    @attribute(0x0010, enum8, writable)
-    ledMode?: ZimiLedMode;
+    @attribute(0x0010, LedModeEnum, writable)
+    ledMode?: number;
 
-    /** Button brightness in a dark room, percent. */
-    @attribute(0x0012, uint8, writable)
+    /** Button brightness in a dark room. */
+    @attribute(0x0012, percent, writable)
     minBrightness?: number;
 
-    /** Button brightness in a bright room, percent. */
-    @attribute(0x0013, uint8, writable)
+    /** Button brightness in a bright room. */
+    @attribute(0x0013, percent, writable)
     maxBrightness?: number;
 
     /** Index into the device's color palette. */
@@ -73,7 +71,8 @@ export class ZimiSwitchCluster {
     @attribute(0x0011, bool, writable)
     autoOffEnable?: boolean;
 
-    /** Seconds after the output was switched on, 1 to 86400. */
+    /** Seconds after the output was switched on. */
+    @constraint("1 to 86400")
     @attribute(0x0012, uint32, writable)
     autoOffTimeSecond?: number;
 

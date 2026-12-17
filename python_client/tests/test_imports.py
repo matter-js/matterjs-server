@@ -94,6 +94,7 @@ def test_custom_cluster_imports():
     assert hasattr(IkeaValveCalibrationCluster.Attributes, "LastCalibrationError")
     assert hasattr(IkeaValveCalibrationCluster.Commands, "TriggerCalibration")
     assert hasattr(ZimiSenoaCluster.Attributes, "LEDMode")
+    assert ZimiSenoaCluster.Enums.LEDModeEnum.kFixed == 1
     assert hasattr(ZimiSenoaCluster.Attributes, "OnColor")
     assert hasattr(ZimiSwitchCluster.Attributes, "PowerLockEnable")
     assert hasattr(ZimiSwitchCluster.Attributes, "AutoOffTimeSecond")

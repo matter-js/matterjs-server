@@ -24,7 +24,7 @@ class ZimiSenoaCluster(Cluster):
             Fields=[
                 ClusterObjectFieldDescriptor(Label="proxEnable", Tag=0x00000001, Type=typing.Optional[bool]),
                 ClusterObjectFieldDescriptor(Label="proxIdleBrightness", Tag=0x00000002, Type=typing.Optional[uint]),
-                ClusterObjectFieldDescriptor(Label="ledMode", Tag=0x00000010, Type=typing.Optional[uint]),
+                ClusterObjectFieldDescriptor(Label="ledMode", Tag=0x00000010, Type=typing.Optional[ZimiSenoaCluster.Enums.LEDModeEnum]),
                 ClusterObjectFieldDescriptor(Label="minBrightness", Tag=0x00000012, Type=typing.Optional[uint]),
                 ClusterObjectFieldDescriptor(Label="maxBrightness", Tag=0x00000013, Type=typing.Optional[uint]),
                 ClusterObjectFieldDescriptor(Label="onColor", Tag=0x00000020, Type=typing.Optional[uint]),
@@ -40,7 +40,7 @@ class ZimiSenoaCluster(Cluster):
 
     proxEnable: typing.Optional[bool] = None
     proxIdleBrightness: typing.Optional[uint] = None
-    ledMode: typing.Optional[uint] = None
+    ledMode: typing.Optional[ZimiSenoaCluster.Enums.LEDModeEnum] = None
     minBrightness: typing.Optional[uint] = None
     maxBrightness: typing.Optional[uint] = None
     onColor: typing.Optional[uint] = None
@@ -52,6 +52,16 @@ class ZimiSenoaCluster(Cluster):
     attributeList: typing.List[uint] = field(default_factory=lambda: [])
     featureMap: uint = 0
     clusterRevision: uint = 0
+
+    class Enums:
+        class LEDModeEnum(MatterIntEnum):
+            kAmbient = 0x00
+            kFixed = 0x01
+            # All received enum values that are not listed above will be mapped
+            # to kUnknownEnumValue. This is a helper enum value that should only
+            # be used by code to process how it handles receiving an unknown
+            # enum value. This specific value should never be transmitted.
+            kUnknownEnumValue = 2
 
     class Attributes:
         @dataclass
@@ -98,9 +108,9 @@ class ZimiSenoaCluster(Cluster):
 
             @ChipUtility.classproperty
             def attribute_type(cls) -> ClusterObjectFieldDescriptor:
-                return ClusterObjectFieldDescriptor(Type=typing.Optional[uint])
+                return ClusterObjectFieldDescriptor(Type=typing.Optional[ZimiSenoaCluster.Enums.LEDModeEnum])
 
-            value: typing.Optional[uint] = None
+            value: typing.Optional[ZimiSenoaCluster.Enums.LEDModeEnum] = None
 
         @dataclass
         class MinBrightness(ClusterAttributeDescriptor):

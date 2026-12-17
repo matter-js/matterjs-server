@@ -20927,7 +20927,7 @@ export const clusters: Record<number, ClusterDescription> = {
                 "id": 16,
                 "cluster_id": 354614272,
                 "label": "LedMode",
-                "type": "Optional[uint8]",
+                "type": "Optional[enum8]",
                 "writable": true
             },
             "18": {
