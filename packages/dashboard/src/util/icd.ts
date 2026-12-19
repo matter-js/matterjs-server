@@ -150,10 +150,15 @@ export interface IcdBadge {
 
 /**
  * Tri-state "ICD" badge for LIT-capable nodes. Returns undefined for nodes that aren't LIT-capable,
- * since neither SIT-only nor unsupported nodes get a badge.
+ * since neither SIT-only nor unsupported nodes get a badge, and for a disabled node, whose ICD state the
+ * server does not follow.
  */
-export function icdBadge(attributes: Record<string, unknown>, available: boolean): IcdBadge | undefined {
-    if (!isLongIdleTimeCapable(attributes)) return undefined;
+export function icdBadge(
+    attributes: Record<string, unknown>,
+    available: boolean,
+    disabled = false,
+): IcdBadge | undefined {
+    if (disabled || !isLongIdleTimeCapable(attributes)) return undefined;
     const info = icdInfo(attributes);
 
     if (info.operatingMode === "SIT") {

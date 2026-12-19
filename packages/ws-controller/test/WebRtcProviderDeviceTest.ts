@@ -31,6 +31,7 @@ import { ControllerNode, createControllerNode } from "../src/controller/Controll
 import { usesTlsIceServer } from "../src/controller/iceServerClock.js";
 import { MatterController } from "../src/controller/MatterController.js";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";
+import { ServerError } from "../src/types/WebSocketMessageTypes.js";
 
 const NODE_ID = NodeId(42n);
 const CAMERA_ENDPOINT = EndpointNumber(1);
@@ -257,6 +258,113 @@ describe("WebRTC provider sessions against a simulated camera", () => {
         await settle();
 
         expect(deviceLog).to.deep.equal(["endSession:3"]);
+    });
+
+    describe("disabling the node", () => {
+        function endSession(handler: ControllerCommandHandler, webRtcSessionId: number) {
+            return handler.handleInvoke({
+                nodeId: NODE_ID,
+                endpointId: CAMERA_ENDPOINT,
+                clusterId: WebRtcTransportProvider.id,
+                commandName: "endSession",
+                data: { webRtcSessionId, reason: 2 },
+            });
+        }
+
+        it("refuses a new session but lets one end while the sessions are being ended", async () => {
+            const { handler } = await startHandler();
+            let refusal: unknown;
+
+            await MockTime.resolve(
+                handler.setNodeEnabled(NODE_ID, false, async () => {
+                    refusal = await handler.invokeWebRtcProviderCommand(newOffer()).catch(error => error);
+                    await endSession(handler, 3);
+                }),
+                { macrotasks: true },
+            );
+
+            expect(refusal).instanceOf(ServerError);
+            expect(String(refusal)).contains("being disabled");
+            expect(deviceLog).to.deep.equal(["endSession:3"]);
+        });
+
+        it("waits for an offer already sent before it lists the sessions", async () => {
+            const { handler } = await startHandler();
+            const offered = handler.invokeWebRtcProviderCommand(newOffer());
+            let sessions: unknown;
+
+            await MockTime.resolve(
+                handler.setNodeEnabled(NODE_ID, false, async () => {
+                    await handler.webRtcOffersSettled(NODE_ID);
+                    sessions = handler.webRtcSessionsWith(NODE_ID);
+                }),
+                { macrotasks: true },
+            );
+            await offered;
+
+            expect(sessions).to.deep.equal([{ endpointId: CAMERA_ENDPOINT, webRtcSessionId: 11 }]);
+        });
+
+        it("does not end sessions again for a node that is disabled already", async () => {
+            const { handler } = await startHandler();
+            let calls = 0;
+            const endSessions = async () => {
+                calls++;
+            };
+
+            await MockTime.resolve(handler.setNodeEnabled(NODE_ID, false, endSessions), { macrotasks: true });
+            await MockTime.resolve(handler.setNodeEnabled(NODE_ID, false, endSessions), { macrotasks: true });
+
+            expect(calls).to.equal(1);
+        });
+
+        it("refuses also the end of a session once the sessions were ended", async () => {
+            const { handler } = await startHandler();
+            const node = handler.getNode(NODE_ID);
+            const disable = node.disable.bind(node);
+            let refusal: unknown;
+            node.disable = async () => {
+                refusal = await endSession(handler, 3).catch(error => error);
+                await disable();
+            };
+
+            await MockTime.resolve(handler.setNodeEnabled(NODE_ID, false), { macrotasks: true });
+
+            expect(refusal).instanceOf(ServerError);
+            expect(deviceLog).to.deep.equal([]);
+        });
+
+        it("accepts requests again when disabling fails", async () => {
+            const { handler } = await startHandler();
+
+            await expect(
+                MockTime.resolve(
+                    handler.setNodeEnabled(NODE_ID, false, async () => {
+                        throw new Error("cleanup failed");
+                    }),
+                    { macrotasks: true },
+                ),
+            ).rejectedWith("cleanup failed");
+            await MockTime.resolve(handler.invokeWebRtcProviderCommand(newOffer()), { macrotasks: true });
+
+            expect(deviceLog).to.deep.equal(["provideOffer:null"]);
+        });
+
+        it("ends a session left open once the node is enabled again", async () => {
+            const { handler } = await startHandler();
+            await MockTime.resolve(handler.invokeWebRtcProviderCommand(newOffer()), { macrotasks: true });
+            await camera.set({
+                webRtcTransportProvider: { currentSessions: [cameraSession(11, handler.localNodeId)] },
+            });
+            await settle();
+
+            await MockTime.resolve(handler.setNodeEnabled(NODE_ID, false), { macrotasks: true });
+            expect(deviceLog).to.deep.equal(["provideOffer:null"]);
+            await MockTime.resolve(handler.setNodeEnabled(NODE_ID, true), { macrotasks: true });
+            await settle();
+
+            expect(deviceLog).to.deep.equal(["provideOffer:null", "endSession:11"]);
+        });
     });
 
     it("relays the camera's answer narrowed to the offer this server sent", async () => {

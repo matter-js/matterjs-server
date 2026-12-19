@@ -58,7 +58,8 @@ interface ConfigData {
     wifiSsid?: string;
     wifiCredentials?: string;
     threadDataset?: string;
-    peerSettingsRepairedFor?: string[];
+    /** Replaces `peerSettingsRepairedFor`: a storage marked with that key can still hold peers the repair missed. */
+    restoredPeersRepairedFor?: string[];
 }
 
 export class ConfigStorage {
@@ -73,7 +74,7 @@ export class ConfigStorage {
         wifiSsid: undefined,
         wifiCredentials: undefined,
         threadDataset: undefined,
-        peerSettingsRepairedFor: undefined,
+        restoredPeersRepairedFor: undefined,
     };
     #additionalWifiCredentials: WifiCredentialEntry[] = new Array<WifiCredentialEntry>();
     #additionalThreadCredentials: ThreadCredentialEntry[] = new Array<ThreadCredentialEntry>();
@@ -135,18 +136,16 @@ export class ConfigStorage {
         const threadDataset = (await this.#configStore.has("threadDataset"))
             ? await this.#configStore.get<string>("threadDataset", "")
             : undefined;
-        // Written as a single scope before this server could be started against more than one fabric.
-        const storedRepairs = (await this.#configStore.has("peerSettingsRepairedFor"))
-            ? await this.#configStore.get<string | string[]>("peerSettingsRepairedFor", [])
+        const restoredPeersRepairedFor = (await this.#configStore.has("restoredPeersRepairedFor"))
+            ? await this.#configStore.get<string[]>("restoredPeersRepairedFor", [])
             : undefined;
-        const peerSettingsRepairedFor = typeof storedRepairs === "string" ? [storedRepairs] : storedRepairs;
         await this.set({
             fabricLabel,
             nextNodeId,
             wifiSsid,
             wifiCredentials,
             threadDataset,
-            peerSettingsRepairedFor,
+            restoredPeersRepairedFor,
         });
 
         if (await this.#configStore.has("additionalWifiCredentials")) {
@@ -187,14 +186,14 @@ export class ConfigStorage {
     }
 
     hasRepairedPeerSettings(scope: string) {
-        return this.#data.peerSettingsRepairedFor?.includes(scope) === true;
+        return this.#data.restoredPeersRepairedFor?.includes(scope) === true;
     }
 
     async markPeerSettingsRepaired(scope: string) {
         if (this.hasRepairedPeerSettings(scope)) {
             return;
         }
-        await this.set({ peerSettingsRepairedFor: [...(this.#data.peerSettingsRepairedFor ?? []), scope] });
+        await this.set({ restoredPeersRepairedFor: [...(this.#data.restoredPeersRepairedFor ?? []), scope] });
     }
 
     /**

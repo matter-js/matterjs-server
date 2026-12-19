@@ -77,7 +77,7 @@ class UserLabelClusterCommands extends BaseClusterCommands {
                     ${
                         this.node.available
                             ? nothing
-                            : html`<div class="offline-warning">Node is offline - cannot edit labels</div>`
+                            : html`<div class="offline-warning">Node is offline or disabled - cannot edit labels</div>`
                     }
                     ${
                         rawCount > 0

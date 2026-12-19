@@ -139,7 +139,7 @@ export interface SessionEnd {
     cause: SessionEndCause;
     /** `peer` only: the camera's `WebRTCEndReasonEnum` (§11.4.5.2). */
     reason?: number;
-    /** `other_connection` only: the connection whose `camera_stop_stream` or `EndSession` ended it. */
+    /** `other_connection` only: the connection whose `camera_stop_stream`, `disable_node` or `EndSession` ended it. */
     requestedBy?: string;
 }
 

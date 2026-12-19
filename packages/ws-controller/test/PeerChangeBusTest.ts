@@ -460,7 +460,7 @@ describe("repairRestoredPeers", () => {
         expect(uncommissioned.stateOf(NetworkClient).isDisabled).equals(true);
     });
 
-    it("does not mark the scope when a peer could not be repaired", async () => {
+    it("marks the scope also when a peer could not be repaired, so that no later start enables disabled nodes", async () => {
         await peer().set({ network: { isDisabled: true } });
         peer().set = async () => {
             throw new Error("storage is gone");
@@ -468,17 +468,26 @@ describe("repairRestoredPeers", () => {
 
         expect(await repairRestoredPeers(controller, "scope", marker)).equals(0);
 
-        expect(marker.markedFor).deep.equals([]);
+        expect(marker.markedFor).deep.equals(["scope"]);
     });
 
-    it("repairs a peer stored disabled in a scope already marked, without marking it twice", async () => {
+    it("keeps a peer disabled that was disabled after the scope was repaired", async () => {
         await repairRestoredPeers(controller, "scope", marker);
         await peer().set({ network: { isDisabled: true } });
 
-        expect(await repairRestoredPeers(controller, "scope", marker)).equals(1);
+        expect(await repairRestoredPeers(controller, "scope", marker)).equals(0);
+
+        expect(peer().stateOf(NetworkClient).isDisabled).equals(true);
+        expect(marker.markedFor).deep.equals(["scope"]);
+    });
+
+    it("repairs a scope it has not repaired yet, although another one is marked", async () => {
+        await repairRestoredPeers(controller, "scope-a", marker);
+        await peer().set({ network: { isDisabled: true } });
+
+        expect(await repairRestoredPeers(controller, "scope-b", marker)).equals(1);
 
         expect(peer().stateOf(NetworkClient).isDisabled).equals(false);
-        expect(marker.markedFor).deep.equals(["scope"]);
     });
 });
 

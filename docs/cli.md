@@ -81,7 +81,8 @@ connection state and `register_icd` work for that node as without this setting; 
 that node.
 
 Without the server's own subscription matter.js never reports a node as connected; a subscription a client opens
-with `subscribe` does not change that. Such a node stays `available` unless the server finds it unreachable.
+with `subscribe` does not change that. Such a node stays `available` unless the server finds it unreachable or
+it is disabled with `disable_node`.
 `remove_node` always tries to tell the device to remove the fabric, also for a node switched on with
 `enable_auto_subscription`, and removes the node only locally when that fails, so removing an unreachable node
 takes the full discovery and retry time before it returns. The server's background jobs stay off for all nodes,

@@ -79,20 +79,98 @@ describe("OTA update events", () => {
         expect(queries).equals(0);
     });
 
-    it("reports an update the node cannot take as an update error", async () => {
-        await checkNodeUpdate();
-
+    async function updateError(update: Promise<unknown>) {
         const error = await MockTime.resolve(
-            site.handler.updateNode(NODE_ID, UPDATE.softwareVersion).then(
+            update.then(
                 () => undefined,
                 (error: unknown) => error,
             ),
             { macrotasks: true },
         );
+        expect(error).instanceOf(ServerError);
+        expect(error instanceof ServerError && error.code).equals(ServerErrorCode.UpdateError);
+        return error instanceof ServerError ? error.message : "";
+    }
 
-        if (!(error instanceof ServerError)) {
-            throw new Error(`expected a ServerError, got ${String(error)}`);
+    describe("when the node is disabled", () => {
+        const { hasConsent, removeConsent, forceUpdate } = SoftwareUpdateManager.prototype;
+        let forced: PeerAddress[];
+
+        beforeEach(() => {
+            forced = new Array<PeerAddress>();
+            SoftwareUpdateManager.prototype.forceUpdate = async peerAddress => {
+                forced.push(peerAddress);
+            };
+        });
+
+        afterEach(() => {
+            SoftwareUpdateManager.prototype.hasConsent = hasConsent;
+            SoftwareUpdateManager.prototype.removeConsent = removeConsent;
+            SoftwareUpdateManager.prototype.forceUpdate = forceUpdate;
+        });
+
+        async function disable() {
+            await MockTime.resolve(site.handler.setNodeEnabled(NODE_ID, false), { macrotasks: true });
+            expect(site.handler.getNodeDetails(NODE_ID).disabled).equals(true);
         }
-        expect(error.code).equals(ServerErrorCode.UpdateError);
+
+        it("cancels its pending update", async () => {
+            const cancelled = new Array<{ peer: PeerAddress; disabled?: boolean }>();
+            SoftwareUpdateManager.prototype.hasConsent = () => true;
+            SoftwareUpdateManager.prototype.removeConsent = async peer => {
+                cancelled.push({ peer, disabled: site.handler.getNodeDetails(NODE_ID).disabled });
+            };
+
+            await disable();
+
+            expect(cancelled.map(({ peer, disabled }) => [peer.nodeId, disabled])).deep.equals([[NODE_ID, true]]);
+        });
+
+        it("refuses an update and says that the node is disabled", async () => {
+            await checkNodeUpdate();
+            await disable();
+
+            const message = await updateError(site.handler.updateNode(NODE_ID, UPDATE.softwareVersion));
+
+            expect(message).contains("is disabled");
+            expect(forced).deep.equals([]);
+        });
+
+        it("refuses an update when the node is being disabled during the update lookup", async () => {
+            let release = () => {};
+            const released = new Promise<void>(resolve => (release = resolve));
+            let disabling: Promise<void> | undefined;
+            SoftwareUpdateManager.prototype.queryUpdates = async ({ peerToCheck } = {}) => {
+                await new Promise<void>(entered => {
+                    disabling = site.handler.setNodeEnabled(NODE_ID, false, async () => {
+                        entered();
+                        await released;
+                    });
+                });
+                return [{ peerAddress: peerToCheck!.peerAddress!, info: UPDATE }];
+            };
+
+            const message = await updateError(site.handler.updateNode(NODE_ID, UPDATE.softwareVersion));
+            release();
+            await MockTime.resolve(disabling ?? Promise.resolve(), { macrotasks: true });
+
+            expect(message).contains("is being disabled");
+            expect(forced).deep.equals([]);
+        });
+
+        it("disables it although the update cannot be cancelled", async () => {
+            SoftwareUpdateManager.prototype.hasConsent = () => true;
+            SoftwareUpdateManager.prototype.removeConsent = async () => {
+                throw new Error("cancel failed");
+            };
+
+            await disable();
+        });
+    });
+
+    it("reports an update the node cannot take as an update error", async () => {
+        await checkNodeUpdate();
+
+        await updateError(site.handler.updateNode(NODE_ID, UPDATE.softwareVersion));
     });
 });

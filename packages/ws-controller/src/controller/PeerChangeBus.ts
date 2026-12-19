@@ -83,7 +83,7 @@ export class PeerChangeBus {
     #peerObservers = new Map<ClientNode, ObserverGroup>();
     /**
      * Peers whose changes are forwarded: from their first established subscription, or from the start with
-     * `reportWithoutSubscription`. Latched, never cleared: the seeding read
+     * `reportWithoutSubscription`, until {@link stopReporting}. A lost subscription does not end it. The seeding read
      * reports every attribute of every endpoint, and forwarding that would flood consumers with an
      * update per attribute on every startup.
      */
@@ -158,6 +158,16 @@ export class PeerChangeBus {
     #unwatch(peer: ClientNode) {
         this.#peerObservers.get(peer)?.close();
         this.#peerObservers.delete(peer);
+    }
+
+    /**
+     * Drop the peer's changes until its next established subscription, which announces `reportingStarted` again. No
+     * effect with `reportWithoutSubscription`.
+     */
+    stopReporting(peer: ClientNode) {
+        if (!this.#reportWithoutSubscription) {
+            this.#reporting.delete(peer);
+        }
     }
 
     /** Whether the peer's changes are forwarded; a peer not yet reporting announces it with `reportingStarted`. */

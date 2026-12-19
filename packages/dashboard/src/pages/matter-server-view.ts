@@ -20,6 +20,7 @@ import { getDeviceIcon } from "../util/device-icons.js";
 import { formatNodeAddress, getEffectiveFabricIndex } from "../util/format_hex.js";
 import { ICD_CLUSTER_ID, icdBadge } from "../util/icd.js";
 import { nodeCountText, nodeMatchesSearch, nodeSearchFromUrl, urlWithNodeSearch } from "../util/node-search.js";
+import { offlineStatus } from "../util/node-status.js";
 import "./components/footer";
 import "./components/header";
 import type { ActiveView } from "./components/header.js";
@@ -134,7 +135,8 @@ class MatterServerView extends LitElement {
                             : nothing
                     }
                     ${nodes.map(([_id, node]) => {
-                        const badge = icdBadge(node.attributes, node.available);
+                        const badge = icdBadge(node.attributes, node.available, node.disabled);
+                        const status = offlineStatus(node);
                         return html`
                             <md-list-item type="link" href=${`#node/${node.node_id}`}>
                                 <ha-svg-icon
@@ -145,7 +147,7 @@ class MatterServerView extends LitElement {
                                 <div slot="headline">
                                     Node ${node.node_id}
                                     <span class="hex-id">(${this._nodeAddress(node)})</span>
-                                    ${node.available ? "" : html` <span class="status">OFFLINE</span>`}
+                                    ${status === undefined ? "" : html` <span class="status">${status.toUpperCase()}</span>`}
                                     ${
                                         badge
                                             ? html`<a

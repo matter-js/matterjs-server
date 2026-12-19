@@ -1343,7 +1343,7 @@ describe("WebSocket Credentials API", () => {
             "server_info",
             {},
         );
-        expect(info.schema_version).to.equal(15);
+        expect(info.schema_version).to.equal(16);
         expect(info.min_supported_schema_version).to.equal(11);
     });
 

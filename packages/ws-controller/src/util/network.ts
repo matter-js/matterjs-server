@@ -9,14 +9,26 @@ import { platform } from "node:os";
 
 const PLATFORM_MAC = platform() === "darwin";
 
+export interface PingOptions {
+    /** Seconds to wait for a reply. Default: 2. */
+    timeout?: number;
+    /** Number of ping attempts. Default: 1. */
+    attempts?: number;
+    /** Wait between two attempts. Default: 10 seconds, like the Python Matter Server. */
+    retryDelayMs?: number;
+    /** Called right before each attempt. A throw ends the pinging with that error. */
+    beforeAttempt?: () => void;
+}
+
 /**
  * Ping an IP address using the system ping command.
  * @param ipAddress The IP address to ping (IPv4 or IPv6)
- * @param timeout Timeout in seconds (default: 2)
- * @param attempts Number of ping attempts (default: 1)
  * @returns Promise resolving to true if ping succeeded, false otherwise
  */
-export async function pingIp(ipAddress: string, timeout = 2, attempts = 1): Promise<boolean> {
+export async function pingIp(
+    ipAddress: string,
+    { timeout = 2, attempts = 1, retryDelayMs = 10_000, beforeAttempt }: PingOptions = {},
+): Promise<boolean> {
     const isIpv6 = ipAddress.includes(":");
 
     // Build the ping command based on platform and IP version
@@ -37,22 +49,17 @@ export async function pingIp(ipAddress: string, timeout = 2, attempts = 1): Prom
         args = ["-c", "1", "-W", timeout.toString(), ipAddress];
     }
 
-    while (attempts > 0) {
-        attempts--;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+        if (attempt > 1) {
+            await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+        }
+        beforeAttempt?.();
         try {
-            const success = await runPingCommand(command, args, timeout + 2);
-            if (success || attempts === 0) {
-                return success;
+            if (await runPingCommand(command, args, timeout + 2)) {
+                return true;
             }
         } catch {
-            // Timeout or error, try again if attempts remaining
-            if (attempts === 0) {
-                return false;
-            }
-        }
-        // Sleep 10 seconds between attempts (like Python implementation)
-        if (attempts > 0) {
-            await new Promise(resolve => setTimeout(resolve, 10000));
+            // A timeout or a failed start is a failed attempt.
         }
     }
     return false;

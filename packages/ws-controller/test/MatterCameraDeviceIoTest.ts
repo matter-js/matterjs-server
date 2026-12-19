@@ -610,7 +610,8 @@ describe("MatterCameraDeviceIo.invoke (stream list re-read)", () => {
         const events = new Array<string>();
         const reads = new Array<ReadRequest>();
         const stub = {
-            getNode: () => ({
+            getNode: () => ({}),
+            enabledNode: () => ({
                 interaction: {
                     read: async function* (request: ReadRequest) {
                         reads.push(request);

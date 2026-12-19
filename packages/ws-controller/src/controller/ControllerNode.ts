@@ -22,7 +22,12 @@ import { Ble, Fabric, FabricAuthority, FabricManager } from "@matter/main/protoc
 import { OtaProviderEndpoint } from "@matter/node/endpoints/ota-provider";
 import { applyCertContext, loadCertContext } from "./certContext.js";
 import { CameraControllerEndpoint } from "./ControllerCommandHandler.js";
-import { applyAutoSubscribe, PeerSettingsRepairMarker, repairRestoredPeers } from "./restoredPeers.js";
+import {
+    applyAutoSubscribe,
+    logDisabledPeers,
+    PeerSettingsRepairMarker,
+    repairRestoredPeers,
+} from "./restoredPeers.js";
 import { ServerSoftwareUpdateManager } from "./ServerSoftwareUpdateManager.js";
 import { removeStoredDiscoveryTtl } from "./storedDiscoveryTtl.js";
 
@@ -57,7 +62,7 @@ export interface ControllerNodeOptions {
     enableOtaProvider: boolean;
 
     /**
-     * Where the repair of peers stored by an earlier version, which runs on each build, records that it has run.
+     * Where the one-time repair of peers stored by an earlier version records that it has run.
      * Omit to skip the repair.
      */
     peerSettingsRepair?: PeerSettingsRepairMarker;
@@ -166,6 +171,7 @@ export async function createControllerNode(options: ControllerNodeOptions): Prom
             await repairRestoredPeers(node, id, options.peerSettingsRepair);
         }
         await applyAutoSubscribe(node, !options.disableAutoSubscription);
+        logDisabledPeers(node);
 
         return {
             node,

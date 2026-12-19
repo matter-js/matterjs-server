@@ -29,7 +29,7 @@ import {
     SessionsBehavior,
 } from "@matter/main";
 import { PeerSet } from "@matter/main/protocol";
-import { Status, StatusResponseError } from "@matter/main/types";
+import { AttributeId, ClusterId, EndpointNumber, FabricIndex, Status, StatusResponseError } from "@matter/main/types";
 import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
 import { IcdManagementServer } from "@matter/node/behaviors/icd-management";
 import { OnOffServer } from "@matter/node/behaviors/on-off";
@@ -37,6 +37,7 @@ import { OperationalCredentialsServer } from "@matter/node/behaviors/operational
 import { TimeSynchronizationServer } from "@matter/node/behaviors/time-synchronization";
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
 import { BorderRouterRegistry } from "@matter/thread-br-client";
+import { AttributeDataCache } from "../src/controller/AttributeDataCache.js";
 import { ControllerCommandHandler } from "../src/controller/ControllerCommandHandler.js";
 import { ControllerNode, createControllerNode } from "../src/controller/ControllerNode.js";
 import { MatterController, MatterControllerOptions } from "../src/controller/MatterController.js";
@@ -67,6 +68,7 @@ describe("auto subscription setting", () => {
     let light: Endpoint;
     let deviceCrypto: MockCrypto;
     let subscriptionsOnDevice: number;
+    let sessionsOnDevice: number;
     let running: RunningController | undefined;
 
     function environment(id: string) {
@@ -88,6 +90,7 @@ describe("auto subscription setting", () => {
         storage = {};
         nextHost = 1;
         subscriptionsOnDevice = 0;
+        sessionsOnDevice = 0;
         timeSyncsOnDevice = 0;
         running = undefined;
 
@@ -102,6 +105,9 @@ describe("auto subscription setting", () => {
         await device.start();
         device.eventsOf(SessionsBehavior).subscriptionAdded.on(() => {
             subscriptionsOnDevice++;
+        });
+        device.eventsOf(SessionsBehavior).opened.on(() => {
+            sessionsOnDevice++;
         });
     });
 
@@ -296,16 +302,276 @@ describe("auto subscription setting", () => {
             expect(hasActiveSubscription(controller)).equals(true);
             expect(subscriptionsOnDevice).greaterThan(0);
         });
+    });
 
-        it("connects to a node stored disabled, although its storage was repaired before", async () => {
-            const first = await startController(false);
-            await commission(first);
-            await MockTime.resolve(peerOf(first).disable(), { macrotasks: true });
+    describe("enabling and disabling a node", () => {
+        async function setEnabled(controller: RunningController, enabled: boolean) {
+            await MockTime.resolve(controller.handler.setNodeEnabled(NODE_ID, enabled), { macrotasks: true });
+            await settle();
+        }
+
+        function statusOf(controller: RunningController) {
+            const { available, disabled } = controller.handler.getNodeDetails(NODE_ID);
+            return { available, disabled };
+        }
+
+        it("disconnects a disabled node and connects it again once enabled", async () => {
+            const controller = await commissioned(false);
+            expect(statusOf(controller)).deep.equals({ available: true, disabled: false });
+
+            await setEnabled(controller, false);
+            expect(statusOf(controller)).deep.equals({ available: false, disabled: true });
+            expect(hasActiveSubscription(controller)).equals(false);
+
+            await setEnabled(controller, true);
+            expect(statusOf(controller)).deep.equals({ available: true, disabled: false });
+            expect(hasActiveSubscription(controller)).equals(true);
+        });
+
+        it("keeps a node disabled across a restart until it is enabled", async () => {
+            await setEnabled(await commissioned(false), false);
+            const subscriptionsBefore = subscriptionsOnDevice;
 
             const controller = await restartController(false);
+            expect(statusOf(controller)).deep.equals({ available: false, disabled: true });
+            expect(subscriptionsOnDevice).equals(subscriptionsBefore);
 
-            expect(peerOf(controller).stateOf(NetworkClient).isDisabled).equals(false);
+            await setEnabled(controller, true);
+            expect(statusOf(controller)).deep.equals({ available: true, disabled: false });
             expect(hasActiveSubscription(controller)).equals(true);
+        });
+
+        it("announces each change with the new state, also for a node that is offline already", async () => {
+            await setEnabled(await commissioned(false), false);
+            const controller = await restartController(false);
+            await MockTime.resolve(device.stop(), { macrotasks: true });
+            const announced = new Array<boolean | undefined>();
+            controller.handler.events.nodeStructureChanged.on(nodeId => {
+                announced.push(controller.handler.getNodeDetails(nodeId).disabled);
+            });
+
+            await MockTime.resolve(controller.handler.setNodeEnabled(NODE_ID, true), { macrotasks: true });
+            await MockTime.resolve(controller.handler.setNodeEnabled(NODE_ID, true), { macrotasks: true });
+            await MockTime.resolve(controller.handler.setNodeEnabled(NODE_ID, false), { macrotasks: true });
+
+            expect(announced).deep.equals([false, true]);
+        });
+
+        it("ends in the state of the last call when calls overlap", async () => {
+            const controller = await commissioned(false);
+
+            await MockTime.resolve(
+                Promise.all([
+                    controller.handler.setNodeEnabled(NODE_ID, false),
+                    controller.handler.setNodeEnabled(NODE_ID, true),
+                ]),
+                { macrotasks: true },
+            );
+            await settle();
+
+            expect(statusOf(controller)).deep.equals({ available: true, disabled: false });
+        });
+
+        it("does not report an unreachable node available once enabled", async () => {
+            const controller = await commissioned(false);
+            await setEnabled(controller, false);
+            await MockTime.resolve(device.stop(), { macrotasks: true });
+
+            await MockTime.resolve(controller.handler.setNodeEnabled(NODE_ID, true), { macrotasks: true });
+
+            expect(peerOf(controller).lifecycle.connectionState).equals(NodeConnectionState.Reconnecting);
+            expect(statusOf(controller)).deep.equals({ available: false, disabled: false });
+        });
+
+        it("does not count a report from before the node was disabled as its first one", async () => {
+            await commissioned(false);
+            const update = AttributeDataCache.prototype.update;
+            let release!: () => void;
+            const released = new Promise<void>(resolve => (release = resolve));
+            let held = 0;
+            AttributeDataCache.prototype.update = async function (node) {
+                held++;
+                await released;
+                return update.call(this, node);
+            };
+            try {
+                const controller = await restartController(false);
+                expect(held).greaterThan(0);
+                await MockTime.resolve(controller.handler.setNodeEnabled(NODE_ID, false), { macrotasks: true });
+                await MockTime.resolve(device.stop(), { macrotasks: true });
+                await MockTime.resolve(controller.handler.setNodeEnabled(NODE_ID, true), { macrotasks: true });
+
+                release();
+                await MockTime.resolve(Time.sleep("rebuild", Seconds(1)), { macrotasks: true });
+
+                expect(peerOf(controller).lifecycle.connectionState).equals(NodeConnectionState.Reconnecting);
+                expect(statusOf(controller)).deep.equals({ available: false, disabled: false });
+            } finally {
+                release();
+                AttributeDataCache.prototype.update = update;
+            }
+        });
+
+        const attribute = {
+            nodeId: NODE_ID,
+            endpointId: EndpointNumber(0),
+            clusterId: ClusterId(40),
+            attributeId: AttributeId(5),
+        };
+        const toggle = { endpointId: EndpointNumber(1), clusterId: ClusterId(6), commandName: "toggle", data: {} };
+        const deviceRequests: Record<string, (handler: ControllerCommandHandler) => Promise<unknown>> = {
+            interview: handler => handler.interviewNode(NODE_ID),
+            "attribute read": handler => handler.handleReadAttributes(NODE_ID, ["1/6/0"]),
+            "attribute read without paths": handler => handler.handleReadAttributes(NODE_ID, []),
+            "generic read": handler => handler.read({ nodeId: NODE_ID, attributePaths: ["1/6/0"] }),
+            write: handler => handler.handleWriteAttribute({ ...attribute, value: "Lamp" }),
+            "timed write": handler =>
+                handler.handleWriteAttribute({ ...attribute, value: "Lamp", timedInteractionTimeoutMs: Seconds(1) }),
+            "atomic write": handler =>
+                handler.handleWriteAtomicAttribute({ ...attribute, value: "Lamp", dataVersion: undefined }),
+            command: handler => handler.handleInvoke({ nodeId: NODE_ID, ...toggle }),
+            "command batch": handler => handler.handleBatchedInvoke({ nodeId: NODE_ID, commands: [toggle] }),
+            ping: handler => handler.pingNode(NODE_ID),
+            "commissioning window": handler => handler.openCommissioningWindow({ nodeId: NODE_ID }),
+            "fabric list": handler => handler.getFabrics(NODE_ID),
+            "fabric removal": async handler => handler.removeFabric(NODE_ID, FabricIndex(2)),
+            "ICD registration": handler => handler.registerIcd(NODE_ID, {}),
+            "ICD unregistration": handler => handler.unregisterIcd(NODE_ID, false),
+            "ICD resync": handler => handler.resyncIcd(NODE_ID),
+        };
+
+        for (const [name, request] of Object.entries(deviceRequests)) {
+            it(`refuses a disabled node's ${name} without contacting the device`, async () => {
+                const controller = await commissioned(false);
+                await setEnabled(controller, false);
+                const sessionsBefore = sessionsOnDevice;
+
+                const error = await MockTime.resolve(
+                    request(controller.handler).then(
+                        () => undefined,
+                        (error: unknown) => error,
+                    ),
+                    { macrotasks: true },
+                );
+                await settle();
+
+                expect(error).instanceOf(ServerError);
+                if (error instanceof ServerError) {
+                    expect(error.code).equals(ServerErrorCode.NodeNotResolving);
+                    expect(error.message).contains("node is disabled");
+                }
+                expect(sessionsOnDevice).equals(sessionsBefore);
+                expect(statusOf(controller)).deep.equals({ available: false, disabled: true });
+            });
+        }
+
+        it("keeps no atomic write open on a disabled node", async () => {
+            const controller = await commissioned(false);
+            await setEnabled(controller, false);
+            const write = () =>
+                controller.handler.handleWriteAtomicAttribute({ ...attribute, value: "Lamp", dataVersion: undefined });
+
+            await expect(write()).rejectedWith(/node is disabled/);
+            await expect(write()).rejectedWith(/node is disabled/);
+        });
+
+        it("refuses a client subscription for a disabled node", async () => {
+            const controller = await commissioned(true);
+            await setEnabled(controller, false);
+
+            await expect(
+                controller.handler.subscribe(
+                    { nodeId: NODE_ID, attributePaths: ["1/6/0"], minInterval: 0, maxInterval: 60 },
+                    { report: () => {}, closed: () => {} },
+                ),
+            ).rejectedWith(/node is disabled/);
+            expect(subscriptionsOnDevice).equals(0);
+        });
+
+        it("refuses auto subscription for a disabled node at once", async () => {
+            const controller = await commissioned(true);
+            await setEnabled(controller, false);
+
+            await expect(controller.handler.setAutoSubscription(NODE_ID, true)).rejectedWith(/node is disabled/);
+
+            expect(peerOf(controller).stateOf(NetworkClient).autoSubscribe).equals(false);
+        });
+
+        it("ends a pending auto subscription when the node is disabled", async () => {
+            const controller = await commissioned(true);
+            await MockTime.resolve(device.stop(), { macrotasks: true });
+            const pending = controller.handler.setAutoSubscription(NODE_ID, true).then(
+                () => undefined,
+                (error: unknown) => error,
+            );
+
+            await MockTime.resolve(controller.handler.setNodeEnabled(NODE_ID, false), { macrotasks: true });
+
+            const error = await MockTime.resolve(pending, { macrotasks: true });
+            expect(String(error)).contains("disabled while waiting");
+        });
+
+        for (const disableAutoSubscription of [false, true]) {
+            it(`enables a disabled node to tell the device about its removal, auto subscription ${disableAutoSubscription ? "off" : "on"}`, async () => {
+                await setEnabled(await commissioned(disableAutoSubscription), false);
+                const controller = await restartController(disableAutoSubscription);
+                const before = Time.nowUs;
+
+                await MockTime.resolve(controller.handler.decommissionNode(NODE_ID), { macrotasks: true });
+
+                expect(Time.nowUs - before).below(Seconds(60));
+                expect(controller.handler.hasNode(NODE_ID)).equals(false);
+                expect(device.state.operationalCredentials.commissionedFabrics).equals(0);
+            });
+        }
+
+        it("removes a disabled node after a minute when the device does not answer", async () => {
+            const controller = await commissioned(false);
+            await setEnabled(controller, false);
+            await MockTime.resolve(device.stop(), { macrotasks: true });
+            const before = Time.nowUs;
+
+            await MockTime.resolve(controller.handler.decommissionNode(NODE_ID), { macrotasks: true });
+
+            expect(controller.handler.hasNode(NODE_ID)).equals(false);
+            expect(Time.nowUs - before).within(Seconds(60), Seconds(65));
+        });
+
+        it("keeps a disabled node when the server stops during its removal", async () => {
+            const controller = await commissioned(false);
+            await setEnabled(controller, false);
+            await MockTime.resolve(device.stop(), { macrotasks: true });
+            const removing = controller.handler.decommissionNode(NODE_ID).then(
+                () => undefined,
+                (error: unknown) => error,
+            );
+            await MockTime.resolve(Time.sleep("removal", Seconds(5)), { macrotasks: true });
+
+            await MockTime.resolve(controller.handler.close(), { macrotasks: true });
+
+            expect(String(await MockTime.resolve(removing, { macrotasks: true }))).contains("Operation aborted");
+            expect(statusOf(await restartController(false))).deep.equals({ available: false, disabled: true });
+        });
+
+        it("does not disable a node that is being removed", async () => {
+            const controller = await commissioned(false);
+            await setEnabled(controller, false);
+
+            const removing = controller.handler.decommissionNode(NODE_ID);
+            const disabling = controller.handler.setNodeEnabled(NODE_ID, false).then(
+                () => undefined,
+                (error: unknown) => error,
+            );
+            await MockTime.resolve(removing, { macrotasks: true });
+
+            expect(String(await MockTime.resolve(disabling, { macrotasks: true }))).contains("does not exist");
+            expect(device.state.operationalCredentials.commissionedFabrics).equals(0);
+        });
+
+        it("rejects an unknown node", async () => {
+            const controller = await startController(false);
+
+            await expect(controller.handler.setNodeEnabled(NODE_ID, false)).rejectedWith(/does not exist/);
         });
     });
 
