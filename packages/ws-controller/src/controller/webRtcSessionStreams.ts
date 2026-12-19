@@ -352,7 +352,7 @@ async function registerNewSession(
         logger.warn(
             `Tearing down WebRTC session id=${webRtcSessionId} for node ${formatNode(
                 nodeId,
-            )}: the local requestor did not take it, so signaling cannot be routed for it`,
+            )}: it could not be stored with the local requestor, so signaling cannot be routed for it`,
         );
         return { tracked: false, webRtcSessionId, what: "untracked", error };
     }
