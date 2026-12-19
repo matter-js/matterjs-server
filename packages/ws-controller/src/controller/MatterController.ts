@@ -40,6 +40,8 @@ import { Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { CameraStreamManager } from "../camera/CameraStreamManager.js";
 import { MatterCameraDeviceIo } from "../camera/MatterCameraDeviceIo.js";
+import { LockSchedules } from "../lock/lockSchedules.js";
+import { MatterLockDeviceIo } from "../lock/MatterLockDeviceIo.js";
 import { ConfigStorage } from "../server/ConfigStorage.js";
 import { ServerError } from "../types/WebSocketMessageTypes.js";
 import { CameraControllerEndpoint, ControllerCommandHandler } from "./ControllerCommandHandler.js";
@@ -235,6 +237,7 @@ export class MatterController {
     readonly #threadDiagnostics: ThreadDiagnosticsService;
     #networkTopology?: NetworkTopologyService;
     #cameraStreams?: CameraStreamManager;
+    #lockSchedules?: LockSchedules;
     #services: SharedEnvironmentServices;
 
     static async create(
@@ -553,6 +556,16 @@ export class MatterController {
             });
         }
         return this.#networkTopology;
+    }
+
+    get lockSchedules(): LockSchedules {
+        if (this.#lockSchedules === undefined) {
+            if (this.#stopped) {
+                throw ServerError.sdkStackError("Controller is stopped");
+            }
+            this.#lockSchedules = new LockSchedules(new MatterLockDeviceIo(this.commandHandler));
+        }
+        return this.#lockSchedules;
     }
 
     get cameraStreams(): CameraStreamManager {

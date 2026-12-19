@@ -937,6 +937,16 @@ export interface CameraNotSupportedErrorDetails {
 }
 
 /**
+ * Error 107's `details`. `schedule` is absent for `lock_get_schedule_capabilities`; `feature` is the missing
+ * Door Lock feature, absent when the endpoint has no Door Lock cluster.
+ */
+export interface LockScheduleNotSupportedErrorDetails {
+    message: string;
+    schedule?: LockScheduleType;
+    feature?: "WeekDayAccessSchedules" | "YearDayAccessSchedules" | "HolidaySchedules";
+}
+
+/**
  * Error 106's `details`. `modes` lists every switch that blocks the call; `device_status` is the one
  * status the camera answered.
  */
@@ -1484,6 +1494,101 @@ export interface APICommands {
         requestArgs: { console_loglevel?: SettableLogLevelString; file_loglevel?: SettableLogLevelString };
         response: LogLevelResponse;
     };
+    /** Read-only, from the server's cache: which schedule types the lock supports and how many entries each holds. */
+    lock_get_schedule_capabilities: {
+        requestArgs: LockTarget;
+        response: LockScheduleCapabilities;
+    };
+    lock_set_week_day_schedule: {
+        requestArgs: LockTarget & LockWeekDaySchedule;
+        response: null;
+    };
+    /** `null` when the lock holds no such entry. */
+    lock_get_week_day_schedule: {
+        requestArgs: LockTarget & { user_index: number; week_day_index: number };
+        response: LockWeekDaySchedule | null;
+    };
+    lock_clear_week_day_schedule: {
+        requestArgs: LockTarget & { user_index: number; week_day_index: number | "all" };
+        response: null;
+    };
+    lock_set_year_day_schedule: {
+        requestArgs: LockTarget & LockYearDaySchedule;
+        response: null;
+    };
+    /** `null` when the lock holds no such entry. */
+    lock_get_year_day_schedule: {
+        requestArgs: LockTarget & { user_index: number; year_day_index: number };
+        response: LockYearDaySchedule | null;
+    };
+    lock_clear_year_day_schedule: {
+        requestArgs: LockTarget & { user_index: number; year_day_index: number | "all" };
+        response: null;
+    };
+    lock_set_holiday_schedule: {
+        requestArgs: LockTarget & LockHolidaySchedule;
+        response: null;
+    };
+    /** `null` when the lock holds no such entry. */
+    lock_get_holiday_schedule: {
+        requestArgs: LockTarget & { holiday_index: number };
+        response: LockHolidaySchedule | null;
+    };
+    lock_clear_holiday_schedule: {
+        requestArgs: LockTarget & { holiday_index: number | "all" };
+        response: null;
+    };
+}
+
+/** A Door Lock endpoint. */
+export interface LockTarget {
+    node_id: number | bigint;
+    endpoint_id: number;
+}
+
+export const LOCK_WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+export type LockWeekday = (typeof LOCK_WEEKDAYS)[number];
+
+export const LOCK_OPERATING_MODES = ["normal", "vacation", "privacy", "no_remote_lock_unlock", "passage"] as const;
+export type LockOperatingMode = (typeof LOCK_OPERATING_MODES)[number];
+
+export type LockScheduleType = "week_day" | "year_day" | "holiday";
+
+/** `start` is before `end`, both "HH:MM" on a 24-hour clock in the lock's local time. */
+export interface LockWeekDaySchedule {
+    user_index: number;
+    week_day_index: number;
+    /** At least one day, each at most once; answers list them Monday first. */
+    days: LockWeekday[];
+    start: string;
+    end: string;
+}
+
+/**
+ * `start` is before `end`, both "YYYY-MM-DDTHH:MM:SS" (seconds optional in requests) in the lock's local
+ * time, with no offset: the Door Lock cluster keeps these times as local wall-clock time.
+ */
+export interface LockYearDaySchedule {
+    user_index: number;
+    year_day_index: number;
+    start: string;
+    end: string;
+}
+
+/** Times as in {@link LockYearDaySchedule}. */
+export interface LockHolidaySchedule {
+    holiday_index: number;
+    start: string;
+    end: string;
+    operating_mode: LockOperatingMode;
+}
+
+/** A count is `null` when the lock does not report it. */
+export interface LockScheduleCapabilities {
+    total_users: number | null;
+    week_day: { supported: boolean; per_user: number | null };
+    year_day: { supported: boolean; per_user: number | null };
+    holiday: { supported: boolean; total: number | null };
 }
 
 /** Utility type to extract request args for a command */
@@ -1910,6 +2015,11 @@ export const CAMERA_NOT_SUPPORTED_ERROR_CODE = 105;
  * `details` are {@link CameraPrivacyModeErrorDetails}.
  */
 export const CAMERA_PRIVACY_MODE_ERROR_CODE = 106;
+/**
+ * OHF extension: the endpoint has no Door Lock cluster, or the lock does not support the schedule type.
+ * `details` are {@link LockScheduleNotSupportedErrorDetails}.
+ */
+export const LOCK_SCHEDULE_NOT_SUPPORTED_ERROR_CODE = 107;
 
 /** ICD controller-side state for a node. Note: Only available with OHF Matter Server. */
 export interface IcdStateData {

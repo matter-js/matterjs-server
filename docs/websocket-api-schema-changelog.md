@@ -10,6 +10,17 @@ The server-side constants live in `packages/ws-controller/src/server/WebSocketCo
 (`SCHEMA_VERSION`, `MIN_SUPPORTED_SCHEMA_VERSION`). Versions predating this document are not
 listed retroactively; entries start at the first version maintained here.
 
+## Schema 16
+
+Minimum supported: 11.
+
+- **Door Lock schedules** (new): `lock_get_schedule_capabilities` and Set, Get and Clear commands for Week Day,
+  Year Day and Holiday schedules (`lock_set_week_day_schedule`, `lock_get_week_day_schedule`,
+  `lock_clear_week_day_schedule` and the `year_day` and `holiday` equivalents). They take and answer day names,
+  "HH:MM" times, local date-times and operating mode names instead of the cluster's bitmaps, enums and epoch
+  seconds, and refuse a schedule type the lock does not support with the new error 107. See
+  [websockets_api.md](websockets_api.md#door-lock-schedules-schema-16).
+
 ## Schema 15
 
 Minimum supported: 11.

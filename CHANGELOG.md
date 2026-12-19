@@ -6,6 +6,10 @@ This page shows a detailed overview of the changes between versions without the 
 	Placeholder for the next version (at the beginning of the line):
 	## **WORK IN PROGRESS**
 -->
+## **WORK IN PROGRESS**
+
+- Feature: (@lboue) Door Lock schedules (schema 16): `lock_get_schedule_capabilities` and Set, Get and Clear commands for Week Day, Year Day and Holiday schedules take and answer day names, "HH:MM" times, local date-times and operating mode names, and refuse a schedule type the lock does not support with the new error 107
+
 ## 1.6.2 (2026-12-17)
 
 - Enhancement: Update matter.js to 0.18.2
