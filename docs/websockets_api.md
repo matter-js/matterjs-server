@@ -2030,6 +2030,112 @@ A value that fails is refused with error 8 naming the key as sent, instead of fa
 
 **Not through `device_command`.** The generic `device_command` route is not an alternative way to start a session or to signal for one. It serves every cluster and takes each payload in that cluster's own field names, so an ICE server sent that way uses the cluster's `URLs` spelling and a candidate its `SDPMLineIndex`. It invokes nothing else: it does not fill in the originating endpoint, does not reconcile the singular `videoStreamId` against the `videoStreams` list, and does not register the session with the local WebRTC requestor. A `ProvideOffer` sent that way produces a session no `webrtc_callback` can be routed for, and streams that stay referenced with no way to end them but `EndSession` by hand.
 
+### Door Lock Schedules (schema 16+)
+
+Week Day (WDSCH), Year Day (YDSCH) and Holiday (HDSCH) schedules of a Door Lock endpoint, without the cluster's
+encodings. The same Matter commands remain available through `device_command`.
+
+- **Times are the lock's local wall-clock time.** The Door Lock cluster keeps them as local time, not UTC, so the
+  server applies no time zone. A week day time is `"HH:MM"` (24-hour). A year day or holiday time is
+  `"YYYY-MM-DDTHH:MM:SS"` with no offset; requests may leave out the seconds. `end` must be later than `start`.
+- **Days** are `monday` … `sunday`, each at most once; answers list them Monday first.
+- **Operating modes** are `normal`, `vacation`, `privacy`, `no_remote_lock_unlock` and `passage`.
+- **Indexes** start at 1. When the lock reports its capacity (`NumberOfTotalUsersSupported`,
+  `NumberOf*Schedules*Supported*`), a larger index is refused with error 8 before anything is sent. The Clear
+  commands take `"all"` in place of the index to clear every entry (the cluster's `0xFE`).
+- **Feature check.** Before sending, the server checks the lock's `FeatureMap` and refuses a schedule type the lock
+  does not support with error 107, naming the missing feature.
+- **Get** answers `null` when the lock holds no such entry (`NOT_FOUND`), and error 8 when the lock refuses the index
+  as out of range (`INVALID_COMMAND`). Set and Clear answer `null`; a status the lock answers is reported as by
+  `device_command`.
+
+Every command takes `node_id` and `endpoint_id`; any other key than those listed is refused with error 8.
+
+**lock_get_schedule_capabilities** - What the lock supports, from the server's cache (sends nothing)
+
+```json
+{
+  "message_id": "1",
+  "command": "lock_get_schedule_capabilities",
+  "args": { "node_id": 5, "endpoint_id": 1 }
+}
+```
+
+```json
+{
+  "total_users": 10,
+  "week_day": { "supported": true, "per_user": 5 },
+  "year_day": { "supported": true, "per_user": 5 },
+  "holiday": { "supported": false, "total": null }
+}
+```
+
+A count is `null` when the lock does not report it or does not support the schedule type.
+
+**lock_set_week_day_schedule** - Args: `user_index`, `week_day_index`, `days`, `start`, `end`
+
+```json
+{
+  "message_id": "2",
+  "command": "lock_set_week_day_schedule",
+  "args": {
+    "node_id": 5,
+    "endpoint_id": 1,
+    "user_index": 2,
+    "week_day_index": 1,
+    "days": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+    "start": "08:00",
+    "end": "18:30"
+  }
+}
+```
+
+**lock_get_week_day_schedule** - Args: `user_index`, `week_day_index`. Answers the same fields as the Set args, or `null`.
+
+**lock_clear_week_day_schedule** - Args: `user_index`, `week_day_index` (an index or `"all"`).
+
+**lock_set_year_day_schedule** - Args: `user_index`, `year_day_index`, `start`, `end`
+
+```json
+{
+  "message_id": "3",
+  "command": "lock_set_year_day_schedule",
+  "args": {
+    "node_id": 5,
+    "endpoint_id": 1,
+    "user_index": 2,
+    "year_day_index": 1,
+    "start": "2026-12-24T00:00:00",
+    "end": "2027-01-02T23:59:59"
+  }
+}
+```
+
+**lock_get_year_day_schedule** - Args: `user_index`, `year_day_index`. Answers the same fields as the Set args, or `null`.
+
+**lock_clear_year_day_schedule** - Args: `user_index`, `year_day_index` (an index or `"all"`).
+
+**lock_set_holiday_schedule** - Args: `holiday_index`, `start`, `end`, `operating_mode`
+
+```json
+{
+  "message_id": "4",
+  "command": "lock_set_holiday_schedule",
+  "args": {
+    "node_id": 5,
+    "endpoint_id": 1,
+    "holiday_index": 1,
+    "start": "2026-12-24T00:00:00",
+    "end": "2026-12-26T23:59:59",
+    "operating_mode": "vacation"
+  }
+}
+```
+
+**lock_get_holiday_schedule** - Args: `holiday_index`. Answers the same fields as the Set args, or `null`.
+
+**lock_clear_holiday_schedule** - Args: `holiday_index` (an index or `"all"`).
+
 ### Vendor Information
 
 **get_vendor_names** - Get vendor names by ID
@@ -2469,7 +2575,7 @@ cluster definition.
 
 ## Schema Version
 
-The current schema version is **15** (minimum supported **11**). Commands and events are marked with the schema that added them, for example **(schema 14+)**; see [the schema changelog](websocket-api-schema-changelog.md) for what each version added. The server reports `schema_version` and `min_supported_schema_version` in the initial connection message and via `server_info`. Clients should verify that the server's `schema_version` is within their supported range.
+The current schema version is **16** (minimum supported **11**). Commands and events are marked with the schema that added them, for example **(schema 14+)**; see [the schema changelog](websocket-api-schema-changelog.md) for what each version added. The server reports `schema_version` and `min_supported_schema_version` in the initial connection message and via `server_info`. Clients should verify that the server's `schema_version` is within their supported range.
 
 ## BigInt Handling
 
@@ -2506,6 +2612,7 @@ Error codes match the [Python Matter Server](https://github.com/matter-js/python
 | 104 | CameraStreamInUse | OHF extension. `camera_release_stream` targeted a stream a listener still references. `details` is a JSON string: `{"message": string, "stream_id": number, "reference_count"?: number}`. See [camera error details](#camera-error-details) |
 | 105 | CameraNotSupported | OHF extension. The endpoint lacks a cluster the camera command needs. `details` is a JSON string: `{"message": string, "missing_clusters": number[]}`. See [camera error details](#camera-error-details) |
 | 106 | CameraPrivacyMode | OHF extension. The camera's privacy switch forbids the call. `details` is a JSON string: `{"message": string, "modes": string[], "device_status": number}`. See [camera error details](#camera-error-details) |
+| 107 | LockScheduleNotSupported | OHF extension. The endpoint has no Door Lock cluster, or the lock does not support the schedule type. `details` is a JSON string: `{"message": string, "schedule"?: "week_day" \| "year_day" \| "holiday", "feature"?: "WeekDayAccessSchedules" \| "YearDayAccessSchedules" \| "HolidaySchedules"}`; `feature` is absent when the endpoint has no Door Lock cluster, `schedule` for `lock_get_schedule_capabilities` |
 
 ### Camera error details
 
@@ -2609,6 +2716,10 @@ These commands are available only in the Matter.js server and not in the Python 
 | `parse_onboarding_payload` | Decode a QR code or manual pairing code without contacting a device (schema 14+) |
 | `batched_device_commands` | Send several commands to one node in a single InvokeRequest (schema 14+) |
 | `write_atomic_attribute` | Write an attribute with the Atomic quality inside one atomic write (schema 15+) |
+| `lock_get_schedule_capabilities` | Report which Door Lock schedule types a lock supports and how many entries each holds (schema 16+) |
+| `lock_set_week_day_schedule`, `lock_get_week_day_schedule`, `lock_clear_week_day_schedule` | Door Lock Week Day schedules (schema 16+) |
+| `lock_set_year_day_schedule`, `lock_get_year_day_schedule`, `lock_clear_year_day_schedule` | Door Lock Year Day schedules (schema 16+) |
+| `lock_set_holiday_schedule`, `lock_get_holiday_schedule`, `lock_clear_holiday_schedule` | Door Lock Holiday schedules (schema 16+) |
 
 ### Data Differences
 

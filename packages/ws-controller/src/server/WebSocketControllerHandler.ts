@@ -115,7 +115,7 @@ function isIdentityConflict(error: unknown): boolean {
 /** Maximum number of events to keep in the history buffer */
 const EVENT_HISTORY_SIZE = 25;
 
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 const MAX_INTERACTION_TIMEOUT_MS = Number.MAX_SAFE_INTEGER;
 /** The Timeout field of a Matter TimedRequest is a uint16. */
 const MAX_TIMED_REQUEST_TIMEOUT_MS = 0xffff;
@@ -1039,6 +1039,18 @@ export class WebSocketControllerHandler implements WebServerHandler {
                     break;
                 case "camera_provide_ice_candidates":
                     result = await this.#handleCameraProvideIceCandidates(args, ownerId, startingSessions);
+                    break;
+                case "lock_get_schedule_capabilities":
+                case "lock_set_week_day_schedule":
+                case "lock_get_week_day_schedule":
+                case "lock_clear_week_day_schedule":
+                case "lock_set_year_day_schedule":
+                case "lock_get_year_day_schedule":
+                case "lock_clear_year_day_schedule":
+                case "lock_set_holiday_schedule":
+                case "lock_get_holiday_schedule":
+                case "lock_clear_holiday_schedule":
+                    result = await this.#controller.lockSchedules.handle(command, args);
                     break;
                 case "write_attribute":
                     result = await this.#handleWriteAttribute(args);

@@ -69,6 +69,7 @@ import type {
     CameraStreamKind,
     CommissionFailureReason,
     IcdMultiAdminErrorDetails,
+    LockScheduleNotSupportedErrorDetails,
 } from "@matter-server/ws-client";
 
 /**
@@ -114,6 +115,8 @@ export enum ServerErrorCode {
     CameraNotSupported = 105,
     /** OHF extension: the camera's privacy switch forbids the session or the snapshot. */
     CameraPrivacyMode = 106,
+    /** OHF extension: the endpoint has no Door Lock cluster, or the lock does not support the schedule type. */
+    LockScheduleNotSupported = 107,
 }
 
 interface CameraStreamIncompatibleFacts {
@@ -338,5 +341,20 @@ export class ServerError extends Error {
             missing_clusters: detail.missingClusters,
         };
         return new ServerError(ServerErrorCode.CameraNotSupported, JSON.stringify(details));
+    }
+
+    static lockScheduleNotSupported(
+        schedule?: LockScheduleNotSupportedErrorDetails["schedule"],
+        feature?: LockScheduleNotSupportedErrorDetails["feature"],
+    ): ServerError {
+        const details: LockScheduleNotSupportedErrorDetails = {
+            message:
+                feature === undefined
+                    ? "Endpoint has no Door Lock cluster"
+                    : `Lock does not support the ${feature} feature`,
+            ...(schedule === undefined ? {} : { schedule }),
+            ...(feature === undefined ? {} : { feature }),
+        };
+        return new ServerError(ServerErrorCode.LockScheduleNotSupported, JSON.stringify(details));
     }
 }
