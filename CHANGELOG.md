@@ -6,6 +6,10 @@ This page shows a detailed overview of the changes between versions without the 
 	Placeholder for the next version (at the beginning of the line):
 	## **WORK IN PROGRESS**
 -->
+## **WORK IN PROGRESS**
+
+- Enhancement: (@lboue) Dashboard: A manufacturer-specific cluster id is shown split into its vendor prefix, with the vendor name, and its cluster suffix, e.g. `0x117CFC01 · Vendor 0x117C (IKEA of Sweden) · Cluster 0xFC01`
+
 ## 1.6.2 (2026-12-17)
 
 - Enhancement: Update matter.js to 0.18.2
