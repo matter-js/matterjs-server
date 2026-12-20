@@ -24,7 +24,12 @@ import { renderSemanticTagChips } from "../components/semantic-tag-chips.js";
 import { BINDING_CLUSTER_ID, boundClientClusterIds, sourceClientClusters } from "../util/binding.js";
 import { getEndpointLabel } from "../util/endpoint-label.js";
 import { getEndpointDeviceTypes } from "../util/endpoints.js";
-import { formatHex, formatNodeAddress, getEffectiveFabricIndex } from "../util/format_hex.js";
+import {
+    formatClusterIdHex,
+    formatClusterIdLine,
+    formatNodeAddress,
+    getEffectiveFabricIndex,
+} from "../util/format_hex.js";
 import { getEndpointSemanticTags } from "../util/semantic-tags.js";
 import { infoPanelStyles, notFoundStyles } from "../util/shared-styles.js";
 import { bindingContext } from "./components/context.js";
@@ -149,7 +154,7 @@ class MatterEndpointView extends LitElement {
                                         <div slot="headline">
                                             ${clusters[cluster]?.label ?? "Custom/Unknown Cluster"}
                                         </div>
-                                        <div slot="supporting-text">ClusterId ${cluster} (${formatHex(cluster)})</div>
+                                        <div slot="supporting-text">${formatClusterIdLine(cluster)}</div>
                                         <ha-svg-icon slot="end" .path=${mdiChevronRight}></ha-svg-icon>
                                     </md-list-item>
                                 `;
@@ -179,7 +184,7 @@ class MatterEndpointView extends LitElement {
                                 const bound = boundClusterIds.has(id);
                                 return html`
                                     <li class=${bound ? "chip chip-bound" : "chip"}>
-                                        ${clusters[id]?.label ?? "Custom/Unknown Cluster"} ${formatHex(id)}
+                                        ${clusters[id]?.label ?? "Custom/Unknown Cluster"} ${formatClusterIdHex(id)}
                                         ${bound ? html`<span class="chip-state">Bound</span>` : nothing}
                                     </li>
                                 `;

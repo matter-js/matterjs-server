@@ -31,7 +31,7 @@ import { computeActiveClusterFeatures } from "../util/cluster-features.js";
 import { DevModeService } from "../util/dev-mode-service.js";
 import { getEndpointLabel } from "../util/endpoint-label.js";
 import { errorText } from "../util/error-text.js";
-import { formatHex, formatNodeAddress, getEffectiveFabricIndex } from "../util/format_hex.js";
+import { formatClusterIdLine, formatHex, formatNodeAddress, getEffectiveFabricIndex } from "../util/format_hex.js";
 import {
     decodeLabelList,
     describeLabelListEntry,
@@ -184,7 +184,7 @@ class MatterClusterView extends LitElement {
                                 Endpoint ${this.endpoint}</b
                             >
                         </div>
-                        <div slot="supporting-text">ClusterId ${this.cluster} (${formatHex(this.cluster)})</div>
+                        <div slot="supporting-text">${formatClusterIdLine(this.cluster)}</div>
                     </md-list-item>
                     <md-divider></md-divider>
                     ${clusterAttributes(this.node.attributes, this.endpoint, this.cluster).map(
