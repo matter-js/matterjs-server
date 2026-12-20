@@ -29,27 +29,40 @@ export function formatHex(value: number | bigint): string {
     return `0x${hex}`;
 }
 
-/**
- * Split a manufacturer-specific cluster id (above 0xFFFF, vendor id in the upper 16 bits) into its vendor prefix
- * and cluster suffix. Returns undefined for standard cluster ids.
- *
- * Example: 323615749 (0x1349FC05) -> "Vendor 0x1349 · Cluster 0xFC05"
- */
-export function formatMfrClusterParts(clusterId: number): string | undefined {
-    if (clusterId <= 0xffff) return undefined;
-    return `Vendor ${formatHex(Math.floor(clusterId / 0x10000))} · Cluster ${formatHex(clusterId % 0x10000)}`;
+/** Vendor id in the upper 16 bits of a manufacturer-specific cluster id, or undefined for a standard one. */
+export function mfrClusterVendorId(clusterId: number): number | undefined {
+    return clusterId > 0xffff ? Math.floor(clusterId / 0x10000) : undefined;
 }
 
-/** "ClusterId 6 (0x0006)", or "ClusterId 323615749 (0x1349FC05) · Vendor 0x1349 · Cluster 0xFC05". */
-export function formatClusterIdLine(clusterId: number): string {
-    const parts = formatMfrClusterParts(clusterId);
+/**
+ * Split a manufacturer-specific cluster id into its vendor prefix and cluster suffix. Returns undefined for standard
+ * cluster ids.
+ *
+ * Example: 323615749 (0x1349FC05) -> "Vendor 0x1349 (Apple Home) · Cluster 0xFC05"
+ */
+export function formatMfrClusterParts(
+    clusterId: number,
+    vendorNameOf?: (vendorId: number) => string | undefined,
+): string | undefined {
+    const vendorId = mfrClusterVendorId(clusterId);
+    if (vendorId === undefined) return undefined;
+    const name = vendorNameOf?.(vendorId);
+    return `Vendor ${formatHex(vendorId)}${name ? ` (${name})` : ""} · Cluster ${formatHex(clusterId % 0x10000)}`;
+}
+
+/** "ClusterId 6 (0x0006)", or "ClusterId 323615749 (0x1349FC05) · Vendor 0x1349 (Apple Home) · Cluster 0xFC05". */
+export function formatClusterIdLine(
+    clusterId: number,
+    vendorNameOf?: (vendorId: number) => string | undefined,
+): string {
+    const parts = formatMfrClusterParts(clusterId, vendorNameOf);
     return `ClusterId ${clusterId} (${formatHex(clusterId)})${parts ? ` · ${parts}` : ""}`;
 }
 
-/** "0x0006", or "0x1349FC05 (Vendor 0x1349 · Cluster 0xFC05)". */
-export function formatClusterIdHex(clusterId: number): string {
-    const parts = formatMfrClusterParts(clusterId);
-    return parts ? `${formatHex(clusterId)} (${parts})` : formatHex(clusterId);
+/** "0x0006", or "0x1349FC05 [Vendor 0x1349 (Apple Home) · Cluster 0xFC05]". */
+export function formatClusterIdHex(clusterId: number, vendorNameOf?: (vendorId: number) => string | undefined): string {
+    const parts = formatMfrClusterParts(clusterId, vendorNameOf);
+    return parts ? `${formatHex(clusterId)} [${parts}]` : formatHex(clusterId);
 }
 
 /**

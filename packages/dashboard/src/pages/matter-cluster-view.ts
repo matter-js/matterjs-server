@@ -31,7 +31,13 @@ import { computeActiveClusterFeatures } from "../util/cluster-features.js";
 import { DevModeService } from "../util/dev-mode-service.js";
 import { getEndpointLabel } from "../util/endpoint-label.js";
 import { errorText } from "../util/error-text.js";
-import { formatClusterIdLine, formatHex, formatNodeAddress, getEffectiveFabricIndex } from "../util/format_hex.js";
+import {
+    formatClusterIdLine,
+    formatHex,
+    formatNodeAddress,
+    getEffectiveFabricIndex,
+    mfrClusterVendorId,
+} from "../util/format_hex.js";
 import {
     decodeLabelList,
     describeLabelListEntry,
@@ -41,6 +47,7 @@ import {
 } from "../util/label-list.js";
 import { decodeSemanticTagList, DESCRIPTOR_CLUSTER_ID, TAG_LIST_ATTR } from "../util/semantic-tags.js";
 import { infoPanelStyles, notFoundStyles } from "../util/shared-styles.js";
+import { loadVendorNames, vendorName } from "../util/vendor-names.js";
 import {
     BaseClusterCommands,
     getClusterCommandsTag,
@@ -153,6 +160,10 @@ class MatterClusterView extends LitElement {
         const nodeHex = formatNodeAddress(fabricIndex, this.node.node_id);
 
         const clusterName = clusters[this.cluster]?.label ?? "Custom/Unknown Cluster";
+        const vendorId = mfrClusterVendorId(this.cluster);
+        if (vendorId !== undefined) {
+            void loadVendorNames(this.client, [vendorId]).then(added => added && this.requestUpdate());
+        }
         const endpointLabel = getEndpointLabel(this.node, this.endpoint);
 
         return html`
@@ -184,7 +195,7 @@ class MatterClusterView extends LitElement {
                                 Endpoint ${this.endpoint}</b
                             >
                         </div>
-                        <div slot="supporting-text">${formatClusterIdLine(this.cluster)}</div>
+                        <div slot="supporting-text">${formatClusterIdLine(this.cluster, vendorName)}</div>
                     </md-list-item>
                     <md-divider></md-divider>
                     ${clusterAttributes(this.node.attributes, this.endpoint, this.cluster).map(
