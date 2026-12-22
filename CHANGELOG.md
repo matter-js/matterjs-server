@@ -8,7 +8,7 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
-- Enhancement: (@lboue) Dashboard: The endpoint and cluster views show the vendor id, vendor name and cluster part of a manufacturer-specific cluster id, e.g. `Vendor 0x117C (IKEA of Sweden) · Cluster 0xFC01`
+- Enhancement: (@lboue) Dashboard: The endpoint and cluster views show the vendor name, vendor id and cluster part of a manufacturer-specific cluster id, e.g. `IKEA of Sweden (0x117C) · Cluster 0xFC01`
 
 ## 1.6.2 (2026-12-17)
 

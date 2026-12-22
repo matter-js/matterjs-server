@@ -28,12 +28,12 @@ describe("formatMfrClusterParts", () => {
         expect(formatMfrClusterParts(0xfc00, apple)).to.equal(undefined);
     });
     it("splits a manufacturer-specific id into vendor prefix and cluster suffix", () => {
-        expect(formatMfrClusterParts(323615749)).to.equal("Vendor 0x1349 · Cluster 0xFC05");
-        expect(formatMfrClusterParts(0x1522fc01)).to.equal("Vendor 0x1522 · Cluster 0xFC01");
+        expect(formatMfrClusterParts(323615749)).to.equal("Unknown Vendor (0x1349) · Cluster 0xFC05");
+        expect(formatMfrClusterParts(0x1522fc01)).to.equal("Unknown Vendor (0x1522) · Cluster 0xFC01");
     });
-    it("adds the vendor name when known", () => {
-        expect(formatMfrClusterParts(323615749, apple)).to.equal("Vendor 0x1349 (Apple Home) · Cluster 0xFC05");
-        expect(formatMfrClusterParts(0x1522fc01, apple)).to.equal("Vendor 0x1522 · Cluster 0xFC01");
+    it("names the vendor when known", () => {
+        expect(formatMfrClusterParts(323615749, apple)).to.equal("Apple Home (0x1349) · Cluster 0xFC05");
+        expect(formatMfrClusterParts(0x1522fc01, apple)).to.equal("Unknown Vendor (0x1522) · Cluster 0xFC01");
     });
 });
 
@@ -43,7 +43,7 @@ describe("formatClusterIdLine", () => {
     });
     it("appends the vendor split for manufacturer-specific ids", () => {
         expect(formatClusterIdLine(323615749, apple)).to.equal(
-            "ClusterId 323615749 (0x1349FC05) · Vendor 0x1349 (Apple Home) · Cluster 0xFC05",
+            "ClusterId 323615749 (0x1349FC05) · Apple Home (0x1349) · Cluster 0xFC05",
         );
     });
 });
@@ -51,8 +51,6 @@ describe("formatClusterIdLine", () => {
 describe("formatClusterIdHex", () => {
     it("formats standard and manufacturer-specific ids", () => {
         expect(formatClusterIdHex(6)).to.equal("0x0006");
-        expect(formatClusterIdHex(323615749, apple)).to.equal(
-            "0x1349FC05 [Vendor 0x1349 (Apple Home) · Cluster 0xFC05]",
-        );
+        expect(formatClusterIdHex(323615749, apple)).to.equal("0x1349FC05 [Apple Home (0x1349) · Cluster 0xFC05]");
     });
 });

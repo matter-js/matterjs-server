@@ -38,7 +38,7 @@ export function mfrClusterVendorId(clusterId: number): number | undefined {
  * Split a manufacturer-specific cluster id into its vendor prefix and cluster suffix. Returns undefined for standard
  * cluster ids.
  *
- * Example: 323615749 (0x1349FC05) -> "Vendor 0x1349 (Apple Home) · Cluster 0xFC05"
+ * Example: 323615749 (0x1349FC05) -> "Apple Home (0x1349) · Cluster 0xFC05"
  */
 export function formatMfrClusterParts(
     clusterId: number,
@@ -46,11 +46,11 @@ export function formatMfrClusterParts(
 ): string | undefined {
     const vendorId = mfrClusterVendorId(clusterId);
     if (vendorId === undefined) return undefined;
-    const name = vendorNameOf?.(vendorId);
-    return `Vendor ${formatHex(vendorId)}${name ? ` (${name})` : ""} · Cluster ${formatHex(clusterId % 0x10000)}`;
+    const name = vendorNameOf?.(vendorId) ?? "Unknown Vendor";
+    return `${name} (${formatHex(vendorId)}) · Cluster ${formatHex(clusterId % 0x10000)}`;
 }
 
-/** "ClusterId 6 (0x0006)", or "ClusterId 323615749 (0x1349FC05) · Vendor 0x1349 (Apple Home) · Cluster 0xFC05". */
+/** "ClusterId 6 (0x0006)", or "ClusterId 323615749 (0x1349FC05) · Apple Home (0x1349) · Cluster 0xFC05". */
 export function formatClusterIdLine(
     clusterId: number,
     vendorNameOf?: (vendorId: number) => string | undefined,
@@ -59,7 +59,7 @@ export function formatClusterIdLine(
     return `ClusterId ${clusterId} (${formatHex(clusterId)})${parts ? ` · ${parts}` : ""}`;
 }
 
-/** "0x0006", or "0x1349FC05 [Vendor 0x1349 (Apple Home) · Cluster 0xFC05]". */
+/** "0x0006", or "0x1349FC05 [Apple Home (0x1349) · Cluster 0xFC05]". */
 export function formatClusterIdHex(clusterId: number, vendorNameOf?: (vendorId: number) => string | undefined): string {
     const parts = formatMfrClusterParts(clusterId, vendorNameOf);
     return parts ? `${formatHex(clusterId)} [${parts}]` : formatHex(clusterId);
