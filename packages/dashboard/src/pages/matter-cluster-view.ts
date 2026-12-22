@@ -26,6 +26,7 @@ import { renderSemanticTagChips } from "../components/semantic-tag-chips.js";
 import "../components/ha-svg-icon";
 import "../pages/components/node-details";
 // Cluster command components (auto-register on import)
+import { fireAndForget } from "../util/async-handler.js";
 import { toNumber } from "../util/attribute-shapes.js";
 import { computeActiveClusterFeatures } from "../util/cluster-features.js";
 import { DevModeService } from "../util/dev-mode-service.js";
@@ -162,7 +163,7 @@ class MatterClusterView extends LitElement {
         const clusterName = clusters[this.cluster]?.label ?? "Custom/Unknown Cluster";
         const vendorId = mfrClusterVendorId(this.cluster);
         if (vendorId !== undefined) {
-            void loadVendorNames(this.client, [vendorId]).then(added => added && this.requestUpdate());
+            fireAndForget(loadVendorNames(this.client, [vendorId]).then(added => added && this.requestUpdate()));
         }
         const endpointLabel = getEndpointLabel(this.node, this.endpoint);
 

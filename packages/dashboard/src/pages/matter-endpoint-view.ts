@@ -21,6 +21,7 @@ import { clientContext, tickContext } from "../client/client-context.js";
 import { clusters } from "../client/models/descriptions.js";
 import "../components/ha-svg-icon";
 import { renderSemanticTagChips } from "../components/semantic-tag-chips.js";
+import { fireAndForget } from "../util/async-handler.js";
 import { BINDING_CLUSTER_ID, boundClientClusterIds, sourceClientClusters } from "../util/binding.js";
 import { getEndpointLabel } from "../util/endpoint-label.js";
 import { getEndpointDeviceTypes } from "../util/endpoints.js";
@@ -170,7 +171,7 @@ class MatterEndpointView extends LitElement {
 
     private _loadVendorNames(clusterIds: number[]) {
         const vendorIds = clusterIds.flatMap(id => mfrClusterVendorId(id) ?? []);
-        void loadVendorNames(this.client, vendorIds).then(added => added && this.requestUpdate());
+        fireAndForget(loadVendorNames(this.client, vendorIds).then(added => added && this.requestUpdate()));
     }
 
     private _goBack() {

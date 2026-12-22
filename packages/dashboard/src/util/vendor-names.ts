@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { ConnectionClosedError } from "@matter-server/ws-client";
+
 /** Vendor-name cache shared by all views, filled from the server's `get_vendor_names` command. */
 
 export interface VendorNameSource {
@@ -12,7 +14,7 @@ export interface VendorNameSource {
 
 /** `null`: asked without getting a name; not asked again, so a failing server is not polled on every render. */
 const names = new Map<number, string | null>();
-const pending = new Set<number>();
+const pending = new Map<number, Promise<void>>();
 let version = 0;
 
 export function vendorName(vendorId: number): string | undefined {
@@ -24,26 +26,41 @@ export function vendorNamesVersion(): number {
     return version;
 }
 
-/** Fetches names not yet known or in flight. Resolves true when new names were added. Never rejects. */
+/**
+ * Fetches names not yet known; an id already in flight is awaited, not requested again. Resolves true when any id that
+ * was unknown at the call now has a name, so every waiting view can re-render. Never rejects.
+ */
 export async function loadVendorNames(source: VendorNameSource, vendorIds: Iterable<number>): Promise<boolean> {
-    const missing = [...new Set(vendorIds)].filter(id => !names.has(id) && !pending.has(id));
-    if (missing.length === 0) return false;
-    missing.forEach(id => pending.add(id));
-    let added = false;
+    const unknown = [...new Set(vendorIds)].filter(id => !names.has(id));
+    const missing = unknown.filter(id => !pending.has(id));
+    if (missing.length > 0) {
+        const request = fetchVendorNames(source, missing);
+        missing.forEach(id => pending.set(id, request));
+    }
+    await Promise.all(unknown.map(id => pending.get(id)));
+    return unknown.some(id => vendorName(id) !== undefined);
+}
+
+async function fetchVendorNames(source: VendorNameSource, vendorIds: number[]): Promise<void> {
     let result: Record<string, string> = {};
     try {
-        result = await source.getVendorNames(missing);
-    } catch {
-        // Fall back to the bare vendor id.
+        result = await source.getVendorNames(vendorIds);
+    } catch (error) {
+        console.warn("Vendor name lookup failed:", error);
+        if (error instanceof ConnectionClosedError) {
+            // The dashboard reconnects without a page reload, so these ids must stay askable.
+            vendorIds.forEach(id => pending.delete(id));
+            return;
+        }
     }
-    for (const id of missing) {
+    let added = false;
+    for (const id of vendorIds) {
         const name = result[String(id)];
         names.set(id, name || null);
         pending.delete(id);
         if (name) added = true;
     }
     if (added) version++;
-    return added;
 }
 
 export function resetVendorNames(): void {
