@@ -29,6 +29,42 @@ export function formatHex(value: number | bigint): string {
     return `0x${hex}`;
 }
 
+/** Vendor id in the upper 16 bits of a manufacturer-specific cluster id, or undefined for a standard one. */
+export function mfrClusterVendorId(clusterId: number): number | undefined {
+    return clusterId > 0xffff ? Math.floor(clusterId / 0x10000) : undefined;
+}
+
+/**
+ * Split a manufacturer-specific cluster id into its vendor prefix and cluster suffix. Returns undefined for standard
+ * cluster ids.
+ *
+ * Example: 323615749 (0x1349FC05) -> "Apple Home (0x1349) · Cluster 0xFC05"
+ */
+export function formatMfrClusterParts(
+    clusterId: number,
+    vendorNameOf?: (vendorId: number) => string | undefined,
+): string | undefined {
+    const vendorId = mfrClusterVendorId(clusterId);
+    if (vendorId === undefined) return undefined;
+    const name = vendorNameOf?.(vendorId) ?? "Unknown Vendor";
+    return `${name} (${formatHex(vendorId)}) · Cluster ${formatHex(clusterId % 0x10000)}`;
+}
+
+/** "ClusterId 6 (0x0006)", or "ClusterId 323615749 (0x1349FC05) · Apple Home (0x1349) · Cluster 0xFC05". */
+export function formatClusterIdLine(
+    clusterId: number,
+    vendorNameOf?: (vendorId: number) => string | undefined,
+): string {
+    const parts = formatMfrClusterParts(clusterId, vendorNameOf);
+    return `ClusterId ${clusterId} (${formatHex(clusterId)})${parts ? ` · ${parts}` : ""}`;
+}
+
+/** "0x0006", or "0x1349FC05 [Apple Home (0x1349) · Cluster 0xFC05]". */
+export function formatClusterIdHex(clusterId: number, vendorNameOf?: (vendorId: number) => string | undefined): string {
+    const parts = formatMfrClusterParts(clusterId, vendorNameOf);
+    return parts ? `${formatHex(clusterId)} [${parts}]` : formatHex(clusterId);
+}
+
 /**
  * Format a node address in Matter format: @fabricIndex:nodeIdHex
  * For test nodes (where fabric index is unknown), uses "?" as the fabric index.
