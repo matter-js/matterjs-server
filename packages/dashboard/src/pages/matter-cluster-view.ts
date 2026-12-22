@@ -180,8 +180,8 @@ class MatterClusterView extends LitElement {
                     <md-list-item>
                         <div slot="headline">
                             <b
-                                >Attributes of ${clusters[this.cluster]?.label ?? "Custom/Unknown Cluster"} Cluster on
-                                Endpoint ${this.endpoint}</b
+                                >Attributes of ${clusters[this.cluster]?.label ?? "Custom/Unknown"} Cluster on Endpoint
+                                ${this.endpoint}</b
                             >
                         </div>
                         <div slot="supporting-text">ClusterId ${this.cluster} (${formatHex(this.cluster)})</div>
