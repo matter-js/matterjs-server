@@ -92,7 +92,7 @@ export class MockMatterServer {
      */
     async start(): Promise<void> {
         return new Promise((resolve, reject) => {
-            this.server = new WebSocketServer({ port: this.port });
+            this.server = new WebSocketServer({ host: "127.0.0.1", port: this.port });
 
             this.server.on("listening", () => {
                 resolve();
