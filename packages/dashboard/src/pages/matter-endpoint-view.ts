@@ -21,12 +21,20 @@ import { clientContext, tickContext } from "../client/client-context.js";
 import { clusters } from "../client/models/descriptions.js";
 import "../components/ha-svg-icon";
 import { renderSemanticTagChips } from "../components/semantic-tag-chips.js";
+import { fireAndForget } from "../util/async-handler.js";
 import { BINDING_CLUSTER_ID, boundClientClusterIds, sourceClientClusters } from "../util/binding.js";
 import { getEndpointLabel } from "../util/endpoint-label.js";
 import { getEndpointDeviceTypes } from "../util/endpoints.js";
-import { formatHex, formatNodeAddress, getEffectiveFabricIndex } from "../util/format_hex.js";
+import {
+    formatClusterIdHex,
+    formatClusterIdLine,
+    formatNodeAddress,
+    getEffectiveFabricIndex,
+    mfrClusterVendorId,
+} from "../util/format_hex.js";
 import { getEndpointSemanticTags } from "../util/semantic-tags.js";
 import { infoPanelStyles, notFoundStyles } from "../util/shared-styles.js";
+import { loadVendorNames, vendorName, vendorNamesVersion } from "../util/vendor-names.js";
 import { bindingContext } from "./components/context.js";
 
 declare global {
@@ -87,6 +95,7 @@ class MatterEndpointView extends LitElement {
         const hasBindingCluster = endpointClusters.includes(BINDING_CLUSTER_ID);
         const endpointLabel = getEndpointLabel(this.node, this.endpoint);
         const semanticTags = getEndpointSemanticTags(this.node, this.endpoint);
+        this._loadVendorNames([...endpointClusters, ...sourceClientClusters(this.node, this.endpoint)]);
 
         return html`
             <dashboard-header
@@ -141,7 +150,7 @@ class MatterEndpointView extends LitElement {
                     ${guard(
                         // Must name the rendered set itself; anything derived from the attribute
                         // cache depends on how that cache mutates and can go stale.
-                        [nodeId, this.endpoint, endpointClusters.join(",")],
+                        [nodeId, this.endpoint, endpointClusters.join(","), vendorNamesVersion()],
                         () =>
                             endpointClusters.map(cluster => {
                                 return html`
@@ -149,7 +158,7 @@ class MatterEndpointView extends LitElement {
                                         <div slot="headline">
                                             ${clusters[cluster]?.label ?? "Custom/Unknown Cluster"}
                                         </div>
-                                        <div slot="supporting-text">ClusterId ${cluster} (${formatHex(cluster)})</div>
+                                        <div slot="supporting-text">${formatClusterIdLine(cluster, vendorName)}</div>
                                         <ha-svg-icon slot="end" .path=${mdiChevronRight}></ha-svg-icon>
                                     </md-list-item>
                                 `;
@@ -158,6 +167,11 @@ class MatterEndpointView extends LitElement {
                 </md-list>
             </div>
         `;
+    }
+
+    private _loadVendorNames(clusterIds: number[]) {
+        const vendorIds = clusterIds.flatMap(id => mfrClusterVendorId(id) ?? []);
+        fireAndForget(loadVendorNames(this.client, vendorIds).then(added => added && this.requestUpdate()));
     }
 
     private _goBack() {
@@ -179,7 +193,8 @@ class MatterEndpointView extends LitElement {
                                 const bound = boundClusterIds.has(id);
                                 return html`
                                     <li class=${bound ? "chip chip-bound" : "chip"}>
-                                        ${clusters[id]?.label ?? "Custom/Unknown Cluster"} ${formatHex(id)}
+                                        ${clusters[id]?.label ?? "Custom/Unknown Cluster"}
+                                        ${formatClusterIdHex(id, vendorName)}
                                         ${bound ? html`<span class="chip-state">Bound</span>` : nothing}
                                     </li>
                                 `;

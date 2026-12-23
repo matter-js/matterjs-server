@@ -131,8 +131,6 @@ describe("ConfigStorage", () => {
                 await config.markPeerSettingsRepaired("server");
                 await config.markPeerSettingsRepaired("server-2-fff1");
 
-                // Both, not just the most recent: a server started against the other fabric must not
-                // repeat a repair that already ran for it.
                 expect(config.hasRepairedPeerSettings("server")).to.be.true;
                 expect(config.hasRepairedPeerSettings("server-2-fff1")).to.be.true;
                 expect(config.hasRepairedPeerSettings("server-3-fff1")).to.be.false;

@@ -26,12 +26,19 @@ import { renderSemanticTagChips } from "../components/semantic-tag-chips.js";
 import "../components/ha-svg-icon";
 import "../pages/components/node-details";
 // Cluster command components (auto-register on import)
+import { fireAndForget } from "../util/async-handler.js";
 import { toNumber } from "../util/attribute-shapes.js";
 import { computeActiveClusterFeatures } from "../util/cluster-features.js";
 import { DevModeService } from "../util/dev-mode-service.js";
 import { getEndpointLabel } from "../util/endpoint-label.js";
 import { errorText } from "../util/error-text.js";
-import { formatHex, formatNodeAddress, getEffectiveFabricIndex } from "../util/format_hex.js";
+import {
+    formatClusterIdLine,
+    formatHex,
+    formatNodeAddress,
+    getEffectiveFabricIndex,
+    mfrClusterVendorId,
+} from "../util/format_hex.js";
 import {
     decodeLabelList,
     describeLabelListEntry,
@@ -41,6 +48,7 @@ import {
 } from "../util/label-list.js";
 import { decodeSemanticTagList, DESCRIPTOR_CLUSTER_ID, TAG_LIST_ATTR } from "../util/semantic-tags.js";
 import { infoPanelStyles, notFoundStyles } from "../util/shared-styles.js";
+import { loadVendorNames, vendorName } from "../util/vendor-names.js";
 import {
     BaseClusterCommands,
     getClusterCommandsTag,
@@ -153,6 +161,10 @@ class MatterClusterView extends LitElement {
         const nodeHex = formatNodeAddress(fabricIndex, this.node.node_id);
 
         const clusterName = clusters[this.cluster]?.label ?? "Custom/Unknown Cluster";
+        const vendorId = mfrClusterVendorId(this.cluster);
+        if (vendorId !== undefined) {
+            fireAndForget(loadVendorNames(this.client, [vendorId]).then(added => added && this.requestUpdate()));
+        }
         const endpointLabel = getEndpointLabel(this.node, this.endpoint);
 
         return html`
@@ -180,11 +192,11 @@ class MatterClusterView extends LitElement {
                     <md-list-item>
                         <div slot="headline">
                             <b
-                                >Attributes of ${clusters[this.cluster]?.label ?? "Custom/Unknown Cluster"} Cluster on
-                                Endpoint ${this.endpoint}</b
+                                >Attributes of ${clusters[this.cluster]?.label ?? "Custom/Unknown"} Cluster on Endpoint
+                                ${this.endpoint}</b
                             >
                         </div>
-                        <div slot="supporting-text">ClusterId ${this.cluster} (${formatHex(this.cluster)})</div>
+                        <div slot="supporting-text">${formatClusterIdLine(this.cluster, vendorName)}</div>
                     </md-list-item>
                     <md-divider></md-divider>
                     ${clusterAttributes(this.node.attributes, this.endpoint, this.cluster).map(

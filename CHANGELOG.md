@@ -8,31 +8,45 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
-- Enhancement: Update matter.js to 0.18.2 and the bundled DCL data to 2026.12.11
+- Enhancement: (@lboue) Dashboard: The endpoint and cluster views show the vendor name, vendor id and cluster part of a manufacturer-specific cluster id, e.g. `IKEA of Sweden (0x117C) · Cluster 0xFC01`
+- Enhancement: Docker: The image is based on distroless (`nodejs24-debian13`) and is about 45 % smaller, without a shell, package manager, npm or curl. It runs with `--read-only`, `--cap-drop=ALL` and `--security-opt=no-new-privileges`, which the compose file and docs now use. See "Security Hardening" in the Docker docs
+- Enhancement: Docker: Release images carry an SBOM and build provenance attestation
+- Adjustment: Docker: `ping` also works with `--cap-drop=ALL` if `net.ipv4.ping_group_range` includes the container's group 1000. Docker sets this for containers with their own network; with host networking it is the host's setting, which some distributions (e.g. Debian 12) leave disabled. Without the hardening flags, ping works as before. See "Pinging device fails" in the Docker docs
+- Adjustment: Docker: `docker exec … sh` no longer works because the image has no shell; the health check runs with Node.js
+
+## 1.6.2 (2026-12-17)
+
+- Enhancement: Update matter.js to 0.18.2
     - The env var `MATTER_LOG_FORMAT` also accepts `json`: each console log message is written as one line of JSON
     - Several optimizations and fixes
 - Enhancement: (@lboue) Dashboard: The User Label cluster has its own panel to add, edit and remove labels
 - Enhancement: (@lboue) Dashboard: The node label of a bridged device can be edited in its Bridged Device Basic Information panel
 - Enhancement: (@lboue) Dashboard: The Water Heater Mode cluster has its own panel that shows the current mode and changes it
 - Enhancement: (@lboue) Dashboard: The Commodity Tariff panel shows the current and next price and the schedules of today and tomorrow also for a device that only reports its tariff calendar, and shows friendly credit, auxiliary load, peak period and power threshold of the current and next period
-- Enhancement: (@fuxiaoming-lumi) The Aqara lighting custom cluster (0x115ffc0f) follows revision 10 of the Aqara manufacturer extension: brightness limits, built-in and user-defined effects, the current effect, flow mode, LED grid, installation and color temperature mode attributes, the effect commands and the features are added. `AqaraLedStripCluster` is renamed to `AqaraLightingCluster`, and `musicSyncEnabled`, `musicSyncEffect` and `musicSyncSensitivity` to `enableFlowMode`, `flowModeEffect` and `flowModeSensitivity`, whose effect values now start with `Undefined` (0). The `effectData` octet string layout is `packages/custom-clusters/docs/aqara-lighting-effect-data.md`
+- Enhancement: (@fuxiaoming-lumi) The Aqara lighting custom cluster (0x115ffc0f) follows revision 10 of the Aqara manufacturer extension: brightness limits, built-in and user-defined effects, the current effect, music sync, LED grid, installation and color temperature mode attributes, the effect commands and the features are added. `AqaraLedStripCluster` is renamed to `AqaraLightingCluster`, `musicSyncEnabled` is renamed to `enableMusicSync`, and `musicSyncEffect` values now start with `Undefined` (0). The `effectData` octet string layout is `packages/custom-clusters/docs/aqara-lighting-effect-data.md`
 - Enhancement: (@lboue) Dashboard: The Thermostat panel can create, edit, remove and activate schedules
 - Enhancement: (@lboue) Dashboard: The Electrical Grid Conditions cluster has its own panel showing whether local generation is available, and the current and forecast carbon intensity and level of the grid and of the premises
 - Enhancement: Dashboard: Every node page has an "Export node" button. It saves the node as a file that the "Import node" button on the server page loads as a test node, like a Home Assistant diagnostics download
+- Enhancement: Dashboard: The node list has a search field that filters the nodes by name, node ID (decimal or hex), vendor, product or serial number while you type. The search is kept in the URL (`?q=`), so a filtered list can be bookmarked
 - Enhancement: (@lboue) Adds Apple's manufacturer attributes of the Thermostat cluster, which back the Adaptive Temperature feature of Apple Home, to the custom cluster definitions
-- Enhancement: Docker: The image is based on distroless (`nodejs24-debian13`) and is about 45 % smaller, without a shell, package manager, npm or curl. It runs with `--read-only`, `--cap-drop=ALL` and `--security-opt=no-new-privileges`, which the compose file and docs now use. See "Security Hardening" in the Docker docs
-- Enhancement: Docker: Release images carry an SBOM and build provenance attestation
-- Adjustment: Docker: `ping` also works with `--cap-drop=ALL` if `net.ipv4.ping_group_range` includes the container's group 1000. Docker sets this for containers with their own network; with host networking it is the host's setting, which some distributions (e.g. Debian 12) leave disabled. Without the hardening flags, ping works as before. See "Pinging device fails" in the Docker docs
-- Adjustment: Docker: `docker exec … sh` no longer works because the image has no shell; the health check runs with Node.js
+- Enhancement: A camera stream for a browser can be larger than the browser's stated decoding level allows (H.264 level 3.1, at most 1280x720): a larger `max_resolution` raises that limit, at the frame rate the level allows
+- Enhancement: Dashboard: the camera resolution picker also lists the sizes the camera states for its streams
+- Enhancement: When a camera refuses a video size, the server also tries the stream sizes the camera states between the halved sizes, so a 1440p request on a camera that states 1080p and 360p gets 1080p
+- Enhancement: Adds the five custom clusters that Heiman published: temperature and humidity (offsets, dew point, heat index, thresholds), smoke and CO (particle type), indicator lights, sound (volume, siren, mute) and system settings (Do Not Disturb, diagnostics, child device joining)
+- Enhancement: (@BryanH1128) Adds the custom clusters of the Zimi Smarter Switch and Smarter Power Point (button colors and brightness, proximity, child lock and auto-off) to the custom cluster definitions
 - Adjustment: `send_webrtc_provider_command` with `ProvideOffer` or `SolicitOffer` now sends the new session's `webrtc_callback` events to the sending connection only after the command's response, like `camera_start_stream`, so the client knows the session id first
+- Fix: Nodes that an older server version stored as disabled are enabled on every start. Before, the server did this only once, so a node that was missed then was never connected and stayed unavailable
 - Fix: A group command with the name of a response command, such as `addGroupResponse`, is refused as an invalid argument instead of failing with an unknown error
 - Fix: A camera's WebRTC offer or answer that arrives before the camera's response to the request that opens the stream is no longer refused
+- Fix: When every camera encoder is held by streams the server cannot free, a camera stream start asks the camera once and then uses an existing stream or fails with no capacity, instead of sending up to 32 requests that can narrow another controller's stream
+- Fix: `camera_provide_ice_candidates` with many candidates for an open camera session sends them to the camera in several messages that each fit, as it already did for a session that is still starting
 - Fix: Dashboard: the camera live view now uses the connection candidates a camera sends before its answer
 - Fix: A camera stream for a browser stays within the decoding level the browser states, such as H.264 level 3.1, also when the frame size is not a multiple of 16 pixels (8 for H.265), as with a 4:3 image sensor
 - Fix: Dashboard: the Node Label field no longer jumps back to the stored label while you type it, and the panel stays visible (read only) while the node is offline
 - Fix: `device_command` and `batched_device_commands` with a `command_name` in snake_case return the command's response instead of an empty object, and no longer write the raw response to the warning log
 - Fix: The debug logs of the server and the TypeScript client mask secrets in command responses: Thread datasets, Wi-Fi passphrases, PINs, group keys and passcode verifiers
 - Fix: (@lboue) Dashboard: Thermostat schedule and preset handles made of readable text, such as `eco`, are shown as text instead of hex
+- Fix: The server no longer downloads the development certificates from the connectedhomeip GitHub repository at startup and in the daily update, because the bundled DCL data already contains them. This used up the GitHub API limit of 60 requests per hour that all devices on the network share. Set the env var `MATTER_DCL_FETCHGITHUBCERTIFICATES=true` to download them again, e.g. for a development certificate added after the bundled DCL data was built
 
 ## 1.6.1 (2026-11-25)
 

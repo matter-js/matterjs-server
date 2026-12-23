@@ -7,6 +7,11 @@ from chip.clusters.cluster_defs.AqaraOccupantLocationCluster import AqaraOccupan
 from chip.clusters.cluster_defs.DraftElectricalMeasurementCluster import DraftElectricalMeasurementCluster
 from chip.clusters.cluster_defs.EveCluster import EveCluster
 from chip.clusters.cluster_defs.HeimanCluster import HeimanCluster
+from chip.clusters.cluster_defs.HeimanSmokeCoCluster import HeimanSmokeCoCluster
+from chip.clusters.cluster_defs.HeimanSoundCluster import HeimanSoundCluster
+from chip.clusters.cluster_defs.HeimanSystemSettingsCluster import HeimanSystemSettingsCluster
+from chip.clusters.cluster_defs.HeimanTemperatureHumidityCluster import HeimanTemperatureHumidityCluster
+from chip.clusters.cluster_defs.HeimanVisualIndicatorCluster import HeimanVisualIndicatorCluster
 from chip.clusters.cluster_defs.IkeaValveCalibrationCluster import IkeaValveCalibrationCluster
 from chip.clusters.cluster_defs.InovelliCluster import InovelliCluster
 from chip.clusters.cluster_defs.NeoCluster import NeoCluster
@@ -21,6 +26,8 @@ from chip.clusters.cluster_defs.YeelightEnhancedColorEffectConfigV2Cluster impor
     YeelightEnhancedColorEffectConfigV2Cluster,
 )
 from chip.clusters.cluster_defs.YeelightOverTheAirCluster import YeelightOverTheAirCluster
+from chip.clusters.cluster_defs.ZimiSenoaCluster import ZimiSenoaCluster
+from chip.clusters.cluster_defs.ZimiSwitchCluster import ZimiSwitchCluster
 
 ALL_CUSTOM_CLUSTERS: dict = {
     AqaraAmbientSensingConfigurationCluster.id: AqaraAmbientSensingConfigurationCluster,
@@ -30,6 +37,11 @@ ALL_CUSTOM_CLUSTERS: dict = {
     DraftElectricalMeasurementCluster.id: DraftElectricalMeasurementCluster,
     EveCluster.id: EveCluster,
     HeimanCluster.id: HeimanCluster,
+    HeimanSmokeCoCluster.id: HeimanSmokeCoCluster,
+    HeimanSoundCluster.id: HeimanSoundCluster,
+    HeimanSystemSettingsCluster.id: HeimanSystemSettingsCluster,
+    HeimanTemperatureHumidityCluster.id: HeimanTemperatureHumidityCluster,
+    HeimanVisualIndicatorCluster.id: HeimanVisualIndicatorCluster,
     IkeaValveCalibrationCluster.id: IkeaValveCalibrationCluster,
     InovelliCluster.id: InovelliCluster,
     NeoCluster.id: NeoCluster,
@@ -42,6 +54,8 @@ ALL_CUSTOM_CLUSTERS: dict = {
     YeelightCubeControlCluster.id: YeelightCubeControlCluster,
     YeelightEnhancedColorEffectConfigV2Cluster.id: YeelightEnhancedColorEffectConfigV2Cluster,
     YeelightOverTheAirCluster.id: YeelightOverTheAirCluster,
+    ZimiSenoaCluster.id: ZimiSenoaCluster,
+    ZimiSwitchCluster.id: ZimiSwitchCluster,
 }
 
 __all__ = [
@@ -53,6 +67,11 @@ __all__ = [
     "DraftElectricalMeasurementCluster",
     "EveCluster",
     "HeimanCluster",
+    "HeimanSmokeCoCluster",
+    "HeimanSoundCluster",
+    "HeimanSystemSettingsCluster",
+    "HeimanTemperatureHumidityCluster",
+    "HeimanVisualIndicatorCluster",
     "IkeaValveCalibrationCluster",
     "InovelliCluster",
     "NeoCluster",
@@ -65,4 +84,6 @@ __all__ = [
     "YeelightCubeControlCluster",
     "YeelightEnhancedColorEffectConfigV2Cluster",
     "YeelightOverTheAirCluster",
+    "ZimiSenoaCluster",
+    "ZimiSwitchCluster",
 ]

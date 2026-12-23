@@ -57,7 +57,7 @@ export interface ControllerNodeOptions {
     enableOtaProvider: boolean;
 
     /**
-     * Where the one-shot repair of peers commissioned by an earlier version records that it has run.
+     * Where the repair of peers stored by an earlier version, which runs on each build, records that it has run.
      * Omit to skip the repair.
      */
     peerSettingsRepair?: PeerSettingsRepairMarker;
