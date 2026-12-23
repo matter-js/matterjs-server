@@ -386,6 +386,10 @@ export class AttributeDataCache {
                 }
 
                 for (const attribute of cluster.schema.attributes) {
+                    // matter.js state yields a default for a mandatory attribute even if the device does not implement it
+                    if (attribute.effectiveIsSupported === false) {
+                        continue;
+                    }
                     try {
                         const convertedValue = convertMatterToWebSocketTagBased(
                             clusterState[attribute.propertyName],
