@@ -75,6 +75,10 @@ RUN apt-get update \
     && setcap cap_net_raw+p /rootfs/usr/bin/ping \
     && echo "node:x:1000:1000::/home/node:/sbin/nologin" >> /rootfs/etc/passwd \
     && echo "node:x:1000:" >> /rootfs/etc/group \
+    # Distroless /var/run is a directory, not a link to /run. With this link the host's
+    # D-Bus can be mounted at either path.
+    && mkdir -p /rootfs/run/dbus /rootfs/var/run \
+    && ln -s /run/dbus /rootfs/var/run/dbus \
     && install -d -o 1000 -g 1000 /rootfs/data /rootfs/home/node
 
 FROM runtime
@@ -89,8 +93,6 @@ COPY --chmod=0644 healthcheck.mjs /app/healthcheck.mjs
 ENV LOG_LEVEL=info
 ENV STORAGE_PATH=/data
 ENV MATTER_LOG_FORMAT=ansi
-# Distroless /var/run is not a symlink to /run, where the docs mount the host's D-Bus
-ENV DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
 
 VOLUME ["/data"]
 

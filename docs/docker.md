@@ -352,7 +352,7 @@ For security reasons, by default the matter.js server is run as an unprivileged 
 
 #### D-Bus / BlueZ backend (recommended)
 
-Set `NOBLE_BINDINGS=dbus` (in addition to selecting the adapter) to make noble talk to the host's BlueZ daemon over D-Bus instead of opening a raw HCI socket. This keeps the container unprivileged and works with all [hardening flags](#security-hardening): the only host resource it needs is the system D-Bus socket, mounted read-only at `/run/dbus` (the image points `DBUS_SYSTEM_BUS_ADDRESS` there).
+Set `NOBLE_BINDINGS=dbus` (in addition to selecting the adapter) to make noble talk to the host's BlueZ daemon over D-Bus instead of opening a raw HCI socket. This keeps the container unprivileged and works with all [hardening flags](#security-hardening): the only host resource it needs is the system D-Bus socket, mounted read-only at `/run/dbus` (`/var/run/dbus` works too).
 
 ```bash
 docker run -d \
