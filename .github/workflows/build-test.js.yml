@@ -35,6 +35,7 @@ jobs:
                         - "package-lock.json"
                         - "packages/**"
                         - "docker/**"
+                        - ".dockerignore"
                         - ".github/workflows/build-test.js.yml"
             - name: Prepare testing environment
               uses: ./.github/actions/prepare-env
