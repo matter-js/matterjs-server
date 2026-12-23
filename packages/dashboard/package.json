@@ -51,6 +51,6 @@
         "rollup-plugin-copy": "^3.5.0",
         "serve": "^14.2.7",
         "tslib": "^2.9.1",
-        "vis-network": "^10.1.5"
+        "vis-network": "^10.3.0"
     }
 }

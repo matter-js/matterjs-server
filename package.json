@@ -58,13 +58,13 @@
         "@matter/testing": "0.18.2",
         "@nacho-iot/js-tools": "^0.2.0",
         "@types/mocha": "^10.0.10",
-        "glob": "^15.0.0",
+        "glob": "^15.0.9",
         "globals": "^17.14.0",
-        "oxfmt": "^0.82.0",
+        "oxfmt": "^0.83.0",
         "oxlint": "^1.92.0",
-        "oxlint-tsgolint": "^7.0.2009",
+        "oxlint-tsgolint": "^7.1.2000",
         "tsx": "^4.23.15",
-        "typescript": "~7.0.2"
+        "typescript": "~7.1.2"
     },
     "overrides": {
         "mocha": {
