@@ -126,6 +126,10 @@ jobs:
             - name: Prepare host testing environment
               if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
               uses: ./.github/actions/prepare-env
+            # The hardened container has no CAP_NET_RAW and uses the runner's network, so ping needs this
+            - name: Allow unprivileged ICMP sockets
+              if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
+              run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
             - name: Run integration tests against server in Docker
               if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
               env:
@@ -165,6 +169,10 @@ jobs:
                   push: false
                   load: true
                   tags: matterjs-server:release-ci
+            # The hardened container has no CAP_NET_RAW and uses the runner's network, so ping needs this
+            - name: Allow unprivileged ICMP sockets
+              if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
+              run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
             - name: Run integration tests against release image
               if: needs.check-and-lint.outputs.docker-changes == 'true' || github.event.pull_request.user.login == 'dependabot[bot]'
               env:
