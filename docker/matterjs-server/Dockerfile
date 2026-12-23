@@ -1,5 +1,5 @@
 # Keep in step with the node:*-trixie-slim stages (Debian release, Node.js major): native addons and libraries are taken from there
-FROM gcr.io/distroless/nodejs24-debian13@sha256:51e7a46572a894c9c7be64145d557fc3f9ae167d52b86aa9dcf8daea99d06e55 AS runtime
+FROM gcr.io/distroless/nodejs24-debian13:latest@sha256:51e7a46572a894c9c7be64145d557fc3f9ae167d52b86aa9dcf8daea99d06e55 AS runtime
 
 # Replaced by `--build-context npm-packages=<dir>` with the release tarballs; empty by default
 FROM scratch AS npm-packages
