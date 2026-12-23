@@ -60,7 +60,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 COPY --from=runtime /etc/passwd /etc/group /rootfs/etc/
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends iputils-ping libudev1 \
+    && apt-get install -y --no-install-recommends iputils-ping libcap2-bin libudev1 \
     && mkdir -p /rootfs/var/lib/dpkg/status.d \
     && for pkg in iputils-ping libcap2 libidn2-0 libunistring5 libudev1; do \
         dpkg-query -L "$pkg" \
@@ -70,6 +70,9 @@ RUN apt-get update \
             done; \
         dpkg-query -s "$pkg" > "/rootfs/var/lib/dpkg/status.d/$pkg"; \
     done \
+    # Lets ping work when the host's net.ipv4.ping_group_range is closed. Permitted only
+    # (+p, ping raises it itself): with +ep the kernel refuses to execute ping under --cap-drop=ALL.
+    && setcap cap_net_raw+p /rootfs/usr/bin/ping \
     && echo "node:x:1000:1000::/home/node:/sbin/nologin" >> /rootfs/etc/passwd \
     && echo "node:x:1000:" >> /rootfs/etc/group \
     && install -d -o 1000 -g 1000 /rootfs/data /rootfs/home/node

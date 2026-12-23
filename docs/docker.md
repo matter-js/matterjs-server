@@ -394,9 +394,14 @@ This is almost always caused by a stateful firewall somewhere on the path — th
 
 When pinging a Matter device (e.g. via the Home Assistant UI) the matter.js server runs the system `ping` command to send an ICMP echo request to each of the device's IP addresses. Ping is a diagnostic only; Matter communication does not depend on it.
 
-The container user is unprivileged and the image grants no capabilities, so `ping` uses unprivileged ICMP sockets. The kernel only allows these for groups listed in the sysctl `net.ipv4.ping_group_range` (it covers IPv4 and IPv6). The container runs with group id 1000, which must be inside that range:
+`ping` can open its socket in two ways, and one of them is enough:
+
+- **`CAP_NET_RAW`**: the `ping` binary carries this capability, and Docker allows it by default. Without the [hardening flags](#security-hardening), ping therefore works regardless of the host's settings. `--cap-drop=ALL` and `--security-opt=no-new-privileges` (Kubernetes: `allowPrivilegeEscalation: false`) each disable it.
+- **Unprivileged ICMP sockets**: used with the hardening flags. The kernel only allows these for groups listed in the sysctl `net.ipv4.ping_group_range` (it covers IPv4 and IPv6), which must include the container's group id 1000.
+
+If ping fails with the hardening flags, check that sysctl:
 
 - **Host networking (`--network=host`)**: the host's value applies. Many distributions set it to `0 2147483647` (all groups), but others, such as Debian 12, keep the kernel default `1 0` (nobody). In that case, set it on the host, e.g. `sysctl -w net.ipv4.ping_group_range="0 2147483647"`, and persist it in `/etc/sysctl.d/`.
 - **Own network namespace (bridge, macvlan, ipvlan)**: Docker already sets `0 2147483647` for such containers. Other runtimes may not; set it per container with `--sysctl net.ipv4.ping_group_range="0 2147483647"` (Compose: `sysctls:`, Kubernetes without `hostNetwork`: the pod's `securityContext.sysctls`).
 
-Adding `CAP_NET_RAW` (`--cap-add NET_RAW`) does not help: Docker does not raise capabilities for a non-root container user.
+If you cannot change the sysctl, keep `--cap-drop=ALL`, add `--cap-add=NET_RAW` and leave out `--security-opt=no-new-privileges`.
