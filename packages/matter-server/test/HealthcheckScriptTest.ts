@@ -130,6 +130,35 @@ describe("docker healthcheck.mjs", function () {
             }
         });
 
+        it("fails when the response is truncated", async () => {
+            const truncating = createServer((_req, res) => {
+                res.writeHead(200, { "Content-Length": "100" });
+                res.write("partial", () => res.destroy());
+            });
+            await listen(truncating, { port: 0, host: "127.0.0.1" });
+            const truncatingPort = (truncating.address() as AddressInfo).port;
+            try {
+                expect(await healthcheck.probe({ host: "127.0.0.1", port: truncatingPort })).to.be.false;
+            } finally {
+                await close(truncating);
+            }
+        });
+
+        it("fails when the response stalls after the headers", async () => {
+            const stalling = createServer((_req, res) => {
+                res.writeHead(200, { "Content-Length": "100" });
+                res.flushHeaders();
+            });
+            await listen(stalling, { port: 0, host: "127.0.0.1" });
+            const stallingPort = (stalling.address() as AddressInfo).port;
+            try {
+                expect(await healthcheck.probe({ host: "127.0.0.1", port: stallingPort }, 200)).to.be.false;
+            } finally {
+                stalling.closeAllConnections();
+                await close(stalling);
+            }
+        });
+
         it("queries a scoped IPv6 link-local address", async function () {
             const scoped = Object.entries(networkInterfaces())
                 .flatMap(([name, addresses]) =>
