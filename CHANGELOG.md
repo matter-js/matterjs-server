@@ -9,6 +9,10 @@ This page shows a detailed overview of the changes between versions without the 
 ## **WORK IN PROGRESS**
 
 - Enhancement: (@lboue) Dashboard: The endpoint and cluster views show the vendor name, vendor id and cluster part of a manufacturer-specific cluster id, e.g. `IKEA of Sweden (0x117C) · Cluster 0xFC01`
+- Enhancement: Docker: The image is based on distroless (`nodejs24-debian13`) and is about 45 % smaller, without a shell, package manager, npm or curl. It runs with `--read-only`, `--cap-drop=ALL` and `--security-opt=no-new-privileges`, which the compose file and docs now use. See "Security Hardening" in the Docker docs
+- Enhancement: Docker: Release images carry an SBOM and build provenance attestation
+- Adjustment: Docker: `ping` also works with `--cap-drop=ALL` if `net.ipv4.ping_group_range` includes the container's group 1000. Docker sets this for containers with their own network; with host networking it is the host's setting, which some distributions (e.g. Debian 12) leave disabled. Without the hardening flags, ping works as before. See "Pinging device fails" in the Docker docs
+- Adjustment: Docker: `docker exec … sh` no longer works because the image has no shell; the health check runs with Node.js
 
 ## 1.6.2 (2026-12-17)
 

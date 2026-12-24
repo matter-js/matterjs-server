@@ -131,7 +131,7 @@ export function parseTcpPortOption(value: string): number {
     return parsed;
 }
 
-/** Splits a comma-separated LISTEN_ADDRESS value; docker/matterjs-server/healthcheck.sh probes the first entry the same way. */
+/** Splits a comma-separated LISTEN_ADDRESS value; docker/matterjs-server/healthcheck.mjs probes the first entry the same way. */
 export function parseListenAddressList(value: string): string[] {
     return value
         .split(",")
