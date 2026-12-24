@@ -333,6 +333,42 @@ describe("ws-client", () => {
                 expect(server.getReceivedCommands()).to.deep.equal([]);
             });
 
+            it("sends enable and disable node on schema 16 and refuses them below", async () => {
+                await server.stop();
+                server = new MockMatterServer({ serverInfo: { schema_version: 16 } });
+                server.onCommand("enable_node", () => null);
+                server.onCommand("disable_node", () => null);
+                await server.start();
+                client = new MatterClient(server.url, createNodeWebSocket);
+                await client.connect();
+
+                await client.enableNode(5n);
+                await client.disableNode(6);
+
+                expect(
+                    server.getReceivedCommands().map(({ message }) => [message.command, message.args]),
+                ).to.deep.equal([
+                    ["enable_node", { node_id: 5 }],
+                    ["disable_node", { node_id: 6 }],
+                ]);
+
+                await server.stop();
+                server = new MockMatterServer({ serverInfo: { schema_version: 15 } });
+                await server.start();
+                client = new MatterClient(server.url, createNodeWebSocket);
+                await client.connect();
+                for (const call of [() => client.enableNode(1), () => client.disableNode(1)]) {
+                    let refusal: unknown;
+                    try {
+                        await call();
+                    } catch (error) {
+                        refusal = error;
+                    }
+                    expect(refusal).to.be.instanceOf(InvalidServerVersion);
+                }
+                expect(server.getReceivedCommands()).to.deep.equal([]);
+            });
+
             it("sends enable and disable auto subscription for the node", async () => {
                 const received = new Array<unknown>();
                 server.onCommand("enable_auto_subscription", args => {

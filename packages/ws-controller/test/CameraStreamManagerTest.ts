@@ -3705,6 +3705,35 @@ describe("CameraStreamManager", () => {
             ]);
         });
 
+        it("ends and announces the sessions of a node that is about to be disabled, and no others", async () => {
+            const other = NodeId(77n);
+            let nextSessionId = 42;
+            const { manager, invokes } = managerWith(STATE, async invoke => {
+                if (invoke.command === "videoStreamAllocate") return { videoStreamId: 9 };
+                if (invoke.command === "provideOffer") return { webRtcSessionId: nextSessionId++ };
+                return undefined;
+            });
+            const announced = endingsOf(manager);
+            for (const nodeId of [NODE, other]) {
+                await manager.startStream({
+                    nodeId,
+                    endpointId: ENDPOINT,
+                    connectionId: "conn-1",
+                    streamUsage: LIVE_VIEW,
+                    sdp: VIDEO_OFFER,
+                    video: {},
+                    audio: false,
+                });
+            }
+
+            await manager.stopNode(NODE, "conn-2");
+
+            expect(endedSessions(invokes).map(({ webRtcSessionId }) => webRtcSessionId)).to.deep.equal([42]);
+            expect(
+                announced.map(({ webRtcSessionId, ownerId, cause }) => [webRtcSessionId, ownerId, cause]),
+            ).to.deep.equal([[42, "conn-1", "other_connection"]]);
+        });
+
         it("announces a session it holds no record of with no owner, so every client hears it", async () => {
             const { manager } = managerWith(STATE);
             const announced = endingsOf(manager);

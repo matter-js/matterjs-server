@@ -13,6 +13,7 @@ import { WebRtcTransportProvider } from "@matter/main/clusters/web-rtc-transport
 import type { PeerAddress } from "@matter/main/protocol";
 import type { AttributeId, ClusterId, EventId } from "@matter/main/types";
 import type { WebRtcTransportRequestorServer } from "@matter/node/behaviors/web-rtc-transport-requestor";
+import { ServerError } from "../types/WebSocketMessageTypes.js";
 import { offerWithClockRetry } from "./iceServerClock.js";
 import { attachWebRtcCallbackBridge, type WebRtcCallbackBridge } from "./WebRtcCallbackBridge.js";
 import { WebRtcProviderSessionWatch, type WebRtcProviderSessionWatchIo } from "./WebRtcProviderSessionWatch.js";
@@ -100,6 +101,9 @@ export class WebRtcProviderSessions {
     readonly #requestor: WebRtcRequestor;
     readonly #fabricIndex: FabricIndex;
     readonly #watch: WebRtcProviderSessionWatch;
+    readonly #establishing = new Map<NodeId, Set<Promise<unknown>>>();
+    /** How often {@link forgetNode} ran per node. */
+    readonly #forgetCounts = new Map<NodeId, number>();
     #callbacks?: WebRtcCallbackBridge;
 
     constructor({ nodes, requestor, fabricIndex, reported }: WebRtcProviderSessionsOptions) {
@@ -162,8 +166,13 @@ export class WebRtcProviderSessions {
         this.#watch.endpointAdded(nodeId);
     }
 
-    /** Forgets the node and drops the requestor's sessions with it. */
-    async nodeRemoved(nodeId: NodeId): Promise<void> {
+    /**
+     * Forgets the node and drops the requestor's sessions with it, without ending them on the camera. If the node
+     * reports again, sessions the camera still holds for this server are ended then. An offer still in flight stores no
+     * session, see {@link establish}.
+     */
+    async forgetNode(nodeId: NodeId): Promise<void> {
+        this.#forgetCounts.set(nodeId, this.#forgetCount(nodeId) + 1);
         this.#watch.nodeRemoved(nodeId);
         await this.#requestor.act(async requestor => {
             // Plain keys first: each removal replaces the state array, which invalidates its entries.
@@ -186,12 +195,16 @@ export class WebRtcProviderSessions {
      * Sends a `ProvideOffer` or `SolicitOffer` and stores the session with the local requestor. While it
      * runs, the leftover sweep skips the endpoint. An offer the camera may have refused for its missing
      * clock is sent again once after a time push ({@link offerWithClockRetry}).
+     *
+     * When {@link forgetNode} ran for the node meanwhile, the session is not stored. A new session is then ended on the
+     * camera, if the node accepts requests again, and the call fails with NodeNotResolving. A re-offer still succeeds.
      */
     async establish(
         request: WebRtcProviderSessionRequest,
     ): Promise<{ webRtcSessionId: number } & Record<string, unknown>> {
         const { nodeId, endpointId, commandName, fields, sessionEstablishing } = request;
         const clusterRevision = this.#nodes.providerRevision(nodeId, endpointId);
+        const forgetCount = this.#forgetCount(nodeId);
         const key = (id: number): WebRtcProviderSessionKey => ({
             id,
             fabricIndex: this.#fabricIndex,
@@ -215,8 +228,9 @@ export class WebRtcProviderSessions {
             holdSignals: () => this.#requestor.holdSignals({ fabricIndex: this.#fabricIndex, nodeId }),
             tracks: webRtcSessionId =>
                 trackedSessionOf(this.#requestor.sessions(), key(webRtcSessionId), endpointId) !== undefined,
-            upsertSession: (session, options) =>
-                this.#requestor.act(async requestor => {
+            upsertSession: async (session, options) => {
+                let stored = false;
+                await this.#requestor.act(async requestor => {
                     if (
                         options?.onlyIfAbsent &&
                         requestor.state.currentSessions.some(tracked => sameWebRtcSession(tracked, session))
@@ -224,10 +238,20 @@ export class WebRtcProviderSessions {
                         return;
                     }
                     await requestor.upsertSession(session);
-                }),
+                    stored = true;
+                });
+                // Checked after the commit: a forgetNode that starts later sees the stored session and drops it itself.
+                if (stored && this.#forgetCount(nodeId) !== forgetCount) {
+                    await this.#requestor.act(requestor => requestor.removeSession(session));
+                    throw ServerError.nodeNotResolving(
+                        nodeId,
+                        new Error("it was disabled or removed while the offer was in flight"),
+                    );
+                }
+            },
         };
 
-        return this.#watch.establishing(nodeId, endpointId, () =>
+        const established = this.#watch.establishing(nodeId, endpointId, () =>
             establishWebRtcProviderSession(io, {
                 commandName,
                 fields,
@@ -240,6 +264,32 @@ export class WebRtcProviderSessions {
                 formatNode: id => this.#nodes.formatNode(id),
             }),
         );
+        const inFlight = this.#establishing.get(nodeId) ?? new Set();
+        this.#establishing.set(nodeId, inFlight);
+        inFlight.add(established);
+        try {
+            return await established;
+        } finally {
+            inFlight.delete(established);
+            if (inFlight.size === 0) this.#establishing.delete(nodeId);
+        }
+    }
+
+    #forgetCount(nodeId: NodeId): number {
+        return this.#forgetCounts.get(nodeId) ?? 0;
+    }
+
+    /** Resolves once every offer already sent to the node is answered or failed. */
+    async offersSettled(nodeId: NodeId): Promise<void> {
+        await Promise.allSettled(this.#establishing.get(nodeId) ?? []);
+    }
+
+    /** The sessions this server holds with the node, from every route. */
+    sessionsWith(nodeId: NodeId): { endpointId: EndpointNumber; webRtcSessionId: number }[] {
+        return this.#sessionsOf(nodeId).map(({ id, peerEndpointId }) => ({
+            endpointId: peerEndpointId,
+            webRtcSessionId: id,
+        }));
     }
 
     /**

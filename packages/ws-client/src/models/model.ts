@@ -814,10 +814,10 @@ export type CameraPrivacyMode = keyof CameraCapabilitiesResult["privacy"];
 export type CameraStreamKind = "video" | "audio" | "snapshot";
 
 /**
- * Why a session opened with `camera_start_stream` ended.
+ * Why a camera session ended.
  *
  * - `peer`: the camera sent `End`; `reason` carries its `WebRTCEndReasonEnum` value.
- * - `other_connection`: another connection sent `camera_stop_stream` or a `device_command` `EndSession`.
+ * - `other_connection`: another connection sent `camera_stop_stream`, `disable_node` or a `device_command` `EndSession`.
  * - `camera_restarted`: the camera restarted. Either the session is gone from its `CurrentSessions` in the
  *   endpoint's first change of that attribute within 30 seconds after a `StartUp` event (only the first change
  *   counts, even one that removes nothing), or the camera gave
@@ -1313,6 +1313,22 @@ export interface APICommands {
     unsubscribe: {
         /** A subscription id is only unique per node, so the node is part of it. */
         requestArgs: { node_id: number | bigint; subscription_id: number };
+        response: null;
+    };
+    /**
+     * Schema 16. Enables a node disabled with `disable_node`: the server connects to it again. Resolves before the
+     * node is connected.
+     */
+    enable_node: {
+        requestArgs: { node_id: number | bigint };
+        response: null;
+    };
+    /**
+     * Schema 16. Closes the connection to the node and keeps the server from connecting to it, also after a restart,
+     * until `enable_node`. Commands that need the device fail with `NodeNotResolving` (4) meanwhile.
+     */
+    disable_node: {
+        requestArgs: { node_id: number | bigint };
         response: null;
     };
     /**

@@ -17,7 +17,7 @@ import {
     type WebRtcProviderSessionRequest,
 } from "../src/controller/WebRtcProviderSessions.js";
 import type { WebRtcSessionKey } from "../src/controller/webRtcSessionStreams.js";
-import { ServerError } from "../src/types/WebSocketMessageTypes.js";
+import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
 
 type WebRtcSession = WebRtcTransportDefinitions.WebRtcSession;
 
@@ -71,6 +71,8 @@ interface Fixture {
     holds: string[];
     callbacks: WebRtcCallbackData[];
     invoke: (command: string) => Promise<unknown>;
+    /** Runs between the work of a requestor transaction and its commit. */
+    beforeCommit?: () => Promise<void>;
 }
 
 function fixture(): Fixture {
@@ -85,20 +87,25 @@ function fixture(): Fixture {
         callbacks: new Array<WebRtcCallbackData>(),
         invoke: async () => ({ webRtcSessionId: 9 }),
     };
-    const requestorView: WebRtcRequestorSessions = {
-        state: {
-            get currentSessions() {
-                return f.requestor;
+    const act = async (work: (requestor: WebRtcRequestorSessions) => Promise<void>) => {
+        let draft = [...f.requestor];
+        await work({
+            state: {
+                get currentSessions() {
+                    return draft;
+                },
             },
-        },
-        upsertSession: async session => {
-            const index = f.requestor.findIndex(tracked => sameKey(tracked, session));
-            if (index === -1) f.requestor.push(session);
-            else f.requestor[index] = session;
-        },
-        removeSession: async key => {
-            f.requestor = f.requestor.filter(tracked => !sameKey(tracked, key));
-        },
+            upsertSession: async session => {
+                const index = draft.findIndex(tracked => sameKey(tracked, session));
+                if (index === -1) draft.push(session);
+                else draft[index] = session;
+            },
+            removeSession: async key => {
+                draft = draft.filter(tracked => !sameKey(tracked, key));
+            },
+        });
+        await f.beforeCommit?.();
+        f.requestor = draft;
     };
     const sessions = new WebRtcProviderSessions({
         nodes: {
@@ -126,7 +133,7 @@ function fixture(): Fixture {
                 f.holds.push(`hold:${fabricIndex}/${nodeId}`);
                 return { [Symbol.dispose]: () => f.holds.push("release") };
             },
-            act: async work => work(requestorView),
+            act,
         },
         fabricIndex: FABRIC,
         reported: (nodeId, endpointId, present, restarted) => {
@@ -265,7 +272,7 @@ describe("WebRtcProviderSessions", () => {
             f.requestor.push(trackedSession({ id: 2, fabricIndex: OTHER_FABRIC }));
             f.requestor.push(trackedSession({ id: 3, peerNodeId: OTHER_CAMERA }));
 
-            await f.sessions.nodeRemoved(CAMERA);
+            await f.sessions.forgetNode(CAMERA);
             f.cameraSessions.set(ENDPOINT, [{ id: 7, peerNodeId: SERVER }]);
             f.sessions.reportCompleted(CAMERA);
             await flush();
@@ -278,9 +285,87 @@ describe("WebRtcProviderSessions", () => {
             const f = fixture();
             await f.sessions.establish(offer());
 
-            await f.sessions.nodeRemoved(CAMERA);
+            await f.sessions.forgetNode(CAMERA);
 
             expect(answerSdp(f, trackedSession())).to.equal(CAMERA_ANSWER);
+        });
+
+        for (const { name, webRtcSessionId, failure, ends } of [
+            { name: "a new offer", webRtcSessionId: null, failure: ServerErrorCode.NodeNotResolving, ends: 1 },
+            { name: "a re-offer", webRtcSessionId: 9, failure: undefined, ends: 0 },
+        ]) {
+            it(`keeps no session of ${name} answered after the node was forgotten, so the sweep ends it`, async () => {
+                const f = fixture();
+                let answer = () => {};
+                const answered = new Promise<void>(resolve => (answer = resolve));
+                f.invoke = async command => {
+                    if (command === "endSession") throw ServerError.nodeNotResolving(CAMERA);
+                    await answered;
+                    return { webRtcSessionId: 9 };
+                };
+                const establishing = f.sessions
+                    .establish(offer({ fields: { webRtcSessionId, sdp: OFFER, streamUsage: 3, videoStreams: [1] } }))
+                    .then(
+                        () => undefined,
+                        (error: unknown) => (error instanceof ServerError ? error.code : error),
+                    );
+
+                await f.sessions.forgetNode(CAMERA);
+                answer();
+
+                expect(await establishing).to.equal(failure);
+                expect(f.requestor).to.deep.equal([]);
+                expect(f.calls.filter(call => call.startsWith("endSession"))).to.have.length(ends);
+
+                f.calls.length = 0;
+                f.invoke = async () => undefined;
+                f.cameraSessions.set(ENDPOINT, [{ id: 9, peerNodeId: SERVER }]);
+                f.sessions.reportCompleted(CAMERA);
+                await flush();
+
+                expect(f.calls).to.have.length(1);
+                expect(f.calls[0]).to.match(/^endSession:5\/1:\{"webRtcSessionId":9,/);
+            });
+        }
+
+        it("keeps no session when the node is forgotten while the session is being stored", async () => {
+            const f = fixture();
+            f.beforeCommit = async () => {
+                f.beforeCommit = undefined;
+                await f.sessions.forgetNode(CAMERA);
+            };
+
+            const failure = await f.sessions.establish(offer()).then(
+                () => undefined,
+                (error: unknown) => (error instanceof ServerError ? error.code : error),
+            );
+
+            expect(failure).to.equal(ServerErrorCode.NodeNotResolving);
+            expect(f.requestor).to.deep.equal([]);
+        });
+
+        it("keeps the session another re-offer stored after the node was forgotten", async () => {
+            const f = fixture();
+            f.invoke = async () => {
+                await f.sessions.forgetNode(CAMERA);
+                f.requestor.push(trackedSession());
+                return { webRtcSessionId: 9 };
+            };
+
+            await f.sessions.establish(
+                offer({ fields: { webRtcSessionId: 9, sdp: OFFER, streamUsage: 3, videoStreams: [1] } }),
+            );
+
+            expect(f.requestor.map(session => session.id)).to.deep.equal([9]);
+        });
+
+        it("stores the session of an offer sent after the node was forgotten", async () => {
+            const f = fixture();
+            await f.sessions.forgetNode(CAMERA);
+
+            await f.sessions.establish(offer());
+
+            expect(f.requestor.map(session => session.id)).to.deep.equal([9]);
         });
 
         it("sweeps an added endpoint at the next batch end", async () => {

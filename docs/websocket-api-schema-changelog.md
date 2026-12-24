@@ -10,6 +10,16 @@ The server-side constants live in `packages/ws-controller/src/server/WebSocketCo
 (`SCHEMA_VERSION`, `MIN_SUPPORTED_SCHEMA_VERSION`). Versions predating this document are not
 listed retroactively; entries start at the first version maintained here.
 
+## Schema 16
+
+Minimum supported: 11.
+
+- **`enable_node`** and **`disable_node`** (new, `{ node_id }`) → `null`. A disabled node stays commissioned, but the
+  server does not connect to it, also not after a restart. Commands that need the device fail with `NodeNotResolving`,
+  and `remove_node` enables the node first. See
+  [websockets_api.md](websockets_api.md#node-management).
+- Node data carries **`disabled`** (new), `true` for a disabled node. A disabled node also has `available: false`.
+
 ## Schema 15
 
 Minimum supported: 11.

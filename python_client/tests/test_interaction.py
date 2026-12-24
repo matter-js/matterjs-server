@@ -239,18 +239,20 @@ async def test_unsubscribe_sends_node_and_subscription_id() -> None:
 
 
 @pytest.mark.parametrize(
-    ("method", "command"),
+    ("method", "command", "schema"),
     [
-        ("enable_auto_subscription", APICommand.ENABLE_AUTO_SUBSCRIPTION),
-        ("disable_auto_subscription", APICommand.DISABLE_AUTO_SUBSCRIPTION),
+        ("enable_auto_subscription", APICommand.ENABLE_AUTO_SUBSCRIPTION, 14),
+        ("disable_auto_subscription", APICommand.DISABLE_AUTO_SUBSCRIPTION, 14),
+        ("enable_node", APICommand.ENABLE_NODE, 16),
+        ("disable_node", APICommand.DISABLE_NODE, 16),
     ],
 )
-async def test_auto_subscription_commands_send_the_node(method: str, command: APICommand) -> None:
+async def test_node_switch_commands_send_the_node(method: str, command: APICommand, schema: int) -> None:
     client = _bare_client(None)
     await getattr(client, method)(BIG_NODE_ID)
     sent_command, kwargs = _sent(client)
     assert sent_command == command
-    assert kwargs == {"require_schema": 14, "node_id": BIG_NODE_ID}
+    assert kwargs == {"require_schema": schema, "node_id": BIG_NODE_ID}
 
 
 async def test_commission_with_code_sends_discovery_timeout() -> None:

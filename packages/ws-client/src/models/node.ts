@@ -13,6 +13,8 @@ export interface MatterNodeData {
     last_interview: string;
     interview_version: number;
     available: boolean;
+    /** Disabled with `disable_node`: the server does not connect to the node. Not sent below schema 16. */
+    disabled?: boolean;
     is_bridge: boolean;
     attributes: { [key: string]: unknown };
     /** Attribute subscriptions (always empty array in current protocol, matches Python Matter Server) */
@@ -38,6 +40,8 @@ export class MatterNode {
     last_interview: string;
     interview_version: number;
     available: boolean;
+    /** Disabled with `disable_node`: the server does not connect to the node. Not sent below schema 16. */
+    disabled?: boolean;
     is_bridge: boolean;
     attributes: { [key: string]: unknown };
     /** Attribute subscriptions (always empty array in current protocol, matches Python Matter Server) */
@@ -60,6 +64,7 @@ export class MatterNode {
         this.last_interview = data.last_interview;
         this.interview_version = data.interview_version;
         this.available = data.available;
+        this.disabled = data.disabled;
         this.is_bridge = data.is_bridge;
         this.attributes = data.attributes;
         this.attribute_subscriptions = data.attribute_subscriptions;

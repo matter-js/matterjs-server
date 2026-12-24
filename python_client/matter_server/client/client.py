@@ -894,6 +894,21 @@ class MatterClient:
             subscription_id=subscription_id,
         )
 
+    async def enable_node(self, node_id: int) -> None:
+        """Enable a node disabled with ``disable_node``. Returns before the node is connected.
+
+        Requires schema 16.
+        """
+        await self.send_command(APICommand.ENABLE_NODE, require_schema=16, node_id=node_id)
+
+    async def disable_node(self, node_id: int) -> None:
+        """Keep the server from connecting to a node, also after a server restart.
+
+        Commands that need the device fail with ``NodeNotResolving`` until ``enable_node``.
+        Requires schema 16.
+        """
+        await self.send_command(APICommand.DISABLE_NODE, require_schema=16, node_id=node_id)
+
     async def enable_auto_subscription(self, node_id: int) -> None:
         """Switch the server's own subscription to a node on, until the server restarts.
 

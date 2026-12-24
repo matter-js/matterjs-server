@@ -113,7 +113,7 @@ type LadderReaction =
 type GivenUpEnd = { ended: boolean } | { error: unknown } | undefined;
 
 function refusalReason(refusal: SessionTrackRefusal): string | undefined {
-    if (refusal === "claimed") return "the requesting connection closed or the server shut down";
+    if (refusal === "claimed") return "the requesting connection closed, the node was disabled or the server shut down";
     if (refusal === "stopped") return "camera_stop_stream named its client_session_key";
     return undefined;
 }
@@ -2377,24 +2377,29 @@ export class CameraStreamManager {
         await this.#releaseSessions(() => true);
     }
 
+    /** End every session of a node that is about to be disabled, announced as {@link stopStream} does. */
+    async stopNode(nodeId: NodeId, requestedBy: string): Promise<void> {
+        await this.#releaseSessions(scope => scope.nodeId === nodeId, requestedBy);
+    }
+
     /**
      * End every session in scope, including ones still being established (claimed registrations end
      * themselves inside `startStream`; this waits for them). Concurrent and bounded by
      * {@link DEVICE_CLEANUP_BUDGET_MS}, so one silent camera cannot spend the others' budget. An
      * abandoned `EndSession` keeps its entry; a later pass joins it rather than sending a second.
      */
-    async #releaseSessions(matches: (scope: SessionScope) => boolean): Promise<void> {
+    async #releaseSessions(matches: (scope: SessionScope) => boolean, requestedBy?: string): Promise<void> {
         const { tracked, starting } = this.#sessions.claim(matches);
         const inFlight = [
             ...starting,
             ...tracked.map(session =>
-                this.stopStream(session.nodeId, session.endpointId, session.webRtcSessionId).catch(error =>
+                this.stopStream(session.nodeId, session.endpointId, session.webRtcSessionId, requestedBy).catch(error =>
                     logger.warn(`Failed to end session ${session.webRtcSessionId} on node ${session.nodeId}:`, error),
                 ),
             ),
         ];
         if (inFlight.length === 0) return;
-        await withCleanupBudget("ending the sessions a connection or the server owned", async () => {
+        await withCleanupBudget("ending the sessions of a connection, a node or the server", async () => {
             await Promise.allSettled(inFlight);
         });
     }
