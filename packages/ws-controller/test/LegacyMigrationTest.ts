@@ -13,19 +13,19 @@ import {
     MockStorageService,
     Network,
     NetworkSimulator,
-    StorageContext,
+    type StorageContext,
     StorageService,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
 } from "@matter/general";
 import { CommissioningClient } from "@matter/main";
 import { BasicInformationClient } from "@matter/main/behaviors";
-import { CertificateAuthority, Fabric, FabricBuilder, Noc, PeerAddress } from "@matter/protocol";
+import { CertificateAuthority, type Fabric, FabricBuilder, Noc, PeerAddress } from "@matter/protocol";
 import { FabricId, FabricIndex, NodeId, VendorId } from "@matter/types";
 import { createControllerNode } from "../src/controller/ControllerNode.js";
-import { LegacyServerData } from "../src/controller/LegacyDataInjector.js";
+import type { LegacyServerData } from "../src/controller/LegacyDataInjector.js";
 import { MatterController } from "../src/controller/MatterController.js";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";
-import { captureLogs, LogCapture } from "./support/LogCapture.js";
+import { captureLogs, type LogCapture } from "./support/LogCapture.js";
 
 const SERVER_ID = "server-1-fff1";
 const LEGACY_NODE_IDS = [2, 3, 4];

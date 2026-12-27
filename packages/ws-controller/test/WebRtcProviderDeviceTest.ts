@@ -14,11 +14,11 @@ import {
     Network,
     NetworkSimulator,
     Seconds,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     Time,
 } from "@matter/general";
-import { Endpoint, EndpointNumber, FabricIndex, NodeId, RemoteActorContext, ServerNode } from "@matter/main";
-import { WebRtcTransportProvider } from "@matter/main/clusters/web-rtc-transport-provider";
+import { type Endpoint, EndpointNumber, FabricIndex, NodeId, RemoteActorContext, ServerNode } from "@matter/main";
+import type { WebRtcTransportProvider } from "@matter/main/clusters/web-rtc-transport-provider";
 import { ProtocolMocks } from "@matter/main/protocol";
 import { Status, StatusResponseError, StreamUsage } from "@matter/main/types";
 import { TimeSynchronizationServer } from "@matter/node/behaviors/time-synchronization";
@@ -27,7 +27,7 @@ import { WebRtcTransportRequestorServer } from "@matter/node/behaviors/web-rtc-t
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
 import { deviceStatusOf } from "../src/camera/deviceStatus.js";
 import { ControllerCommandHandler } from "../src/controller/ControllerCommandHandler.js";
-import { ControllerNode, createControllerNode } from "../src/controller/ControllerNode.js";
+import { type ControllerNode, createControllerNode } from "../src/controller/ControllerNode.js";
 import { usesTlsIceServer } from "../src/controller/iceServerClock.js";
 import { MatterController } from "../src/controller/MatterController.js";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";

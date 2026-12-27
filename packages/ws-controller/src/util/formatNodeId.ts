@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { FabricIndex, NodeId } from "@matter/main";
-import { PeerAddress } from "@matter/main/protocol";
+import type { FabricIndex, NodeId } from "@matter/main";
+import type { PeerAddress } from "@matter/main/protocol";
 
 /**
  * Format a NodeId or PeerAddress as a string for logging.

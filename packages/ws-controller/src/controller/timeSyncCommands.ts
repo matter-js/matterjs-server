@@ -7,12 +7,12 @@
 import { Logger, Timestamp } from "@matter/main";
 import { TimeSynchronization } from "@matter/main/clusters";
 import { MATTER_EPOCH_OFFSET_US } from "@matter/main/types";
-import { AttributesData } from "../types/CommandHandler.js";
+import type { AttributesData } from "../types/CommandHandler.js";
 import {
     resolveHostTimeZone as defaultResolveHostTimeZone,
     timeZonePlan as defaultTimeZonePlan,
-    TimeZonePlan,
-    TimeZonePlanLimits,
+    type TimeZonePlan,
+    type TimeZonePlanLimits,
 } from "../util/hostTimeZone.js";
 import { dstOffsetListMaxSize, hasTimeZoneFeature, timeZoneListMaxSize } from "./TimeSyncManager.js";
 

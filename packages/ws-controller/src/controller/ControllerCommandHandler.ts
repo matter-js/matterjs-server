@@ -15,11 +15,11 @@ import {
     DiscoveryIncompleteError,
     errorOf,
     NoDiscoveryTransportError,
-    ClientNode,
+    type ClientNode,
     CommissioningClient,
     ControllerBehavior,
     Duration,
-    FabricId,
+    type FabricId,
     FabricIndex,
     IcdClient,
     IcdMultiAdminError,
@@ -35,11 +35,11 @@ import {
     ObserverGroup,
     Seconds,
     ServerAddress,
-    SoftwareUpdateInfo,
+    type SoftwareUpdateInfo,
     SoftwareUpdateManager,
     Time,
     TimeoutError,
-    Timer,
+    type Timer,
     Timestamp,
     DnsRecordType,
     EndpointLifecycle,
@@ -58,12 +58,12 @@ import {
 import { WebRtcTransportProvider } from "@matter/main/clusters/web-rtc-transport-provider";
 import type { AttributeModel } from "@matter/main/model";
 import {
-    AttestationFinding,
-    ClientInvoke,
+    type AttestationFinding,
+    type ClientInvoke,
     CommissioningTimeoutError,
     DEFAULT_CASE_CONNECTION_TIMEOUT,
     DeviceAttestationCheck,
-    Fabric,
+    type Fabric,
     FabricManager,
     Invoke,
     PasscodeMismatchError,
@@ -71,24 +71,24 @@ import {
     PeerSet,
     OtaUpdateError,
     PeerUnreachableError,
-    PlainClientSubscribe,
+    type PlainClientSubscribe,
     Read,
-    ReadResult,
+    type ReadResult,
     ResultStatus,
-    Specifier,
+    type Specifier,
     Write,
 } from "@matter/main/protocol";
 import {
-    AtomicAttributeStatus,
+    type AtomicAttributeStatus,
     AtomicRequestType,
     AttributeId,
     ClusterId,
     ClusterType,
-    DataVersionFilter,
+    type DataVersionFilter,
     DeviceTypeId,
     EndpointNumber,
     EventNumber,
-    EventPath,
+    type EventPath,
     GroupId,
     SpecificationVersion,
     ReceivedStatusResponseError,
@@ -97,14 +97,14 @@ import {
     ValidationError,
     VendorId,
 } from "@matter/main/types";
-import { CommissioningDiscovery, Endpoint, ServerNode } from "@matter/node";
+import type { CommissioningDiscovery, Endpoint, ServerNode } from "@matter/node";
 import { WebRtcTransportProviderClient } from "@matter/node/behaviors/web-rtc-transport-provider";
 import { WebRtcTransportRequestorServer } from "@matter/node/behaviors/web-rtc-transport-requestor";
 import { CameraControllerDevice } from "@matter/node/devices/camera-controller";
-import { OtaProviderEndpoint } from "@matter/node/endpoints/ota-provider";
+import type { OtaProviderEndpoint } from "@matter/node/endpoints/ota-provider";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import type { SessionEstablishingCommandName, SignallingCommandName } from "../camera/webRtcProviderArguments.js";
-import { ClusterMap, ClusterMapEntry, GlobalAttributes } from "../model/ModelMapper.js";
+import { ClusterMap, type ClusterMapEntry, GlobalAttributes } from "../model/ModelMapper.js";
 import {
     buildAttributePath,
     convertCommandDataToMatter,
@@ -119,7 +119,7 @@ import {
     toBigIntAwareJson,
 } from "../server/Converters.js";
 import { checkInteractionRequest } from "../server/interactionArguments.js";
-import {
+import type {
     AttributeResponseStatus,
     AttributesData,
     CommissioningRequest,
@@ -141,15 +141,15 @@ import {
     BatchedInvokeResult,
 } from "../types/CommandHandler.js";
 import {
-    AccessControlEntry,
-    AccessControlTarget,
-    AttributeWriteResult,
-    BindingTarget,
-    IcdStateData,
-    MatterNodeEvent,
-    MatterSoftwareVersion,
-    CommissionFailureReason,
-    NodePingResult,
+    type AccessControlEntry,
+    type AccessControlTarget,
+    type AttributeWriteResult,
+    type BindingTarget,
+    type IcdStateData,
+    type MatterNodeEvent,
+    type MatterSoftwareVersion,
+    type CommissionFailureReason,
+    type NodePingResult,
     ServerError,
     ServerErrorCode,
     UpdateSource,
@@ -164,12 +164,12 @@ import type { PopulateTiming } from "./AttributeDataCache.js";
 import type { ControllerResources } from "./ControllerNode.js";
 import { CustomClusterPoller } from "./CustomClusterPoller.js";
 import { deviceTimestampOfRead } from "./eventTimestamps.js";
-import { NodeAttributeReader } from "./NodeProcessor.js";
+import type { NodeAttributeReader } from "./NodeProcessor.js";
 import { Nodes } from "./Nodes.js";
 import { decodeManualCode, decodeQrCode } from "./onboardingPayload.js";
-import { AttributeChange, EventChange, PeerChangeBus } from "./PeerChangeBus.js";
+import { type AttributeChange, type EventChange, PeerChangeBus } from "./PeerChangeBus.js";
 import { ThreadDetailsPoller } from "./ThreadDetailsPoller.js";
-import { pushNodeTime, TimeSyncInvokers } from "./timeSyncCommands.js";
+import { pushNodeTime, type TimeSyncInvokers } from "./timeSyncCommands.js";
 import { SyncTrigger, TIME_FAILURE_EVENT_ID, TIME_SYNC_CLUSTER_ID, TimeSyncManager } from "./TimeSyncManager.js";
 import { WebRtcProviderSessions, type WebRtcProviderNodes } from "./WebRtcProviderSessions.js";
 

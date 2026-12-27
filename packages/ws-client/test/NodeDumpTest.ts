@@ -5,7 +5,7 @@
  */
 
 import { parseBigIntAwareJson } from "../src/json-utils.js";
-import { MatterNode, MatterNodeData } from "../src/models/node.js";
+import { MatterNode, type MatterNodeData } from "../src/models/node.js";
 import { createNodeDump, REDACTED } from "../src/node-dump.js";
 
 /** Every field set: a field added to MatterNodeData must be added here, and the first test then checks the export. */

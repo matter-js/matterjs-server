@@ -10,11 +10,11 @@ import {
     DeviceNotDiscoveredError,
     DiscoveryIncompleteError,
     FabricId,
-    MockCrypto,
+    type MockCrypto,
     NoDiscoveryTransportError,
     NodeId,
     Seconds,
-    ServerNode,
+    type ServerNode,
     VendorId,
 } from "@matter/main";
 import {
@@ -26,7 +26,7 @@ import {
 import { Endpoint } from "@matter/node";
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
 import {
-    AttestationFinding,
+    type AttestationFinding,
     CommissioningError,
     CommissioningTimeoutError,
     DclCertificateService,

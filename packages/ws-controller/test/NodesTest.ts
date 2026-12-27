@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, NodeId } from "@matter/main";
+import { type ClientNode, NodeId } from "@matter/main";
 import { NodeConnectionState } from "@matter/main";
 import { EndpointNumber } from "@matter/main/types";
 import { Nodes } from "../src/controller/Nodes.js";

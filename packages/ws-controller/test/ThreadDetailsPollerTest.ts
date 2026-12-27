@@ -6,9 +6,9 @@
 
 import { FabricIndex, NodeId } from "@matter/main";
 import { PeerAddress } from "@matter/main/protocol";
-import { NodeAttributeReader } from "../src/controller/NodeProcessor.js";
+import type { NodeAttributeReader } from "../src/controller/NodeProcessor.js";
 import { threadDetailPaths, ThreadDetailsPoller } from "../src/controller/ThreadDetailsPoller.js";
-import { AttributesData } from "../src/types/CommandHandler.js";
+import type { AttributesData } from "../src/types/CommandHandler.js";
 
 // Initial delay is twice the three minute time sync startup window.
 const PAST_INITIAL_DELAY_MS = 361_000;

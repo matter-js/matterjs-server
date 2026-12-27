@@ -15,12 +15,12 @@ import {
     NetworkSimulator,
     Minutes,
     Seconds,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     Time,
 } from "@matter/general";
 import {
     ClientNode,
-    Endpoint,
+    type Endpoint,
     InteractionServer,
     NetworkClient,
     NodeConnectionState,
@@ -38,8 +38,8 @@ import { TimeSynchronizationServer } from "@matter/node/behaviors/time-synchroni
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
 import { BorderRouterRegistry } from "@matter/thread-br-client";
 import { ControllerCommandHandler } from "../src/controller/ControllerCommandHandler.js";
-import { ControllerNode, createControllerNode } from "../src/controller/ControllerNode.js";
-import { MatterController, MatterControllerOptions } from "../src/controller/MatterController.js";
+import { type ControllerNode, createControllerNode } from "../src/controller/ControllerNode.js";
+import { MatterController, type MatterControllerOptions } from "../src/controller/MatterController.js";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";
 import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
 

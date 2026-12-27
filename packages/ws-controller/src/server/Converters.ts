@@ -5,14 +5,14 @@
  */
 
 import { matterNameToWireField, type MatterNodeEvent, type PathStatus } from "@matter-server/ws-client";
-import { AttributeId, Bytes, camelize, ClusterId, isObject, Logger, NodeId } from "@matter/main";
-import { ClusterModel, FieldModel, FieldValue, ValueModel } from "@matter/main/model";
+import { AttributeId, Bytes, camelize, ClusterId, isObject, Logger, type NodeId } from "@matter/main";
+import { type ClusterModel, type FieldModel, FieldValue, type ValueModel } from "@matter/main/model";
 import {
     EndpointNumber,
     EventId,
     MATTER_EPOCH_OFFSET_S,
     MATTER_EPOCH_OFFSET_US,
-    Status,
+    type Status,
     ValidationError,
 } from "@matter/main/types";
 import type { EventChange, EventOccurrence } from "../controller/PeerChangeBus.js";

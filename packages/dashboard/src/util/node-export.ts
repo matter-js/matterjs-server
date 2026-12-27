@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createNodeDump, MatterNodeData } from "@matter-server/ws-client";
+import { createNodeDump, type MatterNodeData } from "@matter-server/ws-client";
 
 /** Some browsers read a download's blob only after `click()` returns, so its object URL must outlive the click. */
 const OBJECT_URL_LIFETIME_MS = 60_000;

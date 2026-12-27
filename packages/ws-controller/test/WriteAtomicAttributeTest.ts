@@ -4,12 +4,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AttributeId, Bytes, ClientNode, ClusterId, Duration, EndpointNumber, Millis, Time } from "@matter/main";
+import {
+    AttributeId,
+    Bytes,
+    type ClientNode,
+    ClusterId,
+    type Duration,
+    EndpointNumber,
+    Millis,
+    Time,
+} from "@matter/main";
 import { ThermostatDevice } from "@matter/main/devices/thermostat";
 import { AtomicRequestType, Status, StatusResponseError } from "@matter/main/types";
 import { ThermostatClient, ThermostatServer } from "@matter/node/behaviors/thermostat";
 import { Thermostat } from "@matter/types/clusters/thermostat";
-import { WriteAtomicAttributeRequest } from "../src/types/CommandHandler.js";
+import type { WriteAtomicAttributeRequest } from "../src/types/CommandHandler.js";
 import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
 import { HandlerSite, NODE_ID } from "./support/HandlerSite.js";
 

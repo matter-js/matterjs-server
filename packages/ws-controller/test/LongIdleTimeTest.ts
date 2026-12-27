@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AttributesData, isLongIdleTimeDevice } from "@matter-server/ws-client";
+import { type AttributesData, isLongIdleTimeDevice } from "@matter-server/ws-client";
 import { IcdManagement } from "@matter/main/clusters";
 
 const LITS_FEATURE_MAP = 1 << 2;

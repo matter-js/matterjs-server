@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { CancelablePromise, Duration, Logger, Millis, Seconds, Time, Timer } from "@matter/main";
-import { PeerAddress, PeerAddressSet } from "@matter/main/protocol";
-import { AttributesData } from "../types/CommandHandler.js";
+import { type CancelablePromise, Duration, Logger, Millis, Seconds, Time, type Timer } from "@matter/main";
+import { type PeerAddress, PeerAddressSet } from "@matter/main/protocol";
+import type { AttributesData } from "../types/CommandHandler.js";
 
 const logger = Logger.get("NodeProcessor");
 

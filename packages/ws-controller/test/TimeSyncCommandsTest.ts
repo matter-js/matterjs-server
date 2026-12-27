@@ -4,11 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { TimeSynchronization } from "@matter/main/clusters";
+import type { TimeSynchronization } from "@matter/main/clusters";
 import { MATTER_EPOCH_OFFSET_US, TlvEpochUs } from "@matter/main/types";
-import { pushNodeTime, TimeSyncInvokers, TimeZoneProvider } from "../src/controller/timeSyncCommands.js";
-import { AttributesData } from "../src/types/CommandHandler.js";
-import { TimeZonePlan } from "../src/util/hostTimeZone.js";
+import { pushNodeTime, type TimeSyncInvokers, type TimeZoneProvider } from "../src/controller/timeSyncCommands.js";
+import type { AttributesData } from "../src/types/CommandHandler.js";
+import type { TimeZonePlan } from "../src/util/hostTimeZone.js";
 
 const NOW_MS = 1_700_000_000_000;
 const TZ_ATTRS: AttributesData = { "0/56/1": 1, "0/56/5": [] };

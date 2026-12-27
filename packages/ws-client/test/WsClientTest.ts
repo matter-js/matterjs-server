@@ -18,7 +18,7 @@ import {
     type ClientLogger,
     consoleLogger,
     type LogDetail,
-    WebSocketLike,
+    type WebSocketLike,
 } from "../src/index.js";
 import { parseBigIntAwareJson, toBigIntAwareJson } from "../src/json-utils.js";
 import { MockCommandError, MockMatterServer } from "./MockMatterServer.js";

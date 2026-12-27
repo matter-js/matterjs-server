@@ -19,7 +19,7 @@
  * the real class requires a live controller node.
  */
 
-import { Environment, FabricId, MockStorageService, NodeConnectionState, NodeId, Observable } from "@matter/main";
+import { Environment, FabricId, MockStorageService, type NodeConnectionState, NodeId, Observable } from "@matter/main";
 import { AttributeId, ClusterId, EndpointNumber, EventId, EventNumber, Priority } from "@matter/main/types";
 import { once } from "node:events";
 import { createServer } from "node:http";

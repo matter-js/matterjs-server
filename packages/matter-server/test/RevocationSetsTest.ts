@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Crypto, Diagnostic, Environment, Logger, LogLevel, MockStorageService } from "@matter/main";
+import { Crypto, type Diagnostic, Environment, Logger, LogLevel, MockStorageService } from "@matter/main";
 import { DclCertificateService } from "@matter/main/protocol";
 import { NodeJsCrypto } from "@matter/nodejs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";

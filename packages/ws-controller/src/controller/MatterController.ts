@@ -10,9 +10,9 @@ import {
     CommissioningClient,
     Crypto,
     DclBehavior,
-    Duration,
+    type Duration,
     EndpointNumber,
-    Environment,
+    type Environment,
     FabricId,
     GlobalFabricId,
     Logger,
@@ -20,14 +20,19 @@ import {
     MatterAggregateError,
     Millis,
     NodeId,
-    SharedEnvironmentServices,
+    type SharedEnvironmentServices,
     SoftwareUpdateManager,
     Time,
     Timestamp,
 } from "@matter/main";
-import { DclCertificateService, DclVendorInfoService, OperationalDataset, VendorInfo } from "@matter/main/protocol";
+import {
+    DclCertificateService,
+    DclVendorInfoService,
+    OperationalDataset,
+    type VendorInfo,
+} from "@matter/main/protocol";
 import { VendorId } from "@matter/main/types";
-import { Endpoint } from "@matter/node";
+import type { Endpoint } from "@matter/node";
 import {
     BorderRouterRegistry,
     connectMeshcop,
@@ -40,13 +45,13 @@ import { Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { CameraStreamManager } from "../camera/CameraStreamManager.js";
 import { MatterCameraDeviceIo } from "../camera/MatterCameraDeviceIo.js";
-import { ConfigStorage } from "../server/ConfigStorage.js";
+import type { ConfigStorage } from "../server/ConfigStorage.js";
 import { ServerError } from "../types/WebSocketMessageTypes.js";
-import { CameraControllerEndpoint, ControllerCommandHandler } from "./ControllerCommandHandler.js";
-import { ControllerNode, createControllerNode } from "./ControllerNode.js";
-import { LegacyDataInjector, LegacyServerData } from "./LegacyDataInjector.js";
+import { type CameraControllerEndpoint, ControllerCommandHandler } from "./ControllerCommandHandler.js";
+import { type ControllerNode, createControllerNode } from "./ControllerNode.js";
+import { LegacyDataInjector, type LegacyServerData } from "./LegacyDataInjector.js";
 import { NetworkTopologyService } from "./NetworkTopologyService.js";
-import { OtaImageInfo, OtaUploadOptions, OtaUploadRegistry } from "./OtaUploadRegistry.js";
+import { type OtaImageInfo, type OtaUploadOptions, OtaUploadRegistry } from "./OtaUploadRegistry.js";
 import { resolveServerId } from "./ServerIdResolver.js";
 import { ThreadDiagnosticsService } from "./ThreadDiagnosticsService.js";
 

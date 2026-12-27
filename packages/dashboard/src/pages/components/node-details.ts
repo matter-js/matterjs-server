@@ -12,7 +12,7 @@ import "@material/web/iconbutton/icon-button";
 import "@material/web/list/list";
 import "@material/web/list/list-item";
 import { consume } from "@lit/context";
-import { MatterClient, MatterNode, MatterSoftwareVersion, UpdateSource } from "@matter-server/ws-client";
+import { type MatterClient, type MatterNode, type MatterSoftwareVersion, UpdateSource } from "@matter-server/ws-client";
 import {
     mdiCamera,
     mdiChatProcessing,
@@ -28,7 +28,7 @@ import {
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { clientContext, tickContext } from "../../client/client-context.js";
-import { DeviceType } from "../../client/models/descriptions.js";
+import type { DeviceType } from "../../client/models/descriptions.js";
 import { showAlertDialog, showPromptDialog } from "../../components/dialog-box/show-dialog-box.js";
 import { showNodeLabelDialog } from "../../components/dialogs/node-label-dialog/show-node-label-dialog.js";
 import { handleAsync, handleAsyncEvent } from "../../util/async-handler.js";

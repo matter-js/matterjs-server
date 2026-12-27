@@ -7,8 +7,8 @@
 import { errorOf, UnexpectedDataError } from "@matter/main";
 import {
     ManualPairingCodeCodec,
-    ManualPairingData,
-    QrCodeData,
+    type ManualPairingData,
+    type QrCodeData,
     QrPairingCodeCodec,
     ValidationError,
 } from "@matter/main/types";

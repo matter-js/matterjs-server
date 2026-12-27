@@ -5,7 +5,7 @@
  */
 
 import { Bytes, ImplementationError } from "@matter/main";
-import { ClusterModel, Matter } from "@matter/main/model";
+import { type ClusterModel, Matter } from "@matter/main/model";
 import { TlvOfModel } from "@matter/main/types";
 import "../src/register.js";
 

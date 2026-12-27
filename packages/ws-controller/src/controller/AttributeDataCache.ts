@@ -5,26 +5,26 @@
  */
 
 import {
-    ClientNode,
+    type ClientNode,
     ClusterBehavior,
     Diagnostic,
     Duration,
     Logger,
     MatterError,
     Millis,
-    NodeId,
+    type NodeId,
     Observable,
     Time,
     Timestamp,
 } from "@matter/main";
 import { BasicInformationClient } from "@matter/main/behaviors";
-import { EndpointNumber } from "@matter/main/types";
+import type { EndpointNumber } from "@matter/main/types";
 import { ClusterMap } from "../model/ModelMapper.js";
 import { buildAttributePath, convertMatterToWebSocketTagBased } from "../server/Converters.js";
-import { AttributesData, EndpointParentsData } from "../types/CommandHandler.js";
+import type { AttributesData, EndpointParentsData } from "../types/CommandHandler.js";
 import { formatNodeId } from "../util/formatNodeId.js";
 import { nodeIdOf } from "../util/nodeIdOf.js";
-import { AttributeChange } from "./PeerChangeBus.js";
+import type { AttributeChange } from "./PeerChangeBus.js";
 
 const logger = Logger.get("AttributeDataCache");
 

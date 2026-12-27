@@ -5,14 +5,14 @@
  */
 
 import {
-    ClientNode,
+    type ClientNode,
     FabricId,
     MatterError,
     NetworkClient,
     NodeConnectionState,
     NodeId,
     ObserverGroup,
-    ServerNode,
+    type ServerNode,
 } from "@matter/main";
 import { OnOff } from "@matter/main/clusters";
 import { Endpoint } from "@matter/node";
@@ -25,7 +25,7 @@ import { CameraControllerEndpoint, ControllerCommandHandler } from "../src/contr
 import { CustomClusterPoller } from "../src/controller/CustomClusterPoller.js";
 import { nodeIdOf } from "../src/util/nodeIdOf.js";
 import { TestSite } from "./support/ControllerSite.js";
-import { captureLogs, LogCapture } from "./support/LogCapture.js";
+import { captureLogs, type LogCapture } from "./support/LogCapture.js";
 
 const ON_OFF_PATH = `1/${OnOff.id}/${OnOff.attributes.onOff.id}`;
 

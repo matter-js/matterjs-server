@@ -9,7 +9,7 @@ import "@material/web/select/outlined-select";
 import { consume } from "@lit/context";
 import "@material/web/select/select-option";
 import type { MdOutlinedSelect } from "@material/web/select/outlined-select.js";
-import { LogLevelString, MatterClient } from "@matter-server/ws-client";
+import type { LogLevelString, MatterClient } from "@matter-server/ws-client";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, query, state } from "lit/decorators.js";
 import { clientContext, tickContext } from "../../../client/client-context.js";

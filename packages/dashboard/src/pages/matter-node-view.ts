@@ -10,7 +10,7 @@ import "@material/web/iconbutton/icon-button";
 import "@material/web/list/list";
 import "@material/web/list/list-item";
 import { consume } from "@lit/context";
-import { isTestNodeId, MatterClient, MatterNode } from "@matter-server/ws-client";
+import { isTestNodeId, type MatterClient, type MatterNode } from "@matter-server/ws-client";
 import { mdiAlertCircleOutline, mdiChevronRight, mdiGraphOutline } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";

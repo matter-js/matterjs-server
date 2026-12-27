@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, InternalError, NodeId, Seconds, SessionsBehavior } from "@matter/main";
-import { ClientSubscribe } from "@matter/main/protocol";
+import { type ClientNode, InternalError, NodeId, Seconds, SessionsBehavior } from "@matter/main";
+import type { ClientSubscribe } from "@matter/main/protocol";
 import { Status } from "@matter/main/types";
 import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
 import { OnOffServer } from "@matter/node/behaviors/on-off";
-import { AttributeChange, EventChange } from "../src/controller/PeerChangeBus.js";
-import { InteractionReport, InteractionSubscribeRequest } from "../src/types/CommandHandler.js";
+import type { AttributeChange, EventChange } from "../src/controller/PeerChangeBus.js";
+import type { InteractionReport, InteractionSubscribeRequest } from "../src/types/CommandHandler.js";
 import { ServerError, ServerErrorCode, TEST_NODE_START } from "../src/types/WebSocketMessageTypes.js";
 import { HandlerSite, NODE_ID } from "./support/HandlerSite.js";
 import { InteractionWsHarness } from "./support/InteractionWsHarness.js";

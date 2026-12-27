@@ -11,7 +11,7 @@ import {
     Bytes,
     camelize,
     ClusterId,
-    Duration,
+    type Duration,
     errorOf,
     FabricIndex,
     InternalError,
@@ -26,7 +26,7 @@ import {
 } from "@matter/main";
 import { WebRtcTransportProvider } from "@matter/main/clusters";
 import { WebRtcTransportDefinitions } from "@matter/main/clusters/web-rtc-transport-definitions";
-import { ControllerCommissioningFlowOptions, OperationalDataset } from "@matter/main/protocol";
+import { type ControllerCommissioningFlowOptions, OperationalDataset } from "@matter/main/protocol";
 import { EndpointNumber, ReceivedStatusResponseError } from "@matter/main/types";
 import { WebSocketServer } from "ws";
 import type { CameraSignallingCommandName } from "../camera/cameraCommands.js";
@@ -51,30 +51,30 @@ import {
     toProviderCommandFields,
 } from "../camera/webRtcProviderArguments.js";
 import { rejectUnknownKeys, toNodeIdValue } from "../camera/wireArgumentChecks.js";
-import { ControllerCommandHandler } from "../controller/ControllerCommandHandler.js";
-import { MatterController, registerThreadCredentialsFromHex } from "../controller/MatterController.js";
+import type { ControllerCommandHandler } from "../controller/ControllerCommandHandler.js";
+import { type MatterController, registerThreadCredentialsFromHex } from "../controller/MatterController.js";
 import type { TopologyNodeSource } from "../controller/NetworkTopologyService.js";
 import { decodeOnboardingPayload, isQrCode } from "../controller/onboardingPayload.js";
 import { TestNodeCommandHandler } from "../controller/TestNodeCommandHandler.js";
 import { dropWebRtcSessionTracking, endedOnDevice, invokeEndSession } from "../controller/webRtcSessionTracking.js";
 import { VendorIds } from "../data/VendorIDs.js";
-import { ClusterMap, ClusterMapEntry } from "../model/ModelMapper.js";
-import { CommissioningRequest, InteractionSubscription } from "../types/CommandHandler.js";
-import { HttpServer, WebServerHandler } from "../types/WebServer.js";
+import { ClusterMap, type ClusterMapEntry } from "../model/ModelMapper.js";
+import type { CommissioningRequest, InteractionSubscription } from "../types/CommandHandler.js";
+import type { HttpServer, WebServerHandler } from "../types/WebServer.js";
 import {
-    APIEvents,
-    ArgsOf,
-    ErrorResultMessage,
-    EventTypes,
-    LogLevelString,
-    SettableLogLevelString,
-    MatterNode,
-    MatterNodeEvent,
-    ResponseOf,
+    type APIEvents,
+    type ArgsOf,
+    type ErrorResultMessage,
+    type EventTypes,
+    type LogLevelString,
+    type SettableLogLevelString,
+    type MatterNode,
+    type MatterNodeEvent,
+    type ResponseOf,
     ServerError,
     ServerErrorCode,
-    ServerInfoMessage,
-    SuccessResultMessage,
+    type ServerInfoMessage,
+    type SuccessResultMessage,
 } from "../types/WebSocketMessageTypes.js";
 import { writesTimed } from "../util/atomicWrite.js";
 import { withCleanupBudget } from "../util/deviceCleanupBudget.js";

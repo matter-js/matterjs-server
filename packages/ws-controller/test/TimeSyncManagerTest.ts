@@ -13,10 +13,10 @@ import {
     resyncDelay,
     startupDelay,
     SyncTrigger,
-    TimeSyncConnector,
+    type TimeSyncConnector,
     TimeSyncManager,
 } from "../src/controller/TimeSyncManager.js";
-import { AttributesData } from "../src/types/CommandHandler.js";
+import type { AttributesData } from "../src/types/CommandHandler.js";
 
 const TIME_SYNC_CLUSTER_ID = 0x0038; // 56 decimal
 const ONE_MINUTE_MS = 60_000;

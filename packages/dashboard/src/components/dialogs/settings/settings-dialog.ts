@@ -15,7 +15,7 @@ import type { MdDialog } from "@material/web/dialog/dialog.js";
 import type { MdSwitch } from "@material/web/switch/switch.js";
 import "@material/web/textfield/outlined-text-field";
 import type { MdOutlinedTextField } from "@material/web/textfield/outlined-text-field.js";
-import { AllCredentialsSummary, MatterClient } from "@matter-server/ws-client";
+import type { AllCredentialsSummary, MatterClient } from "@matter-server/ws-client";
 import { mdiAccessPoint, mdiDelete, mdiEye, mdiEyeOff, mdiPencil, mdiPlus, mdiWifi } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";

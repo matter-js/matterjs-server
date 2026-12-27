@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, ClusterId, Duration, EndpointNumber, Millis } from "@matter/main";
-import { InvokeRequest } from "../src/types/CommandHandler.js";
+import { type ClientNode, ClusterId, type Duration, EndpointNumber, Millis } from "@matter/main";
+import type { InvokeRequest } from "../src/types/CommandHandler.js";
 import { HandlerSite, NODE_ID } from "./support/HandlerSite.js";
 import { InteractionWsHarness } from "./support/InteractionWsHarness.js";
 

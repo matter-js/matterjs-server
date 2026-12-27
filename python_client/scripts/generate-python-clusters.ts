@@ -19,7 +19,7 @@
 // Include custom cluster definitions in the model (registers them in Matter)
 import "@matter-server/custom-clusters";
 // Import normal dependencies
-import { AttributeModel, ClusterModel, CommandModel, EventModel, Matter, Model, ValueModel } from "@matter/main/model";
+import { type AttributeModel, type ClusterModel, type CommandModel, type EventModel, Matter, type Model, type ValueModel } from "@matter/main/model";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

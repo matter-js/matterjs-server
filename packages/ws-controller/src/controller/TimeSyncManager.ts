@@ -20,11 +20,11 @@
  */
 
 import { isLongIdleTimeDevice } from "@matter-server/ws-client";
-import { Duration, Hours, Logger, Millis, Minutes, Seconds, Time, Timestamp } from "@matter/main";
+import { Duration, Hours, Logger, Millis, Minutes, Seconds, Time, type Timestamp } from "@matter/main";
 import { TimeSynchronization } from "@matter/main/clusters";
-import { PeerAddress, PeerAddressMap, PeerAddressSet } from "@matter/main/protocol";
+import { type PeerAddress, PeerAddressMap, PeerAddressSet } from "@matter/main/protocol";
 import { StatusResponseError } from "@matter/main/types";
-import { AttributesData } from "../types/CommandHandler.js";
+import type { AttributesData } from "../types/CommandHandler.js";
 import { formatNodeId } from "../util/formatNodeId.js";
 import { nextOffsetChangeMs, resolveHostTimeZone, timeZonePlan } from "../util/hostTimeZone.js";
 import { MAX_TIMER_DELAY, NodeProcessor } from "./NodeProcessor.js";

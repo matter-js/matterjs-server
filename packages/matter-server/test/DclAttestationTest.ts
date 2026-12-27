@@ -13,7 +13,7 @@
  */
 
 import { ServerErrorCode } from "@matter-server/ws-controller";
-import { ChildProcess } from "child_process";
+import type { ChildProcess } from "child_process";
 import {
     cleanupTempStorage,
     createTempStoragePaths,

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MatterNode } from "@matter-server/ws-client";
+import type { MatterNode } from "@matter-server/ws-client";
 
 export const showNodeBindingDialog = async (node: MatterNode, endpoint: number) => {
     await import("./node-binding-dialog.js");

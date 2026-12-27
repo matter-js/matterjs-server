@@ -13,10 +13,10 @@ import {
     MockStorageService,
     Network,
     NetworkSimulator,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
 } from "@matter/general";
 import { FabricAuthority, FabricManager } from "@matter/protocol";
-import { ControllerNodeOptions, createControllerNode } from "../src/controller/ControllerNode.js";
+import { type ControllerNodeOptions, createControllerNode } from "../src/controller/ControllerNode.js";
 
 const NODE_ID = "controller";
 

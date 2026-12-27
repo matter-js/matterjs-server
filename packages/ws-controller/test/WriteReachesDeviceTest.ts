@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Endpoint, Millis, NetworkClient, NodeId, ServerNode } from "@matter/main";
+import { type Duration, Endpoint, Millis, NetworkClient, NodeId, type ServerNode } from "@matter/main";
 import { AccessControl } from "@matter/main/clusters/access-control";
 import { BasicInformation } from "@matter/main/clusters/basic-information";
-import { Fabric, FabricManager, SustainedSubscription } from "@matter/main/protocol";
+import { type Fabric, FabricManager, SustainedSubscription } from "@matter/main/protocol";
 import { AttributeId, ClusterId, EndpointNumber, FabricIndex, Status } from "@matter/main/types";
 import { InteractionServer } from "@matter/node";
 import { AccessControlServer } from "@matter/node/behaviors/access-control";

@@ -7,17 +7,17 @@
 import {
     ClientNode,
     ClusterBehavior,
-    Endpoint,
+    type Endpoint,
     EndpointLifecycle,
     Logger,
     NetworkClient,
     NodeConnectionState,
-    NodeId,
+    type NodeId,
     Observable,
     ObserverGroup,
-    ServerNode,
+    type ServerNode,
 } from "@matter/main";
-import { AttributeId, ClusterId, EndpointNumber, EventId, EventNumber, Global } from "@matter/main/types";
+import { AttributeId, type ClusterId, EndpointNumber, EventId, type EventNumber, Global } from "@matter/main/types";
 import { ChangeNotificationService } from "@matter/node";
 import { nodeIdOf } from "../util/nodeIdOf.js";
 import { deviceTimestampOfChange } from "./eventTimestamps.js";

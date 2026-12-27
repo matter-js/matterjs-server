@@ -10,14 +10,14 @@
  */
 
 import {
-    CommissionableNodeData,
-    EventMessage,
+    type CommissionableNodeData,
+    type EventMessage,
     MatterClient,
-    MatterNode,
+    type MatterNode,
     type MatterNodeData,
     type MatterNodeEvent,
-    ServerInfoMessage,
-    WebSocketLike,
+    type ServerInfoMessage,
+    type WebSocketLike,
 } from "@matter-server/ws-client";
 import type { ServerErrorCode } from "@matter-server/ws-controller";
 import WebSocket from "ws";

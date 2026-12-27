@@ -14,14 +14,14 @@ import { BleProxyHandler, ProxyBle } from "@matter-server/ble-proxy";
 import {
     ConfigStorage,
     Environment,
-    LegacyServerData,
+    type LegacyServerData,
     LogDestination,
     LogFormat,
     LogLevel,
     Logger,
     MatterController,
     StorageService,
-    WebServerHandler,
+    type WebServerHandler,
     WebSocketControllerHandler,
 } from "@matter-server/ws-controller";
 import { Seconds, Time } from "@matter/main";

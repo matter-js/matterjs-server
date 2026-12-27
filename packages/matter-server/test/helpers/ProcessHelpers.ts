@@ -8,7 +8,7 @@
  * Helper functions for process and server management in tests.
  */
 
-import { ChildProcess, spawn } from "child_process";
+import { type ChildProcess, spawn } from "child_process";
 import { mkdir, rm } from "fs/promises";
 import nodeProcess from "node:process";
 import { tmpdir } from "os";

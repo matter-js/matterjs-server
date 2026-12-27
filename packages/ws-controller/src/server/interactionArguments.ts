@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { NodeId, UINT64_MAX } from "@matter/main";
+import { type NodeId, UINT64_MAX } from "@matter/main";
 import { isRecord } from "../camera/wireArgumentChecks.js";
-import { InteractionReadRequest, InteractionSubscribeRequest } from "../types/CommandHandler.js";
+import type { InteractionReadRequest, InteractionSubscribeRequest } from "../types/CommandHandler.js";
 import { ServerError } from "../types/WebSocketMessageTypes.js";
 import { isWellFormedPath, splitAttributePath, splitEventPath, toBigIntAwareJson } from "./Converters.js";
 

@@ -109,6 +109,14 @@ Engine requirement: `>=22.13.0`
 - **Formatter**: [oxfmt](https://oxc.rs) (config: `.oxfmtrc.json`)
 - Both are Rust-based and run in <1s across the entire monorepo
 
+### Imports
+
+Import a name that is used only as a type with `import type { X }`, or with `import { type X, y }` in a mixed import.
+`npm run lint` enforces this (`typescript/consistent-type-imports`), and `npm run lint-fix` applies it. A plain import
+is a runtime dependency: in ESM it is part of the load-time module graph, and an import cycle there can throw
+`ReferenceError: Cannot access 'X' before initialization`. Before you turn a type import into a value import
+(`instanceof`, a static member, `new X()`), check that it does not close an import cycle.
+
 ### Checklist
 
 **Always run these checks before considering work complete:**

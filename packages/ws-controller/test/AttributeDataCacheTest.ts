@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, MatterError, Millis, NodeId, Timestamp } from "@matter/main";
+import { type ClientNode, MatterError, Millis, NodeId, Timestamp } from "@matter/main";
 import { AttributeId, ClusterId, EndpointNumber } from "@matter/main/types";
 import { AttributeDataCache } from "../src/controller/AttributeDataCache.js";
 

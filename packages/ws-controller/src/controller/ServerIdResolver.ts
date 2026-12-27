@@ -14,11 +14,11 @@
  * - Migration from legacy "server" naming to new format
  */
 
-import { Environment, FabricId, Logger } from "@matter/main";
-import { VendorId } from "@matter/main/types";
+import { type Environment, FabricId, Logger } from "@matter/main";
+import type { VendorId } from "@matter/main/types";
 import { access, rename } from "node:fs/promises";
 import { join } from "node:path";
-import { ConfigStorage } from "../server/ConfigStorage.js";
+import type { ConfigStorage } from "../server/ConfigStorage.js";
 
 const logger = Logger.get("ServerIdResolver");
 

@@ -19,10 +19,10 @@ import {
     THREAD_TOPOLOGY_ATTRIBUTE_PATHS,
 } from "@matter-server/ws-client";
 import { asError, Diagnostic, Hours, Logger, Millis } from "@matter/main";
-import { PeerAddress, PeerAddressMap } from "@matter/main/protocol";
-import { AttributesData } from "../types/CommandHandler.js";
+import { type PeerAddress, PeerAddressMap } from "@matter/main/protocol";
+import type { AttributesData } from "../types/CommandHandler.js";
 import { formatNodeId } from "../util/formatNodeId.js";
-import { NodeAttributeReader, NodeProcessor } from "./NodeProcessor.js";
+import { type NodeAttributeReader, NodeProcessor } from "./NodeProcessor.js";
 import { STARTUP_BASE_DELAY as TIME_SYNC_STARTUP_BASE_DELAY } from "./TimeSyncManager.js";
 
 const logger = Logger.get("ThreadDetailsPoller");

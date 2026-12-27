@@ -6,7 +6,7 @@
 
 import { Logger } from "@matter-server/ws-controller";
 import { Bytes, errorOf } from "@matter/main";
-import { DclCertificateService, Paa } from "@matter/main/protocol";
+import { type DclCertificateService, Paa } from "@matter/main/protocol";
 import { readdir, readFile, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 

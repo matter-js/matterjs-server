@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { NodeId, SoftwareUpdateInfo, SoftwareUpdateManager } from "@matter/main";
+import { NodeId, type SoftwareUpdateInfo, SoftwareUpdateManager } from "@matter/main";
 import { PeerAddress } from "@matter/main/protocol";
 import { VendorId } from "@matter/main/types";
 import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";

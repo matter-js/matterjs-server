@@ -7,10 +7,10 @@
 // Certification runs only, not an end-user feature: pre-provisions the controller fabric with the group keys a test
 // case expects, so the controller can send groupcast. Will be removed again.
 
-import { Bytes, Environment, errorOf, Filesystem, GroupId, Logger, ServerNode } from "@matter/main";
+import { Bytes, type Environment, errorOf, Filesystem, GroupId, Logger, type ServerNode } from "@matter/main";
 import { GroupKeyManagement } from "@matter/main/clusters/group-key-management";
-import { Fabric, FabricManager, GroupMulticastPolicy } from "@matter/main/protocol";
-import { FabricIndex, MATTER_EPOCH_OFFSET_US } from "@matter/main/types";
+import { type Fabric, FabricManager, type GroupMulticastPolicy } from "@matter/main/protocol";
+import { type FabricIndex, MATTER_EPOCH_OFFSET_US } from "@matter/main/types";
 import { join } from "node:path";
 
 const logger = Logger.get("GroupKeyConfig");

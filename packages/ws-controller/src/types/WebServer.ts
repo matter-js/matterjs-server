@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { type createServer } from "node:http";
+import type { createServer } from "node:http";
 
 export type HttpServer = ReturnType<typeof createServer>;
 

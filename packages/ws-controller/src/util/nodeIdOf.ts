@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, InternalError, NodeId } from "@matter/main";
+import { type ClientNode, InternalError, type NodeId } from "@matter/main";
 
 export function nodeIdOf(node: ClientNode): NodeId {
     const nodeId = node.peerAddress?.nodeId;

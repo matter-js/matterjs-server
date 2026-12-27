@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, MemoryStorageDriver, MockStorageService, SupportedStorageTypes } from "@matter/general";
+import { Environment, MemoryStorageDriver, MockStorageService, type SupportedStorageTypes } from "@matter/general";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";
 
 async function createConfig(): Promise<ConfigStorage> {

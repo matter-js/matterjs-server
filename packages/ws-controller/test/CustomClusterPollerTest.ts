@@ -7,8 +7,8 @@
 import { FabricIndex, Millis, Minutes, NodeId } from "@matter/main";
 import { PeerAddress } from "@matter/main/protocol";
 import { CustomClusterPoller } from "../src/controller/CustomClusterPoller.js";
-import { NodeAttributeReader } from "../src/controller/NodeProcessor.js";
-import { AttributesData } from "../src/types/CommandHandler.js";
+import type { NodeAttributeReader } from "../src/controller/NodeProcessor.js";
+import type { AttributesData } from "../src/types/CommandHandler.js";
 
 const ONE_MINUTE_MS = 60_000;
 // The initial delay is 30 s plus up to 30 s of jitter; 61 s clears either.

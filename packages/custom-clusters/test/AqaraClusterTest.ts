@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Access, ClusterModel, Matter, ValueModel } from "@matter/main/model";
+import { Access, type ClusterModel, Matter, ValueModel } from "@matter/main/model";
 import "../src/register.js";
 
 function cluster(id: number) {

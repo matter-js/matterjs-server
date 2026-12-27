@@ -6,7 +6,7 @@
 
 import { WebSocket, WebSocketServer } from "ws";
 import { parseBigIntAwareJson, toBigIntAwareJson } from "../src/json-utils.js";
-import { CommandMessage, ServerInfoMessage } from "../src/models/model.js";
+import type { CommandMessage, ServerInfoMessage } from "../src/models/model.js";
 
 export interface MockServerOptions {
     port?: number;

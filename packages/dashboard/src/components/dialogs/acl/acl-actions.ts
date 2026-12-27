@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AccessControlEntry, MatterClient } from "@matter-server/ws-client";
+import type { AccessControlEntry, MatterClient } from "@matter-server/ws-client";
 import { Privilege, aclEntryKey, attributeArray, entriesForFabric } from "../../../util/access-control.js";
 import { requireWriteSuccess } from "../../../util/matter-status.js";
 import { AccessControlEntryDataTransformer, type AccessControlEntryStruct } from "./model.js";

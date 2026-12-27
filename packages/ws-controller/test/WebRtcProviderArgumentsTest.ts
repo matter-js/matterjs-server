@@ -9,7 +9,7 @@ import { ClusterModel, CommandModel, MatterModel } from "@matter/main/model";
 import { parseStartStreamArgs } from "../src/camera/cameraCommands.js";
 import type { ProviderCommandName } from "../src/camera/webRtcProviderArguments.js";
 import { PROVIDER_COMMAND_NAMES, toProviderCommandFields } from "../src/camera/webRtcProviderArguments.js";
-import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
+import { type ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
 import { ENDPOINT, LIVE_VIEW, managerWith, NODE, STATE, VIDEO_OFFER } from "./CameraStreamManagerTest.js";
 
 /** The `ice_servers` shape the wire reference documents, and the `offer` event emits. */

@@ -10,7 +10,7 @@ import { consume } from "@lit/context";
 import "@material/web/list/list";
 import "@material/web/list/list-item";
 import type { MdDialog } from "@material/web/dialog/dialog.js";
-import { MatterClient, MatterNode } from "@matter-server/ws-client";
+import type { MatterClient, MatterNode } from "@matter-server/ws-client";
 import { html, LitElement } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { clientContext, tickContext } from "../../../client/client-context.js";

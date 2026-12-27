@@ -5,7 +5,7 @@
  */
 
 import { decamelize } from "@matter/main";
-import { AttributeModel, CommandModel, ElementTag, Matter, ValueModel } from "@matter/main/model";
+import { AttributeModel, CommandModel, ElementTag, Matter, type ValueModel } from "@matter/main/model";
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

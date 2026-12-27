@@ -16,15 +16,15 @@ import {
     Network,
     NetworkSimulator,
     Seconds,
-    SupportedStorageTypes,
+    type SupportedStorageTypes,
     Time,
 } from "@matter/general";
-import { ClientNode, Endpoint, EndpointType, NetworkClient, NodeId, ServerNode } from "@matter/main";
+import { type ClientNode, type Endpoint, type EndpointType, NetworkClient, NodeId, ServerNode } from "@matter/main";
 import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
 import { CERT_CONTEXT_FILE } from "../../src/controller/certContext.js";
 import { ControllerCommandHandler } from "../../src/controller/ControllerCommandHandler.js";
-import { ControllerNode, createControllerNode } from "../../src/controller/ControllerNode.js";
+import { type ControllerNode, createControllerNode } from "../../src/controller/ControllerNode.js";
 
 export const NODE_ID = NodeId(42n);
 

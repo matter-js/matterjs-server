@@ -5,7 +5,7 @@
  */
 
 import { consume } from "@lit/context";
-import { MatterClient, MatterNode } from "@matter-server/ws-client";
+import type { MatterClient, MatterNode } from "@matter-server/ws-client";
 import { LitElement, css, type CSSResultGroup } from "lit";
 import { property } from "lit/decorators.js";
 import { clientContext, tickContext } from "../../client/client-context.js";

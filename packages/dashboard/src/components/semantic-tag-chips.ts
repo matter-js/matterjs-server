@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { nothing, type TemplateResult } from "lit";
+import type { nothing, TemplateResult } from "lit";
 import { describeSemanticTagListEntry, type SemanticTagListEntry } from "../util/semantic-tags.js";
 import { renderChipList } from "./chip-list.js";
 
