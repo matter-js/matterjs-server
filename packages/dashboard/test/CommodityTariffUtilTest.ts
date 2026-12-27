@@ -9,6 +9,8 @@ import {
     formatMinutesOfDay,
     formatPowerThreshold,
     formatPrice,
+    formatRandomization,
+    formatTariffPrice,
     type CurrencyInfo,
 } from "../src/util/commodity-tariff.js";
 import { formatEpochTime } from "../src/util/time.js";
@@ -113,6 +115,39 @@ describe("commodity tariff util", () => {
         it("switches to kilo from 10,000 up", () => {
             expect(formatPowerThreshold(12_000, "VA")).to.equal("12 kVA");
             expect(formatPowerThreshold(12_345, "W")).to.equal("12.35 kW");
+        });
+    });
+
+    describe("formatTariffPrice", () => {
+        it("shows the price, the level, or both", () => {
+            expect(formatTariffPrice({ priceType: "Standard", amount: "0.1200 €" })).to.equal("0.1200 €");
+            expect(formatTariffPrice({ priceType: "Standard", priceLevel: 0 })).to.equal("level 0");
+            expect(formatTariffPrice({ priceType: "Standard", amount: "0.1200 €", priceLevel: 2 })).to.equal(
+                "0.1200 €, level 2",
+            );
+            expect(formatTariffPrice({ priceType: "Standard" })).to.equal(undefined);
+        });
+    });
+
+    describe("formatRandomization", () => {
+        it("signs a fixed offset", () => {
+            expect(formatRandomization({ type: 1, offset: 300 })).to.equal("+5 min");
+            expect(formatRandomization({ type: 1, offset: -30 })).to.equal("-30 s");
+        });
+        it("gives the bounds of a random offset", () => {
+            expect(formatRandomization({ type: 2, offset: 900 })).to.equal("up to ±15 min");
+            expect(formatRandomization({ type: 3, offset: 900 })).to.equal("up to +15 min");
+            expect(formatRandomization({ type: 4, offset: -900 })).to.equal("up to -15 min");
+        });
+        it("is absent when the start is not shifted", () => {
+            expect(formatRandomization(undefined)).to.equal(undefined);
+            expect(formatRandomization({ offset: 900 })).to.equal(undefined);
+            expect(formatRandomization({ type: 0, offset: 900 })).to.equal(undefined);
+            expect(formatRandomization({ type: 2, offset: 0 })).to.equal(undefined);
+        });
+        it("does not hide a missing offset or an unknown type", () => {
+            expect(formatRandomization({ type: 2 })).to.equal("by an unknown offset");
+            expect(formatRandomization({ type: 9, offset: 60 })).to.equal("1 min, unknown type (9)");
         });
     });
 
@@ -247,6 +282,44 @@ describe("commodity tariff util", () => {
             expect(current?.auxiliaryLoad).to.equal(undefined);
             expect(current?.peakPeriod).to.equal(undefined);
             expect(current?.powerThreshold).to.equal(undefined);
+        });
+
+        it("resolves each day entry's randomization, falling back to the defaults per field", () => {
+            const attrs = {
+                ...TARIFF_ATTRS,
+                "1/1792/3": [
+                    { "0": 1, "1": 0, "4": 0 }, // None overrides the default type
+                    { "0": 2, "1": 420 },
+                    { "0": 4, "1": 720, "3": 60 },
+                    { "0": 3, "1": 1320, "3": -120, "4": 4 },
+                ],
+                "1/1792/11": { "0": 4, "1": 720, "3": 60 },
+                "1/1792/17": 900,
+                "1/1792/18": 2,
+            };
+            const info = commodityTariffInfo(attrs, 1);
+            expect(info.defaultRandomization).to.deep.equal({ type: 2, offset: 900 });
+            expect(info.todaySchedule.map(row => row.randomization)).to.deep.equal([
+                { type: 0, offset: 900 },
+                { type: 2, offset: 900 },
+                { type: 2, offset: 60 },
+                { type: 4, offset: -120 },
+            ]);
+            expect(info.currentRandomization).to.deep.equal({ type: 2, offset: 900 });
+            expect(info.nextRandomization).to.deep.equal({ type: 2, offset: 60 });
+        });
+
+        it("lists every component of a schedule row", () => {
+            const attrs = {
+                ...TARIFF_ATTRS,
+                "1/1792/13": [{ "0": 100, "2": true, "6": null }, ...TARIFF_COMPONENTS.slice(1)],
+            };
+            const row = commodityTariffInfo(attrs, 1).todaySchedule[0];
+            expect(row.component?.id).to.equal(101);
+            expect(row.components.map(component => [component.id, component.friendlyCredit])).to.deep.equal([
+                [100, true],
+                [101, undefined],
+            ]);
         });
 
         it("prefers the priced entry of CurrentTariffComponents", () => {
@@ -607,6 +680,19 @@ describe("commodity tariff util", () => {
                     [4, 720, 746],
                 ]);
                 expect(info.todaySchedule).to.have.lengthOf(11);
+            });
+
+            it("does not randomize the point where the day pattern resumes", () => {
+                const attrs = { ...EVENT_ATTRS, "2/1792/17": 300, "2/1792/18": 2 };
+                const info = commodityTariffInfo(attrs, 2, new Date(2026, 11, 10, 11, 50, 0));
+                expect(info.todaySchedule.slice(2, 6).map(row => row.randomization?.offset)).to.deep.equal([
+                    300,
+                    300,
+                    undefined,
+                    300,
+                ]);
+                expect(info.currentRandomization).to.equal(undefined);
+                expect(info.nextRandomization).to.deep.equal({ type: 2, offset: 300 });
             });
 
             it("is the current component while it runs", () => {

@@ -5,6 +5,7 @@
  */
 
 import { tagField as field, toBoolean, toNumber, toText } from "./attribute-shapes.js";
+import { formatDuration } from "./duration.js";
 import { MATTER_EPOCH_OFFSET_SECONDS } from "./time.js";
 
 export const COMMODITY_TARIFF_CLUSTER_ID = 1792;
@@ -26,6 +27,8 @@ const ATTR_TARIFF_COMPONENTS = 13;
 const ATTR_TARIFF_PERIODS = 14;
 const ATTR_CURRENT_TARIFF_COMPONENTS = 15;
 const ATTR_NEXT_TARIFF_COMPONENTS = 16;
+const ATTR_DEFAULT_RANDOMIZATION_OFFSET = 17;
+const ATTR_DEFAULT_RANDOMIZATION_TYPE = 18;
 const ATTR_FEATURE_MAP = 0xfffc;
 
 const MINUTES_PER_DAY = 24 * 60;
@@ -55,6 +58,12 @@ const AUX_LOAD_SETTING_NAMES: Record<number, string> = { 0: "Off", 1: "On", 2: "
 const PEAK_SEVERITY_NAMES: Record<number, string> = { 0: "Unused", 1: "Low", 2: "Medium", 3: "High" };
 /** PowerThresholdSourceEnum per Matter 1.6 §9.1.4. */
 const POWER_THRESHOLD_SOURCE_NAMES: Record<number, string> = { 0: "Contract", 1: "Regulator", 2: "Equipment" };
+/** DayEntryRandomizationTypeEnum per Matter 1.6 §9.12.5.5. */
+const RANDOMIZATION_NONE = 0;
+const RANDOMIZATION_FIXED = 1;
+const RANDOMIZATION_RANDOM = 2;
+const RANDOMIZATION_RANDOM_POSITIVE = 3;
+const RANDOMIZATION_RANDOM_NEGATIVE = 4;
 const TARIFF_PRICE_TYPE_NAMES: Record<number, string> = {
     0: "Standard",
     1: "Critical Peak",
@@ -118,10 +127,19 @@ export interface TariffComponentInfo {
     predicted?: boolean;
 }
 
+/** How far a day entry's real start may be from its StartTime (Randomization feature). */
+export interface RandomizationInfo {
+    /** DayEntryRandomizationTypeEnum; undefined when the device omits it. */
+    type?: number;
+    /** Seconds; undefined when the device omits it. */
+    offset?: number;
+}
+
 export interface DayEntryInfo {
     id: number;
     startMinutes: number;
     durationMinutes?: number;
+    randomization?: RandomizationInfo;
 }
 
 export interface DayPatternInfo {
@@ -157,6 +175,11 @@ export interface ScheduleRow {
     endMinutes: number;
     label?: string;
     price?: TariffPriceInfo;
+    /** The component `price` comes from. */
+    component?: TariffComponentInfo;
+    /** Every component active during the row. */
+    components: TariffComponentInfo[];
+    randomization?: RandomizationInfo;
 }
 
 export interface TariffRange {
@@ -179,6 +202,10 @@ export interface CommodityTariffInfo {
     nextComponents: TariffComponentInfo[];
     currentRange?: TariffRange;
     nextRange?: TariffRange;
+    currentRandomization?: RandomizationInfo;
+    nextRandomization?: RandomizationInfo;
+    /** Applies to every day entry that doesn't carry its own type or offset. */
+    defaultRandomization: RandomizationInfo;
     /** True when any schedule or "Now"/"Next" value is resolved from the calendar and `now`, not reported by the device. */
     calculated: boolean;
     todayType?: string;
@@ -224,6 +251,34 @@ export function formatPrice(price: unknown, currency: CurrencyInfo | undefined):
     if (raw === undefined || currency === undefined) return undefined;
     const amount = (raw / 10 ** currency.decimalPoints).toFixed(currency.decimalPoints);
     return currency.symbol ? `${amount} ${currency.symbol}` : `${amount} (ISO 4217 #${currency.code})`;
+}
+
+/** "0.25 €, level 2": the price and the price level, whichever the component has. */
+export function formatTariffPrice(price: TariffPriceInfo | undefined): string | undefined {
+    const parts = new Array<string>();
+    if (price?.amount !== undefined) parts.push(price.amount);
+    if (price?.priceLevel !== undefined) parts.push(`level ${price.priceLevel}`);
+    return parts.length > 0 ? parts.join(", ") : undefined;
+}
+
+/** "+5 min" for a fixed offset, "up to ±15 min" for a random one; undefined when the start isn't shifted. */
+export function formatRandomization(randomization: RandomizationInfo | undefined): string | undefined {
+    const { type, offset } = randomization ?? {};
+    if (type === undefined || type === RANDOMIZATION_NONE || offset === 0) return undefined;
+    if (offset === undefined) return "by an unknown offset";
+    const duration = formatDuration(Math.abs(offset));
+    switch (type) {
+        case RANDOMIZATION_FIXED:
+            return `${offset < 0 ? "-" : "+"}${duration}`;
+        case RANDOMIZATION_RANDOM:
+            return `up to ±${duration}`;
+        case RANDOMIZATION_RANDOM_POSITIVE:
+            return `up to +${duration}`;
+        case RANDOMIZATION_RANDOM_NEGATIVE:
+            return `up to -${duration}`;
+        default:
+            return `${offset < 0 ? "-" : ""}${duration}, unknown type (${type})`;
+    }
 }
 
 /** Formats watts/volt-amperes, in kilo from 10,000 up. */
@@ -305,15 +360,27 @@ function decodeTariffComponents(value: unknown, currency: CurrencyInfo | undefin
         : [];
 }
 
-function decodeDayEntry(value: unknown): DayEntryInfo | undefined {
+function decodeDayEntry(value: unknown, defaultRandomization: RandomizationInfo): DayEntryInfo | undefined {
     const id = toNumber(field(value, 0));
     const startMinutes = toNumber(field(value, 1));
     if (id === undefined || startMinutes === undefined) return undefined;
-    return { id, startMinutes, durationMinutes: toNumber(field(value, 2)) };
+    return {
+        id,
+        startMinutes,
+        durationMinutes: toNumber(field(value, 2)),
+        randomization: {
+            type: toNumber(field(value, 4)) ?? defaultRandomization.type,
+            offset: toNumber(field(value, 3)) ?? defaultRandomization.offset,
+        },
+    };
 }
 
-function decodeDayEntries(value: unknown): DayEntryInfo[] {
-    return Array.isArray(value) ? value.map(decodeDayEntry).filter((e): e is DayEntryInfo => e !== undefined) : [];
+function decodeDayEntries(value: unknown, defaultRandomization: RandomizationInfo): DayEntryInfo[] {
+    return Array.isArray(value)
+        ? value
+              .map(entry => decodeDayEntry(entry, defaultRandomization))
+              .filter((e): e is DayEntryInfo => e !== undefined)
+        : [];
 }
 
 function decodeDayPattern(value: unknown): DayPatternInfo | undefined {
@@ -425,7 +492,10 @@ function patternBetween(pattern: DayEntryInfo[], from: number, until: number): D
     if (from >= until) return [];
     const running = pattern.filter(entry => entry.startMinutes <= from).pop();
     const later = pattern.filter(entry => entry.startMinutes > from && entry.startMinutes < until);
-    return running ? [{ ...running, startMinutes: from }, ...later] : later;
+    if (running === undefined) return later;
+    // Randomization shifts an entry's own start, not the point where it resumes after an individual entry.
+    const randomization = running.startMinutes === from ? running.randomization : undefined;
+    return [{ ...running, startMinutes: from, randomization }, ...later];
 }
 
 /**
@@ -517,6 +587,7 @@ interface TimelineSlot {
     startMinutes: number;
     /** Set for an entry that carries a Duration. */
     endMinutes?: number;
+    randomization?: RandomizationInfo;
     periodKey?: string;
 }
 
@@ -537,6 +608,7 @@ function buildTimeline(days: DayEntryInfo[][], tariffPeriods: TariffPeriodInfo[]
                 minutesOfDay: entry.startMinutes,
                 startMinutes,
                 endMinutes: entry.durationMinutes !== undefined ? startMinutes + entry.durationMinutes : undefined,
+                randomization: entry.randomization,
                 periodKey: periodKey(periodsOf(entry.id, tariffPeriods)),
             });
         }
@@ -599,7 +671,8 @@ function buildDailySchedule(
     return entries.map((entry, index) => {
         const nextStart = entries[index + 1]?.startMinutes ?? dayEnd;
         const periods = periodsOf(entry.id, tariffPeriods);
-        const component = pickPricedComponent(resolveComponents(periods, tariffComponents));
+        const components = resolveComponents(periods, tariffComponents);
+        const component = pickPricedComponent(components);
         return {
             entryId: entry.id,
             startMinutes: entry.startMinutes,
@@ -609,6 +682,9 @@ function buildDailySchedule(
                     : Math.max(nextStart, entry.startMinutes),
             label: periods.find(period => period.label !== undefined)?.label ?? component?.label,
             price: component?.price,
+            component,
+            components,
+            randomization: entry.randomization,
         };
     });
 }
@@ -633,7 +709,11 @@ export function commodityTariffInfo(
     const featureMap = attr(attributes, endpoint, ATTR_FEATURE_MAP);
     const tariffInfo = decodeTariffInfo(attr(attributes, endpoint, ATTR_TARIFF_INFO));
     const currency = tariffInfo?.currency;
-    const dayEntries = decodeDayEntries(attr(attributes, endpoint, ATTR_DAY_ENTRIES));
+    const defaultRandomization: RandomizationInfo = {
+        type: toNumber(attr(attributes, endpoint, ATTR_DEFAULT_RANDOMIZATION_TYPE)),
+        offset: toNumber(attr(attributes, endpoint, ATTR_DEFAULT_RANDOMIZATION_OFFSET)),
+    };
+    const dayEntries = decodeDayEntries(attr(attributes, endpoint, ATTR_DAY_ENTRIES), defaultRandomization);
     const calendar: TariffCalendar = {
         dayEntries,
         calendarPeriods: decodeCalendarPeriods(attr(attributes, endpoint, ATTR_CALENDAR_PERIODS)),
@@ -655,12 +735,12 @@ export function commodityTariffInfo(
     const timeline = buildTimeline([todayEntries, tomorrowEntries], tariffPeriods);
     // DayEntry.StartTime counts elapsed minutes, which differs from the wall clock on a DST change day.
     const minutesSinceMidnight = Math.floor((matterEpochSeconds(now) - matterEpochSeconds(todayStart)) / 60);
-    const currentDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_CURRENT_DAY_ENTRY));
+    const currentDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_CURRENT_DAY_ENTRY), defaultRandomization);
     const currentPosition =
         currentDayEntry !== undefined
             ? findSlot(timeline, currentDayEntry.id, -1)
             : slotAt(timeline, minutesSinceMidnight);
-    const nextDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_NEXT_DAY_ENTRY));
+    const nextDayEntry = decodeDayEntry(attr(attributes, endpoint, ATTR_NEXT_DAY_ENTRY), defaultRandomization);
     const nextPosition =
         nextDayEntry !== undefined
             ? findSlot(timeline, nextDayEntry.id, currentPosition)
@@ -711,6 +791,9 @@ export function commodityTariffInfo(
             nextDayEntryDate !== undefined
                 ? { start: nextDayEntryDate, end: rangeEnd(nextDayEntryDate, timeline, nextPosition) }
                 : undefined,
+        currentRandomization: (currentDayEntry ?? timeline[currentPosition])?.randomization,
+        nextRandomization: (nextDayEntry ?? timeline[nextPosition])?.randomization,
+        defaultRandomization,
         calculated:
             resolved(reportedToday, today) ||
             resolved(reportedTomorrow, tomorrow) ||
