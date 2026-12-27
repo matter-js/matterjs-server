@@ -5,9 +5,9 @@
  */
 
 import { ContextProvider } from "@lit/context";
-import { MatterClient, MatterError } from "@matter-server/ws-client";
+import type { MatterClient, MatterError } from "@matter-server/ws-client";
 import { mdiRefresh } from "@mdi/js";
-import { LitElement, PropertyValueMap, css, html } from "lit";
+import { LitElement, type PropertyValueMap, css, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { clientContext, tickContext } from "../client/client-context.js";
 import "../components/ha-svg-icon";

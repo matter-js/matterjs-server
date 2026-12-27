@@ -20,7 +20,7 @@ import {
 } from "@matter/thread-br-client";
 import {
     type MeshcopSourceHandle,
-    ThreadDiagnosticsBatch,
+    type ThreadDiagnosticsBatch,
     ThreadDiagnosticsService,
 } from "../src/controller/ThreadDiagnosticsService.js";
 

@@ -11,7 +11,7 @@ import "@material/web/iconbutton/icon-button";
 import "@material/web/iconbutton/outlined-icon-button";
 import "@material/web/list/list";
 import "@material/web/list/list-item";
-import { isTestNodeId, MatterClient, MatterNode, toBigIntAwareJson } from "@matter-server/ws-client";
+import { isTestNodeId, type MatterClient, type MatterNode, toBigIntAwareJson } from "@matter-server/ws-client";
 import { mdiAlertCircleOutline, mdiFilterOffOutline, mdiPencil, mdiPlay, mdiRefresh } from "@mdi/js";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";

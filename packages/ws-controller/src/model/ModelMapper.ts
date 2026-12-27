@@ -9,7 +9,7 @@ import {
     AcceptedCommandList,
     AttributeList,
     AttributeModel,
-    ClusterModel,
+    type ClusterModel,
     ClusterRevision,
     CommandModel,
     EventModel,

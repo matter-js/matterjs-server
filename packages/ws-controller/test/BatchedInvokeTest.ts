@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, ClusterId, EndpointNumber, Millis } from "@matter/main";
+import { type ClientNode, ClusterId, EndpointNumber, Millis } from "@matter/main";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
-import { Invoke } from "@matter/main/protocol";
+import type { Invoke } from "@matter/main/protocol";
 import { Status, StatusResponseError } from "@matter/main/types";
 import { OnOffServer } from "@matter/node/behaviors/on-off";
-import { BatchedInvokeRequest } from "../src/types/CommandHandler.js";
+import type { BatchedInvokeRequest } from "../src/types/CommandHandler.js";
 import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
 import { HandlerSite, NODE_ID } from "./support/HandlerSite.js";
 

@@ -7,7 +7,7 @@
 import { Millis } from "@matter/main";
 import { once } from "node:events";
 import { WebSocket, WebSocketServer } from "ws";
-import { OutboundSocket, WebSocketConnection } from "../src/server/WebSocketConnection.js";
+import { type OutboundSocket, WebSocketConnection } from "../src/server/WebSocketConnection.js";
 
 const OPEN = 1;
 

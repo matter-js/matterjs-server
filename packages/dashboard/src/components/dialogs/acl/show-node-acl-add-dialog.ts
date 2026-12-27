@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MatterNode } from "@matter-server/ws-client";
+import type { MatterNode } from "@matter-server/ws-client";
 
 export const showNodeAclAddDialog = async (node: MatterNode) => {
     await import("./node-acl-add-dialog.js");

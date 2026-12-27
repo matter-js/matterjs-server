@@ -12,7 +12,7 @@ import "@material/web/iconbutton/icon-button";
 import "@material/web/list/list";
 import "@material/web/list/list-item";
 import { consume } from "@lit/context";
-import { MatterClient } from "@matter-server/ws-client";
+import type { MatterClient } from "@matter-server/ws-client";
 import { mdiFile, mdiPencil, mdiPlus } from "@mdi/js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";

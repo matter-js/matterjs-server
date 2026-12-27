@@ -7,7 +7,7 @@
 import "@material/web/button/text-button";
 import "@material/web/dialog/dialog";
 import type { MdDialog } from "@material/web/dialog/dialog.js";
-import { MatterClient, toBigIntAwareJson } from "@matter-server/ws-client";
+import { type MatterClient, toBigIntAwareJson } from "@matter-server/ws-client";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { handleAsync } from "../../../util/async-handler.js";

@@ -4,7 +4,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Bytes, Environment, Logger, Mutex, StorageContext, StorageManager, StorageService } from "@matter/main";
+import {
+    Bytes,
+    type Environment,
+    Logger,
+    Mutex,
+    type StorageContext,
+    type StorageManager,
+    StorageService,
+} from "@matter/main";
 
 const logger = new Logger("ConfigStorage");
 

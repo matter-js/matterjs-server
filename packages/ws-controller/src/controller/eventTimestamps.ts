@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ReadResult } from "@matter/main/protocol";
-import { ChangeNotificationService } from "@matter/node";
+import type { ReadResult } from "@matter/main/protocol";
+import type { ChangeNotificationService } from "@matter/node";
 
 /** An event's absolute time on the clock the device used; neither field when matter.js could not resolve it. */
 export type DeviceEventTimestamp = { epochTimestamp?: number; systemTimestamp?: number };

@@ -11,7 +11,7 @@
  * test assertions.
  */
 
-import { ChildProcess, execFile } from "child_process";
+import { type ChildProcess, execFile } from "child_process";
 import { basename } from "path";
 import { promisify } from "util";
 import { SERVER_PORT, killProcess, startServer, waitForPort } from "./ProcessHelpers.js";

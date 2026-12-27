@@ -10,7 +10,7 @@ import "@material/web/list/list";
 import "@material/web/list/list-item";
 import { consume } from "@lit/context";
 import { MdOutlinedTextField } from "@material/web/textfield/outlined-text-field.js";
-import { isTestNodeId, MatterClient, MatterNode } from "@matter-server/ws-client";
+import { isTestNodeId, type MatterClient, type MatterNode } from "@matter-server/ws-client";
 import { mdiChevronRight, mdiMagnify } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";

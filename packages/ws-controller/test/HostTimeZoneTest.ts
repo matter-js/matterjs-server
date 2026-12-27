@@ -9,7 +9,7 @@ import {
     offsetSecondsAt,
     offsetSegments,
     resolveHostTimeZone,
-    TimeZonePlan,
+    type TimeZonePlan,
     timeZonePlan,
 } from "../src/util/hostTimeZone.js";
 

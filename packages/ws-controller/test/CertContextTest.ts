@@ -7,7 +7,7 @@
 import { AttributeId, Bytes, ClusterId, Environment, Filesystem, GroupId, MockFilesystem, NodeId } from "@matter/main";
 import { GroupKeyManagement } from "@matter/main/clusters/group-key-management";
 import { OnOff } from "@matter/main/clusters/on-off";
-import { Fabric, FabricAuthority, FabricManager, NoUsableGroupKeyError } from "@matter/main/protocol";
+import { type Fabric, FabricAuthority, FabricManager, NoUsableGroupKeyError } from "@matter/main/protocol";
 import { MATTER_EPOCH_OFFSET_US } from "@matter/main/types";
 import { GroupKeyManagementServer } from "@matter/node/behaviors/group-key-management";
 import {

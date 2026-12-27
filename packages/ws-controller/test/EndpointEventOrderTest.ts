@@ -15,7 +15,7 @@ import { Environment, MockStorageService, NodeId, Observable } from "@matter/mai
 import { AttributeId, ClusterId, EndpointNumber, EventId, EventNumber, Priority } from "@matter/main/types";
 import { createServer, type Server } from "node:http";
 import { WebSocket } from "ws";
-import { MatterController } from "../src/controller/MatterController.js";
+import type { MatterController } from "../src/controller/MatterController.js";
 import type { AttributeChange, EventChange } from "../src/controller/PeerChangeBus.js";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";
 import { WebSocketControllerHandler } from "../src/server/WebSocketControllerHandler.js";

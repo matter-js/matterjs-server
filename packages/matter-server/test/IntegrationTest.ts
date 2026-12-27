@@ -14,7 +14,7 @@
 import type { MatterNode } from "@matter-server/ws-client";
 import { ServerErrorCode } from "@matter-server/ws-controller";
 import { QrPairingCodeCodec } from "@matter/main/types";
-import { ChildProcess } from "child_process";
+import type { ChildProcess } from "child_process";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { join } from "node:path";

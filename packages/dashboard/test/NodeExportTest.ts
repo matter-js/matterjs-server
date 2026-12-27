@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createNodeDump, MatterNodeData } from "@matter-server/ws-client";
+import { createNodeDump, type MatterNodeData } from "@matter-server/ws-client";
 import { nodeExportFile, nodeExportFileName } from "../src/util/node-export.js";
 
 const NODE: MatterNodeData = {

@@ -4,12 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, NodeId } from "@matter/main";
-import { Read } from "@matter/main/protocol";
+import { type ClientNode, NodeId } from "@matter/main";
+import type { Read } from "@matter/main/protocol";
 import { Status } from "@matter/main/types";
 import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
 import { OnOffServer } from "@matter/node/behaviors/on-off";
-import { EventChange } from "../src/controller/PeerChangeBus.js";
+import type { EventChange } from "../src/controller/PeerChangeBus.js";
 import { ServerError, ServerErrorCode, TEST_NODE_START } from "../src/types/WebSocketMessageTypes.js";
 import { HandlerSite, NODE_ID } from "./support/HandlerSite.js";
 import { InteractionWsHarness } from "./support/InteractionWsHarness.js";

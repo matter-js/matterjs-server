@@ -6,13 +6,13 @@
 
 import { Environment, FabricId, MockStorageService, NodeId, Observable } from "@matter/main";
 import { once } from "node:events";
-import { createServer, Server } from "node:http";
+import { createServer, type Server } from "node:http";
 import { WebSocket } from "ws";
 import type { MatterController } from "../../src/controller/MatterController.js";
 import { ConfigStorage } from "../../src/server/ConfigStorage.js";
 import { toBigIntAwareJson } from "../../src/server/Converters.js";
 import { WebSocketControllerHandler } from "../../src/server/WebSocketControllerHandler.js";
-import {
+import type {
     AttributeResponseStatus,
     InteractionReadRequest,
     InteractionReport,

@@ -11,7 +11,7 @@ import "@material/web/select/select-option";
 import "@material/web/textfield/outlined-text-field";
 import { consume } from "@lit/context";
 import type { MdDialog } from "@material/web/dialog/dialog.js";
-import { MatterClient, MatterNode } from "@matter-server/ws-client";
+import type { MatterClient, MatterNode } from "@matter-server/ws-client";
 import { mdiClose } from "@mdi/js";
 import { css, html, LitElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";

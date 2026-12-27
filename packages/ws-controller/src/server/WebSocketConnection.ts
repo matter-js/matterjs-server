@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Duration, Logger, Minutes, Seconds, Time, Timer } from "@matter/main";
+import { type Duration, Logger, Minutes, Seconds, Time, type Timer } from "@matter/main";
 
 const logger = Logger.get("WebSocketConnection");
 

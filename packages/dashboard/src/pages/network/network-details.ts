@@ -24,7 +24,7 @@ import {
     mdiSignalCellular2,
     mdiSignalCellular3,
 } from "@mdi/js";
-import { LitElement, TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { clientContext } from "../../client/client-context.js";
 import "../../components/ha-svg-icon";

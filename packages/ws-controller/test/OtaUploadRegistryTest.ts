@@ -8,9 +8,9 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-    OtaImageInfo,
-    OtaUploadController,
-    OtaUploadOptions,
+    type OtaImageInfo,
+    type OtaUploadController,
+    type OtaUploadOptions,
     OtaUploadRegistry,
 } from "../src/controller/OtaUploadRegistry.js";
 import { ServerError, ServerErrorCode, UpdateSource } from "../src/types/WebSocketMessageTypes.js";

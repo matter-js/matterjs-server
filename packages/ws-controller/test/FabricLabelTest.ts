@@ -8,19 +8,25 @@ import {
     ControllerBehavior,
     Endpoint,
     FabricId,
-    FabricIndex,
+    type FabricIndex,
     NetworkClient,
     NodeId,
     Seconds,
-    ServerNode,
+    type ServerNode,
     Time,
 } from "@matter/main";
 import { Status, StatusResponseError } from "@matter/main/types";
 import { OperationalCredentialsServer } from "@matter/node/behaviors/operational-credentials";
-import { Fabric, FabricAuthority, FabricManager, NetworkProfiles, SustainedSubscription } from "@matter/protocol";
+import {
+    type Fabric,
+    FabricAuthority,
+    FabricManager,
+    NetworkProfiles,
+    type SustainedSubscription,
+} from "@matter/protocol";
 import { CameraControllerEndpoint, ControllerCommandHandler } from "../src/controller/ControllerCommandHandler.js";
 import { TestSite } from "./support/ControllerSite.js";
-import { captureLogs, LogCapture } from "./support/LogCapture.js";
+import { captureLogs, type LogCapture } from "./support/LogCapture.js";
 
 /** Sets the label and waits until the connected nodes were told. */
 async function setLabel(handler: ControllerCommandHandler, label: string) {

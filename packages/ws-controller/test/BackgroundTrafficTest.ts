@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Minutes, NodeId, ServerNode, SoftwareUpdateManager } from "@matter/main";
+import { Minutes, type NodeId, ServerNode, SoftwareUpdateManager } from "@matter/main";
 import { ThreadNetworkDiagnostics } from "@matter/main/clusters/thread-network-diagnostics";
 import { NetworkCommissioningServer } from "@matter/node/behaviors/network-commissioning";
 import { ThreadNetworkDiagnosticsServer } from "@matter/node/behaviors/thread-network-diagnostics";

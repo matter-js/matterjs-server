@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { css, CSSResultGroup, LitElement, nothing, svg, SVGTemplateResult } from "lit";
+import { css, type CSSResultGroup, LitElement, nothing, svg, type SVGTemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 
 @customElement("ha-svg-icon")

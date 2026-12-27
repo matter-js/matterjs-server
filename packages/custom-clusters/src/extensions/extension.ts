@@ -5,19 +5,19 @@
  */
 
 import {
-    AttributeElement,
+    type AttributeElement,
     AttributeModel,
     ClusterModel,
-    CommandElement,
+    type CommandElement,
     CommandModel,
-    DatatypeElement,
+    type DatatypeElement,
     DatatypeModel,
     Matter,
-    Model,
+    type Model,
     SchemaImplementationError,
     ValueModel,
 } from "@matter/main/model";
-import { ClusterId } from "@matter/main/types";
+import type { ClusterId } from "@matter/main/types";
 
 /**
  * A vendor-specific attribute added to a standard cluster. Conformance is

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { computeCompressedNodeId, Crypto, Environment, LegacyServerFile } from "@matter-server/ws-controller";
+import { computeCompressedNodeId, Crypto, Environment, type LegacyServerFile } from "@matter-server/ws-controller";
 import { Bytes } from "@matter/main";
 import { CertificateAuthority } from "@matter/main/protocol";
 import { FabricId, NodeId } from "@matter/main/types";

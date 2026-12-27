@@ -4,9 +4,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { LegacyFabricConfigData } from "@matter-server/ws-controller";
+import type { LegacyFabricConfigData } from "@matter-server/ws-controller";
 import { Bytes, errorOf, Key, StandardCrypto, type BinaryKeyPair } from "@matter/main";
-import { CertificateAuthority, Icac, Noc, Rcac } from "@matter/main/protocol";
+import { type CertificateAuthority, Icac, Noc, Rcac } from "@matter/main/protocol";
 import { readFile, writeFile } from "node:fs/promises";
 import {
     TlvFabricIndexList,

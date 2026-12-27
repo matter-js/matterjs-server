@@ -10,7 +10,7 @@ import "@material/web/iconbutton/icon-button";
 import "@material/web/list/list";
 import "@material/web/list/list-item";
 import { consume } from "@lit/context";
-import { MatterClient } from "@matter-server/ws-client";
+import type { MatterClient } from "@matter-server/ws-client";
 import { mdiArrowLeft, mdiBrightnessAuto, mdiCog, mdiHome, mdiLogout, mdiWeatherNight, mdiWeatherSunny } from "@mdi/js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -19,7 +19,7 @@ import { showSettingsDialog } from "../../components/dialogs/settings/show-setti
 import "../../components/ha-svg-icon";
 import { DevModeService } from "../../util/dev-mode-service.js";
 import { reducedMotionStyles } from "../../util/shared-styles.js";
-import { EffectiveTheme, ThemePreference, ThemeService } from "../../util/theme-service.js";
+import { type EffectiveTheme, type ThemePreference, ThemeService } from "../../util/theme-service.js";
 
 interface HeaderAction {
     label: string;

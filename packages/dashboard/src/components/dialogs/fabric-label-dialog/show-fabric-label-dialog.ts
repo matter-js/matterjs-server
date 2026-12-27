@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MatterClient } from "@matter-server/ws-client";
+import type { MatterClient } from "@matter-server/ws-client";
 
 export const showFabricLabelDialog = async (client: MatterClient, currentLabel: string, onSaved?: () => void) => {
     await import("./fabric-label-dialog.js");

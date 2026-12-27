@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, NodeConnectionState, NodeId } from "@matter/main";
-import { EndpointNumber } from "@matter/main/types";
+import { type ClientNode, NodeConnectionState, type NodeId } from "@matter/main";
+import type { EndpointNumber } from "@matter/main/types";
 import { ServerError } from "../types/WebSocketMessageTypes.js";
 import { AttributeDataCache } from "./AttributeDataCache.js";
 

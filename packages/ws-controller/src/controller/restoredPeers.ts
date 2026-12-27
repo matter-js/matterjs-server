@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ClientNode, Logger, NetworkClient, ServerNode } from "@matter/main";
+import { type ClientNode, Logger, NetworkClient, type ServerNode } from "@matter/main";
 
 const logger = Logger.get("RestoredPeers");
 

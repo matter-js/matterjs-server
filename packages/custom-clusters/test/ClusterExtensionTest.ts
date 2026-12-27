@@ -18,9 +18,9 @@ import { ClusterType, TlvOfModel } from "@matter/main/types";
 import {
     clusterExtension,
     extendCluster,
-    ExtensionAttribute,
-    ExtensionCommand,
-    ExtensionDatatype,
+    type ExtensionAttribute,
+    type ExtensionCommand,
+    type ExtensionDatatype,
 } from "../src/extensions/extension.js";
 import "../src/register.js";
 

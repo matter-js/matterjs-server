@@ -20,7 +20,7 @@
  */
 
 import { Millis, Time } from "@matter/main";
-import { OutboundSocket, WebSocketConnection } from "../src/server/WebSocketConnection.js";
+import { type OutboundSocket, WebSocketConnection } from "../src/server/WebSocketConnection.js";
 
 const OPEN = 1;
 const L = Millis(100); // per-frame link latency (ingress relay round-trip)

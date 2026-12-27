@@ -3,10 +3,10 @@
  * Copyright 2025-2026 Open Home Foundation
  * SPDX-License-Identifier: Apache-2.0
  */
-import { AttributeId, ClusterId, Duration, NodeId } from "@matter/main";
-import { CommissionableDeviceIdentifiers } from "@matter/main/protocol";
-import { EndpointNumber, Status } from "@matter/main/types";
-import { ControllerCommissioningFlowOptions } from "@matter/protocol";
+import type { AttributeId, ClusterId, Duration, NodeId } from "@matter/main";
+import type { CommissionableDeviceIdentifiers } from "@matter/main/protocol";
+import type { EndpointNumber, Status } from "@matter/main/types";
+import type { ControllerCommissioningFlowOptions } from "@matter/protocol";
 
 export type AttributeResponseStatus = {
     clusterId: number;

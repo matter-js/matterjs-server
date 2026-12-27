@@ -8,7 +8,7 @@ import type {
     ThreadDiagnosticsBatch as ThreadDiagnosticsBatchWire,
     ThreadDiagnosticsNode as ThreadDiagnosticsNodeWire,
 } from "@matter-server/ws-client";
-import { Bytes, Duration, Millis } from "@matter/main";
+import { Bytes, type Duration, Millis } from "@matter/main";
 import type { DiagnosticResponse } from "@matter/thread-br-client";
 import type { ThreadDiagnosticsBatch } from "../controller/ThreadDiagnosticsService.js";
 

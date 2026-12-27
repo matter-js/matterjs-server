@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AttributeId, ClusterId, Endpoint, FabricIndex, GroupId, NodeId, ServerNode } from "@matter/main";
+import { AttributeId, ClusterId, Endpoint, FabricIndex, GroupId, NodeId, type ServerNode } from "@matter/main";
 import { Binding } from "@matter/main/clusters/binding";
 import { EnergyEvse } from "@matter/main/clusters/energy-evse";
 import { GroupKeyManagement } from "@matter/main/clusters/group-key-management";

@@ -5,7 +5,14 @@
  */
 
 import { InternalError } from "@matter/main";
-import { ClusterModel, CommandModel, DatatypeModel, FieldModel, MatterModel, ValueModel } from "@matter/main/model";
+import {
+    ClusterModel,
+    CommandModel,
+    DatatypeModel,
+    FieldModel,
+    MatterModel,
+    type ValueModel,
+} from "@matter/main/model";
 import { TlvUInt8, TlvUInt16, TlvUInt32 } from "@matter/main/types";
 
 export interface FieldRange {

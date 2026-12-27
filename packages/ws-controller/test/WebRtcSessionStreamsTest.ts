@@ -5,7 +5,7 @@
  */
 
 import { EndpointNumber, FabricIndex, NodeId } from "@matter/main";
-import { WebRtcTransportDefinitions } from "@matter/main/clusters/web-rtc-transport-definitions";
+import type { WebRtcTransportDefinitions } from "@matter/main/clusters/web-rtc-transport-definitions";
 import { Status, StatusResponseError, StreamUsage } from "@matter/main/types";
 import {
     establishWebRtcProviderSession,
@@ -15,7 +15,7 @@ import {
     selectWebRtcStreamFields,
 } from "../src/controller/webRtcSessionStreams.js";
 import type { WebRtcProviderSessionArgs, WebRtcProviderSessionIo } from "../src/controller/webRtcSessionStreams.js";
-import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
+import { type ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
 import { DEVICE_CLEANUP_BUDGET_MS } from "../src/util/deviceCleanupBudget.js";
 
 function noHold(): Disposable {

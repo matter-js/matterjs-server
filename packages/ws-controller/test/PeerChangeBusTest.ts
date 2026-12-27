@@ -5,7 +5,15 @@
  */
 
 import { Seconds } from "@matter/general";
-import { ClientNode, ClusterBehavior, NetworkClient, NodeId, ObserverGroup, ServerNode, Timestamp } from "@matter/main";
+import {
+    type ClientNode,
+    ClusterBehavior,
+    NetworkClient,
+    type NodeId,
+    ObserverGroup,
+    ServerNode,
+    Timestamp,
+} from "@matter/main";
 import { BooleanState, OnOff } from "@matter/main/clusters";
 import { FeatureMap, Matter } from "@matter/main/model";
 import { EndpointNumber, EventNumber } from "@matter/main/types";
@@ -14,9 +22,18 @@ import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
 import { DescriptorServer } from "@matter/node/behaviors/descriptor";
 import { OnOffServer } from "@matter/node/behaviors/on-off";
 import { OnOffLightDevice } from "@matter/node/devices/on-off-light";
-import { SustainedSubscription } from "@matter/protocol";
-import { AttributeChange, attributeIdOf, EventChange, PeerChangeBus } from "../src/controller/PeerChangeBus.js";
-import { applyAutoSubscribe, PeerSettingsRepairMarker, repairRestoredPeers } from "../src/controller/restoredPeers.js";
+import type { SustainedSubscription } from "@matter/protocol";
+import {
+    type AttributeChange,
+    attributeIdOf,
+    type EventChange,
+    PeerChangeBus,
+} from "../src/controller/PeerChangeBus.js";
+import {
+    applyAutoSubscribe,
+    type PeerSettingsRepairMarker,
+    repairRestoredPeers,
+} from "../src/controller/restoredPeers.js";
 import { TestSite } from "./support/ControllerSite.js";
 
 describe("PeerChangeBus", () => {

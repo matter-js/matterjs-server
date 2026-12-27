@@ -9,20 +9,20 @@ import {
     DclBehavior,
     Endpoint,
     Environment,
-    FabricId,
-    FabricIndex,
+    type FabricId,
+    type FabricIndex,
     Logger,
     MatterAggregateError,
     NodeId,
     ServerNode,
     StorageService,
-    VendorId,
+    type VendorId,
 } from "@matter/main";
-import { Ble, Fabric, FabricAuthority, FabricManager } from "@matter/main/protocol";
+import { Ble, type Fabric, FabricAuthority, FabricManager } from "@matter/main/protocol";
 import { OtaProviderEndpoint } from "@matter/node/endpoints/ota-provider";
 import { applyCertContext, loadCertContext } from "./certContext.js";
 import { CameraControllerEndpoint } from "./ControllerCommandHandler.js";
-import { applyAutoSubscribe, PeerSettingsRepairMarker, repairRestoredPeers } from "./restoredPeers.js";
+import { applyAutoSubscribe, type PeerSettingsRepairMarker, repairRestoredPeers } from "./restoredPeers.js";
 import { ServerSoftwareUpdateManager } from "./ServerSoftwareUpdateManager.js";
 import { removeStoredDiscoveryTtl } from "./storedDiscoveryTtl.js";
 

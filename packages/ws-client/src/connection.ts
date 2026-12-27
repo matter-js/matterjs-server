@@ -5,9 +5,9 @@
  */
 
 import { parseBigIntAwareJson, toBigIntAwareJson } from "./json-utils.js";
-import { ClientLogger, consoleLogger } from "./logger.js";
+import { type ClientLogger, consoleLogger } from "./logger.js";
 import { redactIncomingMessage, redactSensitiveCommandFields } from "./logging-redaction.js";
-import { CommandMessage, ServerInfoMessage } from "./models/model.js";
+import type { CommandMessage, ServerInfoMessage } from "./models/model.js";
 
 /**
  * WebSocket interface that works with both browser WebSocket and Node.js ws library.

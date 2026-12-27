@@ -4,10 +4,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Connection, ConnectionOptions, WebSocketFactory } from "./connection.js";
+import { Connection, type ConnectionOptions, type WebSocketFactory } from "./connection.js";
 import { CommandTimeoutError, ConnectionClosedError, InvalidServerVersion, ServerCommandError } from "./exceptions.js";
 import { redactIncomingMessage } from "./logging-redaction.js";
-import {
+import type {
     AccessControlEntry,
     AllCredentialsSummary,
     APICommands,

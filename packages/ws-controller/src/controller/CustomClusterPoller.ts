@@ -12,10 +12,10 @@
 
 import { isLongIdleTimeDevice } from "@matter-server/ws-client";
 import { asError, Diagnostic, Duration, Logger, Millis, Seconds } from "@matter/main";
-import { PeerAddress, PeerAddressMap } from "@matter/main/protocol";
-import { AttributesData } from "../types/CommandHandler.js";
+import { type PeerAddress, PeerAddressMap } from "@matter/main/protocol";
+import type { AttributesData } from "../types/CommandHandler.js";
 import { formatNodeId } from "../util/formatNodeId.js";
-import { NodeAttributeReader, NodeProcessor } from "./NodeProcessor.js";
+import { type NodeAttributeReader, NodeProcessor } from "./NodeProcessor.js";
 
 const logger = Logger.get("CustomClusterPoller");
 

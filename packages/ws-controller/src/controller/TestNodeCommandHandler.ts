@@ -8,7 +8,7 @@ import { isTestNodeId } from "@matter-server/ws-client";
 import { Logger, NodeId, Observable } from "@matter/main";
 import { Status } from "@matter/main/types";
 import { parseBigIntAwareJson, splitAttributePath, toBigIntAwareJson } from "../server/Converters.js";
-import {
+import type {
     AttributeResponseStatus,
     AttributesData,
     BatchedInvokeRequest,
@@ -19,7 +19,7 @@ import {
     WriteAttributeRequest,
     WriteAtomicAttributeRequest,
 } from "../types/CommandHandler.js";
-import { MatterNode, ServerError, TEST_NODE_START } from "../types/WebSocketMessageTypes.js";
+import { type MatterNode, ServerError, TEST_NODE_START } from "../types/WebSocketMessageTypes.js";
 
 const logger = Logger.get("TestNodeCommandHandler");
 

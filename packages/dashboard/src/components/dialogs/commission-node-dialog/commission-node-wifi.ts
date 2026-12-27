@@ -10,7 +10,7 @@ import "@material/web/select/outlined-select";
 import "@material/web/select/select-option";
 import "@material/web/textfield/outlined-text-field";
 import type { MdOutlinedTextField } from "@material/web/textfield/outlined-text-field.js";
-import { AllCredentialsSummary, MatterClient } from "@matter-server/ws-client";
+import type { AllCredentialsSummary, MatterClient } from "@matter-server/ws-client";
 import { mdiWifi } from "@mdi/js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";

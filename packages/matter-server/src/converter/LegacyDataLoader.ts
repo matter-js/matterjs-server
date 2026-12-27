@@ -5,19 +5,19 @@
  */
 
 import {
-    CertificateAuthorityConfiguration,
+    type CertificateAuthorityConfiguration,
     computeCompressedNodeId,
     computeServerId,
     Crypto,
     DEFAULT_SERVER_ID,
-    Environment,
-    LegacyFabricConfigData,
-    LegacyServerFile,
+    type Environment,
+    type LegacyFabricConfigData,
+    type LegacyServerFile,
     Logger,
     parseBigIntAwareJson,
     toBigIntAwareJson,
 } from "@matter-server/ws-controller";
-import { Millis, Time, Timer } from "@matter/main";
+import { Millis, Time, type Timer } from "@matter/main";
 import { access, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEFAULT_FABRIC_ID, DEFAULT_VENDOR_ID } from "../cli.js";

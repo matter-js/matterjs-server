@@ -4,13 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AttributeId, ClientNode, ClusterId, EndpointNumber, Millis } from "@matter/main";
+import { AttributeId, type ClientNode, ClusterId, EndpointNumber, Millis } from "@matter/main";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
-import { Write } from "@matter/main/protocol";
+import type { Write } from "@matter/main/protocol";
 import { Status } from "@matter/main/types";
 import { BooleanStateServer } from "@matter/node/behaviors/boolean-state";
 import { UserLabelServer } from "@matter/node/behaviors/user-label";
-import { WriteAttributeRequest } from "../src/types/CommandHandler.js";
+import type { WriteAttributeRequest } from "../src/types/CommandHandler.js";
 import { ServerError, ServerErrorCode } from "../src/types/WebSocketMessageTypes.js";
 import { HandlerSite, NODE_ID } from "./support/HandlerSite.js";
 

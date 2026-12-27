@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { MatterClient, MatterNode } from "@matter-server/ws-client";
+import type { MatterClient, MatterNode } from "@matter-server/ws-client";
 
 export const showNodeLabelDialog = async (client: MatterClient, node: MatterNode) => {
     await import("./node-label-dialog.js");
