@@ -5,7 +5,7 @@
 This project implements a Matter Controller Server over WebSockets using JavaScript Matter SDK [matter.js](https://github.com/matter-js/matter.js)
 as a base.
 
-The Open Home Foundation Matter Server is certified by the Connectivity Standards Alliance (CSA). See the [CSA certification listing](https://csa-iot.org/csa_product/open-home-foundation-matter-server/).
+The Open Home Foundation Matter Server is certified by the Connectivity Standards Alliance (CSA). See [Matter certifications](https://github.com/matter-js/matterjs-server/blob/main/CERTIFICATIONS.md) for the certified versions and their CSA listings.
 
 This project provides the following features:
 * Start a Webserver on a port to choose (Default 5580)
