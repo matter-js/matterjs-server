@@ -7,6 +7,7 @@
 import {
     type ArgsOf,
     ClusterMap,
+    GlobalAttributes,
     type LocalCommand,
     type MatterNode,
     type ResponseOf,
@@ -32,6 +33,19 @@ const BASIC_INFORMATION = 40;
 const DESCRIPTOR = 29;
 
 /** A node ID above 2^53 does not fit a JSON number, so it is also accepted as a string of digits. */
+// Network Commissioning has the Wi-Fi name, and Operational Credentials has the fabric IDs
+const PRIVATE_CLUSTERS = new Set([49, 62]);
+
+const idOrNameSchema = z.union([z.number().int().nonnegative(), z.string().min(1)]);
+
+/** Converts an ID that the cluster metadata did not resolve as a name. */
+function toId(value: string | number, kind: string): number {
+    if (typeof value === "string" && !/^\d+$/.test(value)) {
+        throw new Error(`Unknown ${kind} "${value}"`);
+    }
+    return Number(value);
+}
+
 const nodeIdSchema = z
     .union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)])
     .describe("The ID of a Matter node, from list_nodes. Give an ID above 2^53 as a string of digits.");
@@ -299,6 +313,99 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                         ...(last_seen !== undefined && { last_seen: new Date(last_seen).toISOString() }),
                     })),
                     connections: topology.connections,
+                };
+            }),
+    );
+
+    server.registerTool(
+        "read_attribute",
+        {
+            title: "Read Matter node attributes",
+            description:
+                "Read attributes of one cluster from one Matter node, by its ID from list_nodes. Use this " +
+                "when the other tools do not have the value you need, for example the battery level or a " +
+                "diagnostic counter. The server reads the values from the node, so the node must be " +
+                "available. get_node lists the endpoints of a node and the names of their clusters. Each " +
+                "value has its endpoint, the ID of the attribute and, when the server knows it, the name of " +
+                "the attribute. The values are raw: a struct has the numeric field IDs as keys, and an enum " +
+                "is a number. The Network Commissioning and Operational Credentials clusters cannot be read " +
+                "with this tool.",
+            inputSchema: z.object({
+                node_id: nodeIdSchema,
+                cluster: idOrNameSchema.describe(
+                    "The cluster, by its name from get_node or by its numeric ID, for example 'PowerSource' or 47.",
+                ),
+                attribute: idOrNameSchema
+                    .optional()
+                    .describe(
+                        "The attribute, by name or numeric ID. Leave it out to read every attribute of the cluster.",
+                    ),
+                endpoint: z
+                    .number()
+                    .int()
+                    .nonnegative()
+                    .optional()
+                    .describe("The endpoint to read from. Leave it out to read from every endpoint with the cluster."),
+            }),
+            annotations: READ_ONLY,
+        },
+        async ({ node_id, cluster, attribute, endpoint }) =>
+            await run(async () => {
+                const known = ClusterMap[String(cluster).toLowerCase()];
+                const clusterId = known?.clusterId ?? toId(cluster, "cluster");
+                if (PRIVATE_CLUSTERS.has(clusterId)) {
+                    throw new Error(`Cluster ${known?.model.name ?? clusterId} cannot be read with this tool`);
+                }
+                const attributeId =
+                    attribute === undefined
+                        ? "*"
+                        : (known?.attributes[String(attribute).toLowerCase()]?.id ?? toId(attribute, "attribute"));
+                const values = await commands.runLocalCommand("read_attribute", {
+                    node_id: toNodeId(node_id),
+                    attribute_path: `${endpoint ?? "*"}/${clusterId}/${attributeId}`,
+                });
+                return {
+                    cluster: known?.model.name ?? null,
+                    cluster_id: clusterId,
+                    values: Object.entries(values).map(([path, value]) => {
+                        const [valueEndpoint, , id] = path.split("/").map(Number);
+                        return {
+                            endpoint: valueEndpoint,
+                            attribute_id: id,
+                            attribute: (known?.attributes[id] ?? GlobalAttributes[id])?.name ?? null,
+                            value,
+                        };
+                    }),
+                };
+            }),
+    );
+
+    server.registerTool(
+        "check_node_update",
+        {
+            title: "Check Matter node software update",
+            description:
+                "Check whether the server knows a software update for one Matter node, by its ID from " +
+                "list_nodes. 'update' is null when the server found no update, which includes a check that " +
+                "failed. Otherwise it has the new version, the link to the release notes when there is one, " +
+                "and 'update_source', which says where the update comes from. This tool does not install " +
+                "the update. It fails when software updates are turned off on the server.",
+            inputSchema: z.object({ node_id: nodeIdSchema }),
+            annotations: READ_ONLY,
+        },
+        async ({ node_id }) =>
+            await run(async () => {
+                const update = await commands.runLocalCommand("check_node_update", { node_id: toNodeId(node_id) });
+                return {
+                    update:
+                        update === null
+                            ? null
+                            : {
+                                  software_version: update.software_version,
+                                  software_version_string: update.software_version_string,
+                                  release_notes_url: update.release_notes_url ?? null,
+                                  update_source: update.update_source,
+                              },
                 };
             }),
     );

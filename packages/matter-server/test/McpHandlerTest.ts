@@ -9,8 +9,10 @@ import type {
     IcdStateData,
     LocalCommand,
     MatterNode,
+    MatterSoftwareVersion,
     NodePingResult,
     ResponseOf,
+    UpdateSource,
     WebSocketControllerHandler,
 } from "@matter-server/ws-controller";
 import { McpHandler, MCP_PATH } from "../src/mcp/McpHandler.js";
@@ -95,6 +97,15 @@ class FakeCommands implements McpCommandRunner {
     readonly calls = new Array<{ command: LocalCommand; args: unknown }>();
     nodes = [SENSOR, PLUG];
     pingResult: NodePingResult = { "fe80::2": false, "192.168.1.20": true };
+    update: MatterSoftwareVersion | null = {
+        vid: 4939,
+        pid: 1,
+        software_version: 5,
+        software_version_string: "1.3.0",
+        min_applicable_software_version: 1,
+        max_applicable_software_version: 4,
+        update_source: "main-net-dcl" as UpdateSource,
+    };
     icdState: IcdStateData = {
         supported: true,
         lit_supported: true,
@@ -143,6 +154,8 @@ class FakeCommands implements McpCommandRunner {
             ],
             get_icd_state: () => this.icdState,
             get_network_topology: () => TOPOLOGY,
+            read_attribute: () => ({ "1/47/12": 190, "2/47/65533": 3, "2/47/64000": null }),
+            check_node_update: () => this.update,
         };
         return results[command]();
     }
@@ -213,6 +226,8 @@ describe("McpHandler", () => {
             "get_node_fabrics",
             "get_icd_state",
             "get_network_topology",
+            "read_attribute",
+            "check_node_update",
         ]);
         for (const tool of tools) {
             expect(tool.annotations.readOnlyHint, tool.name).to.equal(true);
@@ -384,6 +399,77 @@ describe("McpHandler", () => {
         await callTool("get_network_topology", { refresh: true });
 
         expect(commands.calls.at(-1)).to.deep.equal({ command: "get_network_topology", args: { refresh: true } });
+    });
+
+    it("reads every attribute of a cluster by its name and names the attributes", async () => {
+        const { text } = await callTool("read_attribute", { node_id: 5, cluster: "PowerSource" });
+
+        expect(JSON.parse(text)).to.deep.equal({
+            cluster: "PowerSource",
+            cluster_id: 47,
+            values: [
+                { endpoint: 1, attribute_id: 12, attribute: "BatPercentRemaining", value: 190 },
+                { endpoint: 2, attribute_id: 65533, attribute: "ClusterRevision", value: 3 },
+                { endpoint: 2, attribute_id: 64000, attribute: null, value: null },
+            ],
+        });
+        expect(commands.calls.at(-1)).to.deep.equal({
+            command: "read_attribute",
+            args: { node_id: 5, attribute_path: "*/47/*" },
+        });
+    });
+
+    for (const [name, args, path] of [
+        ["by name", { cluster: "powersource", attribute: "batPercentRemaining", endpoint: 0 }, "0/47/12"],
+        ["by ID", { cluster: 47, attribute: 12, endpoint: 0 }, "0/47/12"],
+        ["by ID in a string", { cluster: "47", attribute: "12" }, "*/47/12"],
+        ["of a cluster the server does not know", { cluster: 64001, attribute: 1 }, "*/64001/1"],
+    ] as const) {
+        it(`reads one attribute ${name}`, async () => {
+            await callTool("read_attribute", { node_id: 5, ...args });
+
+            expect(commands.calls.at(-1)).to.deep.equal({
+                command: "read_attribute",
+                args: { node_id: 5, attribute_path: path },
+            });
+        });
+    }
+
+    for (const [args, message] of [
+        [{ cluster: "NetworkCommissioning" }, "Cluster NetworkCommissioning cannot be read with this tool"],
+        [{ cluster: 62 }, "Cluster OperationalCredentials cannot be read with this tool"],
+        [{ cluster: "NoSuchCluster" }, 'Unknown cluster "NoSuchCluster"'],
+        [{ cluster: 47, attribute: "noSuchAttribute" }, 'Unknown attribute "noSuchAttribute"'],
+    ] as const) {
+        it(`refuses to read: ${message}`, async () => {
+            const { text, isError } = await callTool("read_attribute", { node_id: 5, ...args });
+
+            expect(isError).to.equal(true);
+            expect(text).to.equal(message);
+            expect(commands.calls).to.deep.equal([]);
+        });
+    }
+
+    it("returns the software update of a node", async () => {
+        const { text } = await callTool("check_node_update", { node_id: 5 });
+
+        expect(JSON.parse(text)).to.deep.equal({
+            update: {
+                software_version: 5,
+                software_version_string: "1.3.0",
+                release_notes_url: null,
+                update_source: "main-net-dcl",
+            },
+        });
+        expect(commands.calls.at(-1)).to.deep.equal({ command: "check_node_update", args: { node_id: 5 } });
+    });
+
+    it("returns no software update when the server found none", async () => {
+        commands.update = null;
+
+        const { text } = await callTool("check_node_update", { node_id: 5 });
+
+        expect(JSON.parse(text)).to.deep.equal({ update: null });
     });
 
     it("refuses a request from another origin", async () => {
