@@ -30,8 +30,7 @@ No tool changes anything. Most tools only read what the server already knows. `p
 | `get_icd_state`   | The sleep behaviour of a battery-powered node, and when it is expected to check in next                                                     |
 | `get_network_topology` | The Thread mesh and the Wi-Fi access points: the nodes, the border routers that a node has a link to, and the links with their strength |
 | `read_attribute` | The raw attribute values of one cluster of one node, for what the other tools do not return |
-| `check_node_update` | Whether the server knows a software update for one node, with the new version |
 
-The tools leave out the fabric IDs, the Wi-Fi name and the credentials. For that reason `read_attribute` does not read the Network Commissioning and Operational Credentials clusters.
+The tools leave out the fabric IDs, the Wi-Fi name and the credentials. For that reason `read_attribute` does not read the Network Commissioning, Operational Credentials, Wi-Fi Network Management and Joint Fabric Datastore clusters.
 
 A node ID above 2^53 does not fit a JSON number. The results write such an ID as plain digits, and the tools also accept it as a string of digits.

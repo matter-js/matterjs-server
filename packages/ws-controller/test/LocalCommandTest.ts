@@ -59,7 +59,6 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
             ],
             handleReadAttributes: async (nodeId: NodeId, paths: string[], fabricFiltered: boolean) =>
                 nodeId === NodeId(2) ? {} : { [paths.join(",")]: fabricFiltered },
-            checkNodeUpdate: async (nodeId: NodeId) => (nodeId === NodeId(1) ? { software_version: 5 } : null),
             getIcdState: (nodeId: NodeId) => ({ ...ICD_STATE, supported: nodeId === NodeId(2) }),
             bleEnabled: false,
             bleProxyEnabled: false,
@@ -148,13 +147,6 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
         await expect(
             handler.runLocalCommand("read_attribute", { node_id: 2, attribute_path: "0/40/1" }),
         ).to.be.rejectedWith("Failed to read attribute: no values returned");
-    });
-
-    it("answers check_node_update with the update, or null without one", async () => {
-        expect(await handler.runLocalCommand("check_node_update", { node_id: 1 })).to.deep.equal({
-            software_version: 5,
-        });
-        expect(await handler.runLocalCommand("check_node_update", { node_id: 2 })).to.equal(null);
     });
 
     it("fails get_node for a node that does not exist", async () => {
