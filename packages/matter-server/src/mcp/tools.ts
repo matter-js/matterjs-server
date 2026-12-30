@@ -272,15 +272,17 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 "Get how the Matter nodes are connected: the Thread mesh and the Wi-Fi access points. Use " +
                 "this when nodes are slow or unavailable, to find a weak link, a node with one weak route, or " +
                 "nodes on another Thread network. 'nodes' has the Matter nodes ('kind' is 'matter', with " +
-                "'node_id' from list_nodes), the Thread border routers, Thread devices that are not Matter " +
-                "nodes of this server, and Wi-Fi access points. A Thread node has its 'role' in the mesh and " +
-                "the 'ext_pan_id' of its network: nodes with different values are on different Thread " +
-                "networks. 'connections' are the links between two nodes by their 'id', each with a " +
-                "'strength' of 'strong', 'medium', 'weak', 'none' or 'unknown', and for Thread the link " +
-                "quality 'lqi' and signal 'rssi' in dBm in each direction that was observed. A node of the " +
-                "server that is missing from 'connections' reported no link. The result comes from what the " +
-                "server has stored. Set 'refresh' to read the tables from the available nodes first, which " +
-                "takes longer.",
+                "'node_id' from list_nodes), the Thread border routers and other Thread devices that a Matter " +
+                "node has a link to, and the Wi-Fi access points. A Thread node has the 'ext_pan_id' of its " +
+                "network: nodes with different values are on different Thread networks. 'role' is what a " +
+                "Matter node reports as its role in the mesh. For a border router or another Thread device " +
+                "it is an estimate. 'connections' are the links between two nodes by their 'id', each with a " +
+                "'strength' of 'strong', 'medium', 'weak' or 'unknown'. A Thread connection has the link " +
+                "quality 'lqi', and the signal 'rssi' in dBm when the node reported it, for each direction " +
+                "that was observed. Only Thread and Wi-Fi nodes get connections. One of them that is missing " +
+                "from 'connections' has no known link. The result comes from what the server has stored, so " +
+                "the links of an unavailable node are the last known ones. Set 'refresh' to read the tables " +
+                "from the available nodes first, which takes longer.",
             inputSchema: z.object({
                 refresh: z.boolean().optional().describe("Read the network tables from the nodes before answering."),
             }),

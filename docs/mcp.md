@@ -28,7 +28,7 @@ No tool changes anything. Most tools only read what the server already knows. `p
 | `ping_node`       | Whether one node answers an ICMP ping from the server host, for every IP address the server finds for it                                   |
 | `get_node_fabrics` | The smart home systems that control one node, each with its label and vendor                                                               |
 | `get_icd_state`   | The sleep behaviour of a battery-powered node, and when it is expected to check in next                                                     |
-| `get_network_topology` | The Thread mesh and the Wi-Fi access points: the nodes, the border routers and the links between them with their strength             |
+| `get_network_topology` | The Thread mesh and the Wi-Fi access points: the nodes, the border routers that a node has a link to, and the links with their strength |
 
 The tools leave out the fabric IDs, the Wi-Fi name and the credentials.
 
