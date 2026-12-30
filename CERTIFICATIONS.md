@@ -10,10 +10,10 @@ Each certificate ID below links to the CSA listing, which also offers the compli
 
 The newest certification is listed first. The Matter version and the server version are numbered independently: "Matter 1.6.1" is the version of the Matter specification, not server version 1.6.1.
 
-| Server version | Matter version | Certified on | Certificate ID                                                                               |
-| -------------- | -------------- | ------------ | -------------------------------------------------------------------------------------------- |
-| 1.6.2          | 1.6.1          | 2026-12-28   | [CSA26058SWC60296-M2](https://csa-iot.org/csa_product/open-home-foundation-matter-server-3/) |
-| 1.5.1          | 1.6.1          | 2026-12-16   | [CSA26057SWC60295-M2](https://csa-iot.org/csa_product/open-home-foundation-matter-server/)   |
+| Server version | matter.js version                                                     | Matter version | Certified on | Certificate ID                                                                               |
+| -------------- | --------------------------------------------------------------------- | -------------- | ------------ | -------------------------------------------------------------------------------------------- |
+| 1.6.2          | [0.18.2](https://github.com/matter-js/matter.js/releases/tag/v0.18.2) | 1.6.1          | 2026-12-28   | [CSA26058SWC60296-M2](https://csa-iot.org/csa_product/open-home-foundation-matter-server-3/) |
+| 1.5.1          | [0.18.0](https://github.com/matter-js/matter.js/releases/tag/v0.18.0) | 1.6.1          | 2026-12-16   | [CSA26057SWC60295-M2](https://csa-iot.org/csa_product/open-home-foundation-matter-server/)   |
 
 ## Legacy: Python Matter Server
 
