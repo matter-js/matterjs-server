@@ -26,6 +26,11 @@ Custom clusters are used by device manufacturers to expose proprietary functiona
 | `HeimanSystemSettingsCluster`       | 0x120bfeff | Heiman (0x120b/4619)       | Do Not Disturb, diagnostics, child device joining |
 | `IkeaValveCalibrationCluster`       | 0x117cfc01 | IKEA (0x117c/4476)         | Thermostat valve calibration               |
 | `ThirdRealityMeteringCluster`       | 0x130dfc02 | ThirdReality (0x130d/4877) | Power metering                             |
+| `ThirdRealityElectricalPowerResetCluster` | 0x1407fc21 | ThirdReality (0x1407/5127) | Smart Plug PW10: reset the imported energy counters |
+| `ThirdRealityProtectSwitchCluster`  | 0x1407fc22 | ThirdReality (0x1407/5127) | Smart Plug PW10: overload protection       |
+| `ThirdRealityTimerZoneCluster`      | 0x1407fc05 | ThirdReality (0x1407/5127) | Smart Timer Light TL2: time zone, network time and DST |
+| `ThirdRealityRadarSensitivityCluster` | 0x1407fc06 | ThirdReality (0x1407/5127) | Smart Timer Light TL2: radar sensitivity settings |
+| `ThirdRealityTimerCluster`          | 0x1407fc07 | ThirdReality (0x1407/5127) | Smart Timer Light TL2: countdown timer     |
 | `WagoCluster`                       | 0x1534fc00 | WAGO (0x1534/5428)         | Relay switch input configuration           |
 | `YeelightBasicCluster`              | 0x1312fc00 | Yeelight (0x1312/4882)     | Cube Lite product and software version     |
 | `YeelightBasicConfigCluster`        | 0x1312fc01 | Yeelight (0x1312/4882)     | Cube Lite LAN control, microphone music modes |

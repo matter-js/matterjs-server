@@ -131,7 +131,12 @@ from .TemperatureControl import TemperatureControl
 from .TemperatureMeasurement import TemperatureMeasurement
 from .Thermostat import Thermostat
 from .ThermostatUserInterfaceConfiguration import ThermostatUserInterfaceConfiguration
+from .ThirdRealityElectricalPowerResetCluster import ThirdRealityElectricalPowerResetCluster
 from .ThirdRealityMeteringCluster import ThirdRealityMeteringCluster
+from .ThirdRealityProtectSwitchCluster import ThirdRealityProtectSwitchCluster
+from .ThirdRealityRadarSensitivityCluster import ThirdRealityRadarSensitivityCluster
+from .ThirdRealityTimerCluster import ThirdRealityTimerCluster
+from .ThirdRealityTimerZoneCluster import ThirdRealityTimerZoneCluster
 from .ThreadBorderRouterManagement import ThreadBorderRouterManagement
 from .ThreadNetworkDiagnostics import ThreadNetworkDiagnostics
 from .ThreadNetworkDirectory import ThreadNetworkDirectory
@@ -296,7 +301,12 @@ __all__ = [
     "TemperatureMeasurement",
     "Thermostat",
     "ThermostatUserInterfaceConfiguration",
+    "ThirdRealityElectricalPowerResetCluster",
     "ThirdRealityMeteringCluster",
+    "ThirdRealityProtectSwitchCluster",
+    "ThirdRealityRadarSensitivityCluster",
+    "ThirdRealityTimerCluster",
+    "ThirdRealityTimerZoneCluster",
     "ThreadBorderRouterManagement",
     "ThreadNetworkDiagnostics",
     "ThreadNetworkDirectory",
