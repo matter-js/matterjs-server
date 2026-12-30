@@ -25,7 +25,7 @@ No tool changes anything. Most tools only read what the server already knows. `p
 | `get_server_info` | The server version, the node ID of the controller, the number of nodes and of unavailable nodes, and whether Bluetooth and credentials are set |
 | `list_nodes`      | Every node with its ID, availability, vendor, product, label, software version and Matter version. `unavailable_only` filters the list       |
 | `get_node`        | The data of the list for one node, plus its endpoints with their device types and clusters                                                 |
-| `ping_node`       | Whether one node answers a ping, for every IP address the server knows for it                                                               |
+| `ping_node`       | Whether one node answers an ICMP ping from the server host, for every IP address the server finds for it                                   |
 | `get_node_fabrics` | The smart home systems that control one node, each with its label and vendor                                                               |
 | `get_icd_state`   | The sleep behaviour of a battery-powered node, and when it is expected to check in next                                                     |
 | `get_network_topology` | The Thread mesh and the Wi-Fi access points: the nodes, the border routers and the links between them with their strength             |

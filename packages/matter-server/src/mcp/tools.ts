@@ -181,12 +181,12 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
         {
             title: "Ping Matter node",
             description:
-                "Ping one Matter node on every IP address the server knows for it, by its ID from list_nodes. " +
-                "Use this to tell a network problem from a Matter problem: a node that answers the ping but is " +
-                "not available has a problem in Matter, and a node that does not answer is off, out of range " +
-                "or on another network. 'reachable' is true when at least one address answered. A " +
-                "battery-powered node can sleep and miss a ping without a fault. The ping can take several " +
-                "seconds.",
+                "Send an ICMP ping from the server host to every IP address the server finds for one Matter " +
+                "node, by its ID from list_nodes. 'reachable' is true when at least one address answered. " +
+                "'addresses' is empty when the server found no IP address for the node. A node that answers " +
+                "but is not available has a problem in Matter and not in the IP network. A failed ping is " +
+                "not proof of a fault: a node that is available, for example a Thread node, can fail every " +
+                "ping, and a battery-powered node can sleep. The call can take up to about 15 seconds.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
             annotations: READ_ONLY,
         },
@@ -234,11 +234,15 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
             description:
                 "Get what the server knows about the sleep behaviour of one Matter node, by its ID from " +
                 "list_nodes. A battery-powered node can be an Intermittently Connected Device (ICD) that " +
-                "sleeps most of the time. 'supported' is false for a node that is not an ICD. 'operating_mode' " +
-                "is 'SIT' for a node that wakes up often, and 'LIT' for a node that sleeps long and checks " +
-                "in with the server. 'registered' says whether the server is registered for those check-ins, " +
-                "and 'next_expected_checkin' is the time of the next one in UTC, or null. A sleeping node " +
-                "that is not available can be working as designed.",
+                "sleeps most of the time. 'supported' is false for a node that is not an ICD, and the other " +
+                "values are then false or null. 'operating_mode' is 'SIT' for a node that wakes up often, and " +
+                "'LIT' for a node that sleeps long and checks in with the server. 'lit_supported' says " +
+                "whether the node can use 'LIT'. 'registered' says whether the server is registered for " +
+                "those check-ins. 'next_expected_checkin' is the time in UTC by which the server expects the " +
+                "next check-in. It is null when none is scheduled, which includes a node that the server " +
+                "holds a subscription to. 'awake' is true for a node that is not in 'LIT' mode. 'available' " +
+                "is the check-in state of the ICD and not the 'available' of list_nodes. A sleeping node " +
+                "that is not available in list_nodes can be working as designed.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
             annotations: READ_ONLY,
         },
@@ -246,7 +250,12 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
             await run(async () => {
                 const state = await commands.runLocalCommand("get_icd_state", { node_id: toNodeId(node_id) });
                 return {
-                    ...state,
+                    supported: state.supported,
+                    lit_supported: state.lit_supported,
+                    registered: state.registered,
+                    operating_mode: state.operating_mode,
+                    awake: state.awake,
+                    available: state.available,
                     next_expected_checkin:
                         state.next_expected_checkin === null
                             ? null
