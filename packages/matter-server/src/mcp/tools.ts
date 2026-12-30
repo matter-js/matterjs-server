@@ -41,9 +41,13 @@ const LOG_LEVELS = ["critical", "error", "warning", "notice", "info", "debug"] a
 const BASIC_INFORMATION = 40;
 const DESCRIPTOR = 29;
 
-/** A node ID above 2^53 does not fit a JSON number, so it is also accepted as a string of digits. */
-// Network Commissioning has the Wi-Fi name, and Operational Credentials has the fabric IDs
-const PRIVATE_CLUSTERS = new Set([49, 62]);
+// Clusters with the Wi-Fi name, fabric IDs or key sets: Network Commissioning, Operational Credentials,
+// Wi-Fi Network Management and Joint Fabric Datastore
+const PRIVATE_CLUSTERS = new Set([49, 62, 1105, 1874]);
+
+// The IDs above these are the wildcards of an attribute path
+const MAX_ENDPOINT_ID = 0xfffe;
+const MAX_ID = 0xfffffffe;
 
 const idOrNameSchema = z.union([z.number().int().nonnegative(), z.string().min(1)]);
 
@@ -52,9 +56,14 @@ function toId(value: string | number, kind: string): number {
     if (typeof value === "string" && !/^\d+$/.test(value)) {
         throw new Error(`Unknown ${kind} "${value}"`);
     }
-    return Number(value);
+    const id = Number(value);
+    if (!(id <= MAX_ID)) {
+        throw new Error(`Invalid ${kind} ID ${value}`);
+    }
+    return id;
 }
 
+/** A node ID above 2^53 does not fit a JSON number, so it is also accepted as a string of digits. */
 const nodeIdSchema = z
     .union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)])
     .describe("The ID of a Matter node, from list_nodes. Give an ID above 2^53 as a string of digits.");
@@ -334,11 +343,12 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 "Read attributes of one cluster from one Matter node, by its ID from list_nodes. Use this " +
                 "when the other tools do not have the value you need, for example the battery level or a " +
                 "diagnostic counter. The server reads the values from the node, so the node must be " +
-                "available. get_node lists the endpoints of a node and the names of their clusters. Each " +
-                "value has its endpoint, the ID of the attribute and, when the server knows it, the name of " +
-                "the attribute. The values are raw: a struct has the numeric field IDs as keys, and an enum " +
-                "is a number. The Network Commissioning and Operational Credentials clusters cannot be read " +
-                "with this tool.",
+                "available. A value that the node refuses to give is left out. get_node lists the endpoints " +
+                "of a node and the names of their clusters. Each value has its endpoint, the ID of the " +
+                "attribute and, when the server knows it, the name of the attribute. The values are raw: a " +
+                "struct has the numeric field IDs as keys, and an enum is a number. Clusters with network " +
+                "names, fabric IDs or keys cannot be read with this tool: Network Commissioning, Operational " +
+                "Credentials, Wi-Fi Network Management and Joint Fabric Datastore.",
             inputSchema: z.object({
                 node_id: nodeIdSchema,
                 cluster: idOrNameSchema.describe(
@@ -353,6 +363,7 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                     .number()
                     .int()
                     .nonnegative()
+                    .max(MAX_ENDPOINT_ID)
                     .optional()
                     .describe("The endpoint to read from. Leave it out to read from every endpoint with the cluster."),
             }),

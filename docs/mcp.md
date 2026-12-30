@@ -37,6 +37,6 @@ Most read tools return what the server already knows. `ping_node` and `get_node_
 | `resync_icd` | Removes the stored check-in registration of a sleepy node and connects to it again |
 | `set_log_level` | Sets the log level of the console, the log file or both |
 
-The tools leave out the fabric IDs, the Wi-Fi name and the credentials. For that reason `read_attribute` does not read the Network Commissioning and Operational Credentials clusters.
+The tools leave out the fabric IDs, the Wi-Fi name and the credentials. For that reason `read_attribute` does not read the Network Commissioning, Operational Credentials, Wi-Fi Network Management and Joint Fabric Datastore clusters.
 
 A node ID above 2^53 does not fit a JSON number. The results write such an ID as plain digits, and the tools also accept it as a string of digits.
