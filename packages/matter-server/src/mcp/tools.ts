@@ -47,11 +47,49 @@ function toId(value: string | number, kind: string): number {
 }
 
 const nodeIdSchema = z
-    .union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)])
+    .union([
+        z.number().int().nonnegative(),
+        z
+            .string()
+            .regex(/^\d+$/)
+            .refine(value => BigInt(value) < 2n ** 64n, "A Matter node ID is below 2^64"),
+    ])
     .describe("The ID of a Matter node, from list_nodes. Give an ID above 2^53 as a string of digits.");
 
 function toNodeId(nodeId: number | string): number | bigint {
     return typeof nodeId === "string" ? BigInt(nodeId) : nodeId;
+}
+
+const ICD_MANAGEMENT = 70;
+
+/**
+ * Fails at once for a node that cannot answer now. The server would otherwise wait for a timeout,
+ * or until a sleeping node wakes up, which can take longer than an MCP client waits.
+ */
+async function requireReachable(commands: McpCommandRunner, nodeId: number | bigint): Promise<void> {
+    const node = await commands.runLocalCommand("get_node", { node_id: nodeId });
+    if (!node.available) {
+        throw new Error(
+            `Node ${nodeId} is not available: the server has no connection to it. ` +
+                "ping_node shows whether its IP addresses answer.",
+        );
+    }
+    if (node.attributes[`0/${ICD_MANAGEMENT}/65532`] === undefined) {
+        return;
+    }
+    let icd: ResponseOf<"get_icd_state">;
+    try {
+        icd = await commands.runLocalCommand("get_icd_state", { node_id: nodeId });
+    } catch {
+        // Imported test nodes refuse the ICD commands, and they answer at once
+        return;
+    }
+    if (icd.supported && icd.awake === false) {
+        throw new Error(
+            `Node ${nodeId} is a sleepy device that sleeps now, so it cannot answer. Try again after it ` +
+                "wakes up, for example when the user presses its button. get_icd_state shows its state.",
+        );
+    }
 }
 
 function result(data: unknown) {
@@ -112,7 +150,11 @@ function nodeEndpoints(node: MatterNode) {
 
 /** Creates an MCP server with the tools of the Matter server. */
 export function createMcpServer(commands: McpCommandRunner, serverVersion: string): McpServer {
-    const server = new McpServer({ name: "matter-server", version: serverVersion });
+    // A stateless server cannot notify a client, so it does not offer list change notifications
+    const server = new McpServer(
+        { name: "matter-server", version: serverVersion },
+        { capabilities: { tools: { listChanged: false } } },
+    );
 
     server.registerTool(
         "get_server_info",
@@ -223,12 +265,13 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 "system that controls the node, for example Home Assistant, Apple Home or Google Home. Each " +
                 "fabric has its index on the node, its label and the vendor that owns it. Use this to see " +
                 "which systems a device is shared with. The server reads the list from the node, so the node " +
-                "must be available.",
+                "must be available and awake. The tool fails at once for a node that is not.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
             annotations: READ_ONLY,
         },
         async ({ node_id }) =>
             await run(async () => {
+                await requireReachable(commands, toNodeId(node_id));
                 const fabrics = await commands.runLocalCommand("get_matter_fabrics", { node_id: toNodeId(node_id) });
                 return {
                     fabrics: fabrics.map(fabric => ({
@@ -254,7 +297,9 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 "whether the node can use 'LIT'. 'registered' says whether the server is registered for " +
                 "those check-ins. 'next_expected_checkin' is the time in UTC by which the server expects the " +
                 "next check-in. It is null when none is scheduled, which includes a node that the server " +
-                "holds a subscription to. 'awake' is true for a node that is not in 'LIT' mode. 'available' " +
+                "holds a subscription to. 'awake' is false when the server knows that the node sleeps now. It " +
+                "is true while a 'LIT' node is awake, for a node that is not in 'LIT' mode, and when the " +
+                "server does not follow the sleep state. 'available' " +
                 "is the check-in state of the ICD and not the 'available' of list_nodes. A sleeping node " +
                 "that is not available in list_nodes can be working as designed.",
             inputSchema: z.object({ node_id: nodeIdSchema }),

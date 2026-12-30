@@ -15,6 +15,9 @@ const logger = Logger.get("McpHandler");
 
 export const MCP_PATH = "/mcp";
 
+/** How long the shutdown waits for running tool calls to answer. */
+const SHUTDOWN_DRAIN_TIMEOUT_MS = 5_000;
+
 /** A browser sends `Origin` with a cross-site request; an MCP client that is not a browser sends none. */
 function isCrossOrigin(req: IncomingMessage): boolean {
     const { origin, host } = req.headers;
@@ -37,6 +40,7 @@ export class McpHandler implements WebServerHandler {
     readonly #handler: ReturnType<typeof createMcpHandler>;
     readonly #nodeHandler: ReturnType<typeof toNodeHandler>;
     #shuttingDown = false;
+    readonly #inFlight = new Set<Promise<void>>();
 
     constructor(commands: McpCommandRunner, serverVersion: string) {
         this.#handler = createMcpHandler(() => createMcpServer(commands, serverVersion), {
@@ -77,13 +81,15 @@ export class McpHandler implements WebServerHandler {
                 return;
             }
             // The adapter answers and reports its own errors; this only catches a failed response write.
-            this.#nodeHandler(req, res).catch(error => {
+            const request = this.#nodeHandler(req, res).catch(error => {
                 logger.error("Writing the MCP response failed:", error);
                 if (!res.headersSent) {
                     res.writeHead(500);
                 }
                 res.end();
             });
+            this.#inFlight.add(request);
+            void request.finally(() => this.#inFlight.delete(request));
         });
     }
 
@@ -93,6 +99,15 @@ export class McpHandler implements WebServerHandler {
 
     async unregister(): Promise<void> {
         this.#shuttingDown = true;
+        // The web server closes all connections next, which would cut off a tool call that is still running
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([
+            Promise.allSettled(this.#inFlight),
+            new Promise(resolve => {
+                timer = setTimeout(resolve, SHUTDOWN_DRAIN_TIMEOUT_MS);
+            }),
+        ]);
+        clearTimeout(timer);
         await this.#handler.close();
     }
 }
