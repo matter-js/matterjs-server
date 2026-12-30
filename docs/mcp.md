@@ -14,7 +14,7 @@ The endpoint then answers on the `/mcp` path of the web server, for example `htt
 
 The endpoint has no authentication, like the WebSocket API. Everyone who can reach the port of the server can call the tools. Restrict access with `--listen-address` or with the firewall of the host.
 
-A request from a web page of another origin is refused with status 403.
+A request from a web page of another origin is refused with status 403. This does not protect against DNS rebinding, where a web page makes its own host name point at the server. The WebSocket API has the same exposure.
 
 ## Tools
 
