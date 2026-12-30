@@ -20,7 +20,7 @@ A request from a web page of another origin is refused with status 403. This doe
 
 Most tools only read. Three tools change something: `interview_node` and `resync_icd` change what the server has stored for a node, and `set_log_level` changes the log level of the server. They are marked as not read-only, so an MCP client can ask for a confirmation. `resync_icd` is also marked as destructive, because it removes the stored registration. No tool commissions or removes a node, sends a command to a device or changes credentials.
 
-Most read tools return what the server already knows. `ping_node` and `get_node_fabrics` also send a request to the node, and so do `read_attribute` and `get_network_topology` with `refresh`. `get_node_fabrics`, `read_attribute` and `interview_node` fail at once for a node that is not available or that sleeps now, so that the client does not wait until the node answers.
+Most read tools return what the server already knows. `ping_node` and `get_node_fabrics` also send a request to the node, and so do `read_attribute` and `get_network_topology` with `refresh`. `get_node_fabrics`, `read_attribute` and `interview_node` fail at once for a node that is not available or that sleeps now, so that the client does not wait until the node answers. `get_network_topology` with `refresh` waits at most 20 seconds for the nodes and then returns the stored topology.
 
 | Tool              | What it returns or does                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
