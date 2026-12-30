@@ -1,0 +1,235 @@
+/**
+ * @license
+ * Copyright 2025-2026 Open Home Foundation
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { ArgsOf, LocalCommand, MatterNode, ResponseOf } from "@matter-server/ws-controller";
+import { McpHandler, MCP_PATH } from "../src/mcp/McpHandler.js";
+import type { McpCommandRunner } from "../src/mcp/tools.js";
+import { WebServer } from "../src/server/WebServer.js";
+
+// Above 2^53, so it only survives as a bigint
+const LARGE_NODE_ID = 18446744069414584320n;
+
+function node(data: Partial<MatterNode> & Pick<MatterNode, "node_id">): MatterNode {
+    return {
+        date_commissioned: "2026-01-02T03:04:05.000000",
+        last_interview: "2026-02-03T04:05:06.000000",
+        interview_version: 6,
+        available: true,
+        is_bridge: false,
+        attributes: {},
+        attribute_subscriptions: [],
+        ...data,
+    };
+}
+
+const PLUG = node({
+    node_id: 5,
+    matter_version: "1.4.0",
+    attributes: {
+        "0/40/1": "Example",
+        "0/40/3": "Smart plug",
+        "0/40/5": "Coffee machine",
+        "0/40/10": "1.2.3",
+        "0/29/0": [{ "0": 22, "1": 1 }],
+        "0/29/1": [29, 40],
+        "1/29/0": [{ "0": 266, "1": 2 }],
+        // 64000 is not a cluster of the Matter specification
+        "1/29/1": [6, 29, 64000],
+    },
+});
+const SENSOR = node({ node_id: LARGE_NODE_ID, available: false });
+
+class FakeCommands implements McpCommandRunner {
+    readonly calls = new Array<{ command: LocalCommand; args: unknown }>();
+    nodes = [SENSOR, PLUG];
+
+    async runLocalCommand<C extends LocalCommand>(command: C, args: ArgsOf<C>): Promise<ResponseOf<C>> {
+        this.calls.push({ command, args });
+        const results: { [K in LocalCommand]: () => ResponseOf<K> } = {
+            server_info: () => ({
+                fabric_id: 1n,
+                compressed_fabric_id: 2n,
+                fabric_index: 1,
+                schema_version: 14,
+                min_supported_schema_version: 11,
+                sdk_version: "matter-server/1.2.3 (matter.js/0.18.2)",
+                wifi_credentials_set: true,
+                wifi_ssid: "Home network",
+                thread_credentials_set: false,
+                bluetooth_enabled: false,
+                controller_node_id: 112233,
+            }),
+            get_nodes: () => this.nodes,
+            get_node: () => {
+                const { node_id } = args as ArgsOf<"get_node">;
+                const found = this.nodes.find(candidate => BigInt(candidate.node_id) === BigInt(node_id));
+                if (found === undefined) {
+                    throw new Error(`Node ${node_id} does not exist`);
+                }
+                return found;
+            },
+        };
+        return results[command]();
+    }
+}
+
+describe("McpHandler", () => {
+    let commands: FakeCommands;
+    let server: WebServer;
+    let nextId = 1;
+
+    beforeEach(async () => {
+        commands = new FakeCommands();
+        server = new WebServer({ listenAddresses: ["127.0.0.1"], port: 0 }, [new McpHandler(commands, "1.2.3")]);
+        await server.start();
+    });
+
+    afterEach(async () => {
+        await server.stop();
+    });
+
+    function post(body: unknown, headers: Record<string, string> = {}) {
+        return fetch(`http://127.0.0.1:${server.port}${MCP_PATH}`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json, text/event-stream",
+                ...headers,
+            },
+            body: JSON.stringify(body),
+        });
+    }
+
+    async function request(method: string, params: Record<string, unknown> = {}) {
+        const response = await post({ jsonrpc: "2.0", id: nextId++, method, params });
+        expect(response.status).to.equal(200);
+        // The answer is a JSON body, or one server-sent event with the JSON in its data line
+        const body = await response.text();
+        const json =
+            body
+                .split("\n")
+                .find(line => line.startsWith("data: "))
+                ?.slice(6) ?? body;
+        const { result } = JSON.parse(json) as { result: Record<string, any> };
+        return result;
+    }
+
+    /** Calls a tool and returns its result, and whether the tool reported an error. */
+    async function callTool(name: string, args: Record<string, unknown> = {}) {
+        const result = await request("tools/call", { name, arguments: args });
+        const text: string = result.content[0].text;
+        return { text, isError: result.isError === true };
+    }
+
+    it("lists the tools as read-only", async () => {
+        const { tools } = await request("tools/list");
+
+        expect(tools.map((tool: { name: string }) => tool.name)).to.deep.equal([
+            "get_server_info",
+            "list_nodes",
+            "get_node",
+        ]);
+        for (const tool of tools) {
+            expect(tool.annotations.readOnlyHint, tool.name).to.equal(true);
+        }
+    });
+
+    it("returns the server state without the Wi-Fi name and the fabric", async () => {
+        const { text, isError } = await callTool("get_server_info");
+
+        expect(isError).to.equal(false);
+        expect(JSON.parse(text)).to.deep.equal({
+            version: "matter-server/1.2.3 (matter.js/0.18.2)",
+            schema_version: 14,
+            controller_node_id: 112233,
+            node_count: 2,
+            unavailable_node_count: 1,
+            bluetooth_enabled: false,
+            ble_proxy_enabled: false,
+            wifi_credentials_set: true,
+            thread_credentials_set: false,
+        });
+    });
+
+    it("lists the nodes by node ID and keeps a large node ID exact", async () => {
+        const { text } = await callTool("list_nodes");
+
+        expect(text).to.contain(`"node_id":${LARGE_NODE_ID}`);
+        // The large ID is beyond what JSON.parse keeps, so only the order and the plug are compared
+        const { nodes } = JSON.parse(text) as { nodes: Array<Record<string, unknown>> };
+        expect(nodes.map(listed => listed.available)).to.deep.equal([true, false]);
+        expect(nodes[0]).to.deep.equal({
+            node_id: 5,
+            available: true,
+            vendor_name: "Example",
+            product_name: "Smart plug",
+            node_label: "Coffee machine",
+            software_version: "1.2.3",
+            is_bridge: false,
+            matter_version: "1.4.0",
+            date_commissioned: "2026-01-02T03:04:05.000000",
+            last_interview: "2026-02-03T04:05:06.000000",
+        });
+    });
+
+    it("lists only the unavailable nodes on request", async () => {
+        const { text } = await callTool("list_nodes", { unavailable_only: true });
+
+        const { nodes } = JSON.parse(text) as { nodes: Array<Record<string, unknown>> };
+        expect(nodes.map(listed => listed.available)).to.deep.equal([false]);
+        expect(nodes[0].vendor_name).to.equal(null);
+    });
+
+    it("returns the endpoints of a node with the names of device types and clusters", async () => {
+        const { text } = await callTool("get_node", { node_id: 5 });
+
+        const result = JSON.parse(text) as Record<string, unknown>;
+        expect(result.product_name).to.equal("Smart plug");
+        expect(result.endpoints).to.deep.equal([
+            { endpoint: 0, device_types: ["RootNode"], clusters: ["Descriptor", "BasicInformation"] },
+            { endpoint: 1, device_types: ["OnOffPlugInUnit"], clusters: ["OnOff", "Descriptor", "64000"] },
+        ]);
+    });
+
+    it("accepts a large node ID as a string", async () => {
+        const { isError } = await callTool("get_node", { node_id: LARGE_NODE_ID.toString() });
+
+        expect(isError).to.equal(false);
+        expect(commands.calls.at(-1)).to.deep.equal({ command: "get_node", args: { node_id: LARGE_NODE_ID } });
+    });
+
+    it("reports a failed command as a tool error", async () => {
+        const { text, isError } = await callTool("get_node", { node_id: 99 });
+
+        expect(isError).to.equal(true);
+        expect(text).to.equal("Node 99 does not exist");
+    });
+
+    it("refuses a request from another origin", async () => {
+        const response = await post(
+            { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+            { Origin: "http://example.com" },
+        );
+
+        expect(response.status).to.equal(403);
+        expect(commands.calls).to.deep.equal([]);
+    });
+
+    it("accepts a request from its own origin", async () => {
+        const response = await post(
+            { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+            { Origin: `http://127.0.0.1:${server.port}` },
+        );
+
+        expect(response.status).to.equal(200);
+    });
+
+    it("answers a path below the endpoint with 404", async () => {
+        const response = await fetch(`http://127.0.0.1:${server.port}${MCP_PATH}/other`, { method: "POST" });
+
+        expect(response.status).to.equal(404);
+    });
+});

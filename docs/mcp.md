@@ -1,0 +1,31 @@
+# MCP endpoint
+
+The Matter Server can serve tools to AI assistants over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). An assistant uses the tools to look at the Matter network, for example to find out why a device is unavailable.
+
+The endpoint is off by default.
+
+## Enable the endpoint
+
+Start the server with `--enable-mcp`, or set the environment variable `ENABLE_MCP=true`.
+
+The endpoint then answers on the `/mcp` path of the web server, for example `http://localhost:5580/mcp`. It uses the Streamable HTTP transport and is stateless: every request is answered on its own, and the server keeps no session.
+
+## Access
+
+The endpoint has no authentication, like the WebSocket API. Everyone who can reach the port of the server can call the tools. Restrict access with `--listen-address` or with the firewall of the host.
+
+A request from a web page of another origin is refused with status 403.
+
+## Tools
+
+All tools only read what the server already knows. They send nothing to the Matter nodes and change nothing.
+
+| Tool              | What it returns                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get_server_info` | The server version, the node ID of the controller, the number of nodes and of unavailable nodes, and whether Bluetooth and credentials are set |
+| `list_nodes`      | Every node with its ID, availability, vendor, product, label, software version and Matter version. `unavailable_only` filters the list       |
+| `get_node`        | The data of the list for one node, plus its endpoints with their device types and clusters                                                 |
+
+The tools leave out the fabric IDs, the Wi-Fi name and the credentials.
+
+A node ID above 2^53 does not fit a JSON number. The results write such an ID as plain digits, and `get_node` also accepts it as a string of digits.

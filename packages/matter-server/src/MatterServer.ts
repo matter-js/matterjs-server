@@ -239,6 +239,13 @@ async function start() {
     if (bleProxyHandler) {
         handlers.push(bleProxyHandler);
     }
+    if (cliOptions.enableMcp) {
+        // Loaded here so the MCP SDK costs nothing when the endpoint is off
+        const { McpHandler, MCP_PATH } = await import("./mcp/McpHandler.js");
+        handlers.push(new McpHandler(wsHandler, MATTER_SERVER_VERSION));
+        reservedPaths.push(MCP_PATH);
+        logger.info(`MCP endpoint enabled on ${MCP_PATH}`);
+    }
     if (!cliOptions.disableDashboard) {
         handlers.push(new StaticFileHandler(cliOptions.productionMode, reservedPaths));
     } else {
