@@ -50,6 +50,8 @@ const PLUG = node({
     },
 });
 const SENSOR = node({ node_id: LARGE_NODE_ID, available: false });
+// A battery-powered node with the ICD Management cluster
+const DOOR = node({ node_id: 7, attributes: { "0/70/65532": 7 } });
 
 class FakeCommands implements McpCommandRunner {
     readonly calls = new Array<{ command: LocalCommand; args: unknown }>();
@@ -65,6 +67,8 @@ class FakeCommands implements McpCommandRunner {
         next_expected_checkin: Date.UTC(2026, 11, 30, 12, 0, 0),
     };
 
+    /** get_icd_state fails with this message when it is set. */
+    icdError?: string;
     /** A command waits for this before it answers. */
     gate?: Promise<void>;
 
@@ -105,7 +109,12 @@ class FakeCommands implements McpCommandRunner {
                 },
                 { fabric_id: 22136n, vendor_id: 4937, fabric_index: 2 },
             ],
-            get_icd_state: () => this.icdState,
+            get_icd_state: () => {
+                if (this.icdError !== undefined) {
+                    throw new Error(this.icdError);
+                }
+                return this.icdState;
+            },
         };
         return results[command]();
     }
@@ -326,6 +335,45 @@ describe("McpHandler", () => {
             ],
         });
     });
+
+    it("refuses to read the fabrics of a node that is not available", async () => {
+        const { text, isError } = await callTool("get_node_fabrics", { node_id: String(LARGE_NODE_ID) });
+
+        expect(isError).to.equal(true);
+        expect(text).to.equal(
+            `Node ${LARGE_NODE_ID} is not available: the server has no connection to it. ` +
+                "ping_node shows whether its IP addresses answer.",
+        );
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_node"]);
+    });
+
+    it("refuses to read the fabrics of a sleepy node that sleeps now", async () => {
+        commands.nodes = [...commands.nodes, DOOR];
+
+        const { text, isError } = await callTool("get_node_fabrics", { node_id: 7 });
+
+        expect(isError).to.equal(true);
+        expect(text).to.contain("Node 7 is a sleepy device that sleeps now");
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_node", "get_icd_state"]);
+    });
+
+    for (const [name, change] of [
+        ["while it is awake", (fake: FakeCommands) => (fake.icdState = { ...fake.icdState, awake: true })],
+        [
+            "when the node refuses the ICD commands",
+            (fake: FakeCommands) => (fake.icdError = "ICD commands are not supported for test nodes"),
+        ],
+    ] as const) {
+        it(`reads the fabrics of a sleepy node ${name}`, async () => {
+            commands.nodes = [...commands.nodes, DOOR];
+            change(commands);
+
+            const { isError } = await callTool("get_node_fabrics", { node_id: 7 });
+
+            expect(isError).to.equal(false);
+            expect(commands.calls.at(-1)?.command).to.equal("get_matter_fabrics");
+        });
+    }
 
     it("returns the sleep state of a node with the next check-in as a time", async () => {
         const { text } = await callTool("get_icd_state", { node_id: 5 });
