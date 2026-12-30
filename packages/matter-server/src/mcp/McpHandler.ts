@@ -9,7 +9,7 @@ import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { IncomingMessage } from "node:http";
 import { format } from "node:util";
-import { createMcpServer, type McpCommandRunner } from "./tools.js";
+import { createMcpServer, type McpCommandRunner, type McpServerOptions } from "./tools.js";
 
 const logger = Logger.get("McpHandler");
 
@@ -42,8 +42,8 @@ export class McpHandler implements WebServerHandler {
     #shuttingDown = false;
     readonly #inFlight = new Set<Promise<void>>();
 
-    constructor(commands: McpCommandRunner, serverVersion: string) {
-        this.#handler = createMcpHandler(() => createMcpServer(commands, serverVersion), {
+    constructor(commands: McpCommandRunner, serverVersion: string, options?: McpServerOptions) {
+        this.#handler = createMcpHandler(() => createMcpServer(commands, serverVersion, options), {
             onerror: error => logger.warn("MCP error:", error.message),
             logger: {
                 debug: (...args) => logger.debug(format(...args)),
