@@ -65,8 +65,12 @@ class FakeCommands implements McpCommandRunner {
         next_expected_checkin: Date.UTC(2026, 11, 30, 12, 0, 0),
     };
 
+    /** A command waits for this before it answers. */
+    gate?: Promise<void>;
+
     async runLocalCommand<C extends LocalCommand>(command: C, args: ArgsOf<C>): Promise<ResponseOf<C>> {
         this.calls.push({ command, args });
+        await this.gate;
         const results: { [K in LocalCommand]: () => ResponseOf<K> } = {
             server_info: () => ({
                 fabric_id: 1n,
@@ -123,8 +127,13 @@ describe("McpHandler", () => {
         await server.start();
     });
 
+    let stopped = false;
+
     afterEach(async () => {
-        await server.stop();
+        if (!stopped) {
+            await server.stop();
+        }
+        stopped = false;
     });
 
     /** Posts a body as it is: a string is sent without another JSON encoding. */
@@ -250,6 +259,24 @@ describe("McpHandler", () => {
         expect(commands.calls).to.deep.equal([]);
     });
 
+    it("refuses a node ID that does not fit 64 bits", async () => {
+        const { text, isError } = await callTool("get_node", { node_id: (2n ** 64n).toString() });
+
+        expect(isError).to.equal(true);
+        expect(text).to.contain("A Matter node ID is below 2^64");
+        expect(commands.calls).to.deep.equal([]);
+    });
+
+    it("offers no list change notifications", async () => {
+        const { capabilities } = await request("initialize", {
+            protocolVersion: "2025-06-18",
+            capabilities: {},
+            clientInfo: { name: "test", version: "1" },
+        });
+
+        expect(capabilities.tools).to.deep.equal({ listChanged: false });
+    });
+
     it("reports a failed command as a tool error", async () => {
         const { text, isError } = await callTool("get_node", { node_id: 99 });
 
@@ -354,6 +381,25 @@ describe("McpHandler", () => {
         const response = await post({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
 
         expect(response.status).to.equal(503);
+    });
+
+    it("lets a running tool call answer during the shutdown and answers 503 to a new request", async () => {
+        let release!: () => void;
+        commands.gate = new Promise(resolve => (release = resolve));
+        const running = callTool("list_nodes");
+        while (commands.calls.length === 0) {
+            await new Promise(resolve => setTimeout(resolve, 5));
+        }
+
+        server.initiateShutdown();
+        const stopping = server.stop();
+        stopped = true;
+        const refused = await post({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
+        release();
+
+        expect(refused.status).to.equal(503);
+        expect((await running).isError).to.equal(false);
+        await stopping;
     });
 
     it("answers a path below the endpoint with 404", async () => {
