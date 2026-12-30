@@ -18,7 +18,7 @@ A request from a web page of another origin is refused with status 403. This doe
 
 ## Tools
 
-No tool changes anything. Most tools only read what the server already knows. `ping_node` and `get_node_fabrics` also send a request to the node, and so do `read_attribute` and `get_network_topology` with `refresh`. `get_node_fabrics` fails at once for a node that is not available or that sleeps now, so that the client does not wait until the node answers.
+No tool changes anything. Most tools only read what the server already knows. `ping_node` and `get_node_fabrics` also send a request to the node, and so do `read_attribute` and `get_network_topology` with `refresh`. `get_node_fabrics` and `read_attribute` fail at once for a node that is not available or that sleeps now, so that the client does not wait until the node answers.
 
 | Tool              | What it returns                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,4 +34,4 @@ No tool changes anything. Most tools only read what the server already knows. `p
 
 The tools leave out the fabric IDs, the Wi-Fi name and the credentials. For that reason `read_attribute` does not read the Network Commissioning and Operational Credentials clusters.
 
-A node ID above 2^53 does not fit a JSON number. The results write such an ID as plain digits, and the tools also accept it as a string of digits.
+A node ID above 2^53 does not fit a JSON number. The results write such an ID as plain digits, and the tools also accept it as a string of digits. `read_attribute` also writes an attribute value above 2^53, for example a Thread extended address, as plain digits.

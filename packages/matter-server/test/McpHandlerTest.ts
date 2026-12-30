@@ -498,6 +498,7 @@ describe("McpHandler", () => {
         ["by name", { cluster: "powersource", attribute: "batPercentRemaining", endpoint: 0 }, "0/47/12"],
         ["by ID", { cluster: 47, attribute: 12, endpoint: 0 }, "0/47/12"],
         ["by ID in a string", { cluster: "47", attribute: "12" }, "*/47/12"],
+        ["by the names of the specification", { cluster: "Power Source", attribute: "BatPercentRemaining" }, "*/47/12"],
         ["of a cluster the server does not know", { cluster: 64001, attribute: 1 }, "*/64001/1"],
     ] as const) {
         it(`reads one attribute ${name}`, async () => {
@@ -524,6 +525,27 @@ describe("McpHandler", () => {
             expect(commands.calls).to.deep.equal([]);
         });
     }
+
+    it("refuses to read from a node that is not available", async () => {
+        const { text, isError } = await callTool("read_attribute", {
+            node_id: String(LARGE_NODE_ID),
+            cluster: "OnOff",
+        });
+
+        expect(isError).to.equal(true);
+        expect(text).to.contain(`Node ${LARGE_NODE_ID} is not available`);
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_node"]);
+    });
+
+    it("refuses to read from a sleepy node that sleeps now", async () => {
+        commands.nodes = [...commands.nodes, DOOR];
+
+        const { text, isError } = await callTool("read_attribute", { node_id: 7, cluster: "PowerSource" });
+
+        expect(isError).to.equal(true);
+        expect(text).to.contain("Node 7 is a sleepy device that sleeps now");
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_node", "get_icd_state"]);
+    });
 
     it("returns the software update of a node", async () => {
         const { text } = await callTool("check_node_update", { node_id: 5 });
