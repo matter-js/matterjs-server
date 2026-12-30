@@ -18,9 +18,11 @@ A request from a web page of another origin is refused with status 403. This doe
 
 ## Tools
 
-No tool changes anything. Most tools only read what the server already knows. `ping_node` and `get_node_fabrics` also send a request to the node, and so do `read_attribute` and `get_network_topology` with `refresh`.
+Most tools only read. Three tools change something: `interview_node` and `resync_icd` change what the server has stored for a node, and `set_log_level` changes the log level of the server. They are marked as not read-only, so an MCP client can ask for a confirmation. No tool commissions or removes a node, sends a command to a device or changes credentials.
 
-| Tool              | What it returns                                                                                                                             |
+Most read tools return what the server already knows. `ping_node` and `get_node_fabrics` also send a request to the node, and so do `read_attribute` and `get_network_topology` with `refresh`.
+
+| Tool              | What it returns or does                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `get_server_info` | The server version, the node ID of the controller, the number of nodes and of unavailable nodes, and whether Bluetooth and credentials are set |
 | `list_nodes`      | Every node with its ID, availability, vendor, product, label, software version and Matter version. `unavailable_only` filters the list       |
@@ -31,6 +33,9 @@ No tool changes anything. Most tools only read what the server already knows. `p
 | `get_network_topology` | The Thread mesh and the Wi-Fi access points: the nodes, the border routers that a node has a link to, and the links with their strength |
 | `read_attribute` | The raw attribute values of one cluster of one node, for what the other tools do not return |
 | `check_node_update` | Whether the server knows a software update for one node, with the new version |
+| `interview_node` | Makes the server read all data of one node again |
+| `resync_icd` | Removes the stored check-in registration of a sleepy node and connects to it again |
+| `set_log_level` | Sets the log level of the console, the log file or both |
 
 The tools leave out the fabric IDs, the Wi-Fi name and the credentials. For that reason `read_attribute` does not read the Network Commissioning and Operational Credentials clusters.
 

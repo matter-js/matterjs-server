@@ -274,7 +274,10 @@ export type LocalCommand =
     | "get_icd_state"
     | "get_network_topology"
     | "read_attribute"
-    | "check_node_update";
+    | "check_node_update"
+    | "interview_node"
+    | "resync_icd"
+    | "set_loglevel";
 
 /** WebSocket Server with the Python Matter Server compatible API, see {@link SCHEMA_VERSION}. */
 export class WebSocketControllerHandler implements WebServerHandler {
@@ -320,6 +323,9 @@ export class WebSocketControllerHandler implements WebServerHandler {
         get_network_topology: args => this.#handleGetNetworkTopology(args),
         read_attribute: args => this.#handleReadAttribute(args),
         check_node_update: args => this.#handleCheckNodeUpdate(args),
+        interview_node: args => this.#handleInterviewNode(args),
+        resync_icd: args => this.#handleResyncIcd(args),
+        set_loglevel: args => this.#handleSetLogLevel(args),
     };
 
     constructor(controller: MatterController, config: ConfigStorage, serverVersion: string) {

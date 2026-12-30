@@ -29,6 +29,15 @@ const READ_ONLY = {
     openWorldHint: false,
 } as const;
 
+const CHANGES = {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: false,
+} as const;
+
+const LOG_LEVELS = ["critical", "error", "warning", "notice", "info", "debug"] as const;
+
 const BASIC_INFORMATION = 40;
 const DESCRIPTOR = 29;
 
@@ -407,6 +416,76 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                                   update_source: update.update_source,
                               },
                 };
+            }),
+    );
+
+    server.registerTool(
+        "interview_node",
+        {
+            title: "Interview Matter node",
+            description:
+                "Make the server read all data of one Matter node again, by its ID from list_nodes. Use this " +
+                "when the stored data of a node looks old or incomplete, for example after a software update " +
+                "of the device. The node must be available. This updates the data that the server has " +
+                "stored for the node and tells the connected clients that the node changed. It changes " +
+                "nothing on the device.",
+            inputSchema: z.object({ node_id: nodeIdSchema }),
+            annotations: CHANGES,
+        },
+        async ({ node_id }) =>
+            await run(async () => {
+                await commands.runLocalCommand("interview_node", { node_id: toNodeId(node_id) });
+                return { interviewed: true };
+            }),
+    );
+
+    server.registerTool(
+        "resync_icd",
+        {
+            title: "Resync Matter sleepy device registration",
+            description:
+                "Remove the check-in registration that the server has stored for one sleepy Matter node " +
+                "(ICD), by its ID from list_nodes, and connect to the node again. Use this when " +
+                "get_icd_state shows a 'LIT' node that no longer checks in. The server registers again when " +
+                "it has a subscription to the node, which can take until the node wakes up. When the server " +
+                "does not subscribe to the node, it only removes the stored registration. Call get_icd_state " +
+                "afterwards to see the result.",
+            inputSchema: z.object({ node_id: nodeIdSchema }),
+            annotations: CHANGES,
+        },
+        async ({ node_id }) =>
+            await run(async () => {
+                await commands.runLocalCommand("resync_icd", { node_id: toNodeId(node_id) });
+                return { resynced: true };
+            }),
+    );
+
+    server.registerTool(
+        "set_log_level",
+        {
+            title: "Set Matter server log level",
+            description:
+                "Set how much the Matter server writes to its log, for the console, the log file or both. " +
+                "Use 'debug' to collect details for a problem report, and set the level back afterwards: " +
+                "'debug' writes much more. The result has the levels that are now active. 'file_level' is " +
+                "null when the server does not write a log file, and a level for the file is then ignored. " +
+                "The server does not store the levels.",
+            inputSchema: z.object({
+                console_level: z.enum(LOG_LEVELS).optional().describe("The new level of the console log."),
+                file_level: z.enum(LOG_LEVELS).optional().describe("The new level of the log file."),
+            }),
+            annotations: CHANGES,
+        },
+        async ({ console_level, file_level }) =>
+            await run(async () => {
+                if (console_level === undefined && file_level === undefined) {
+                    throw new Error("Give console_level, file_level or both");
+                }
+                const levels = await commands.runLocalCommand("set_loglevel", {
+                    console_loglevel: console_level,
+                    file_loglevel: file_level,
+                });
+                return { console_level: levels.console_loglevel, file_level: levels.file_loglevel };
             }),
     );
 

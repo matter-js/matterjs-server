@@ -156,6 +156,9 @@ class FakeCommands implements McpCommandRunner {
             get_network_topology: () => TOPOLOGY,
             read_attribute: () => ({ "1/47/12": 190, "2/47/65533": 3, "2/47/64000": null }),
             check_node_update: () => this.update,
+            interview_node: () => null,
+            resync_icd: () => null,
+            set_loglevel: () => ({ console_loglevel: "debug", file_loglevel: null }),
         };
         return results[command]();
     }
@@ -215,7 +218,7 @@ describe("McpHandler", () => {
         return { text, isError: result.isError === true };
     }
 
-    it("lists the tools as read-only", async () => {
+    it("lists the tools", async () => {
         const { tools } = await request("tools/list");
 
         expect(tools.map((tool: { name: string }) => tool.name)).to.deep.equal([
@@ -228,10 +231,10 @@ describe("McpHandler", () => {
             "get_network_topology",
             "read_attribute",
             "check_node_update",
+            "interview_node",
+            "resync_icd",
+            "set_log_level",
         ]);
-        for (const tool of tools) {
-            expect(tool.annotations.readOnlyHint, tool.name).to.equal(true);
-        }
     });
 
     it("returns the server state without the Wi-Fi name and the fabric", async () => {
@@ -470,6 +473,61 @@ describe("McpHandler", () => {
         const { text } = await callTool("check_node_update", { node_id: 5 });
 
         expect(JSON.parse(text)).to.deep.equal({ update: null });
+    });
+
+    it("marks only the tools that change something as not read-only", async () => {
+        const { tools } = (await request("tools/list")) as {
+            tools: Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }>;
+        };
+
+        const changing = tools.filter(tool => !tool.annotations.readOnlyHint || tool.annotations.destructiveHint);
+        expect(changing.map(tool => tool.name)).to.deep.equal(["interview_node", "resync_icd", "set_log_level"]);
+        expect(changing.map(tool => tool.annotations)).to.deep.equal(
+            changing.map(() => ({
+                readOnlyHint: false,
+                destructiveHint: true,
+                idempotentHint: true,
+                openWorldHint: false,
+            })),
+        );
+    });
+
+    for (const [tool, command, result] of [
+        ["interview_node", "interview_node", { interviewed: true }],
+        ["resync_icd", "resync_icd", { resynced: true }],
+    ] as const) {
+        it(`runs ${tool} for a node with a large ID`, async () => {
+            const { text, isError } = await callTool(tool, { node_id: String(LARGE_NODE_ID) });
+
+            expect(isError).to.equal(false);
+            expect(JSON.parse(text)).to.deep.equal(result);
+            expect(commands.calls).to.deep.equal([{ command, args: { node_id: LARGE_NODE_ID } }]);
+        });
+    }
+
+    it("sets the log levels and returns the active ones", async () => {
+        const { text } = await callTool("set_log_level", { console_level: "debug", file_level: "info" });
+
+        expect(JSON.parse(text)).to.deep.equal({ console_level: "debug", file_level: null });
+        expect(commands.calls.at(-1)).to.deep.equal({
+            command: "set_loglevel",
+            args: { console_loglevel: "debug", file_loglevel: "info" },
+        });
+    });
+
+    it("refuses to set the log levels without a level", async () => {
+        const { text, isError } = await callTool("set_log_level");
+
+        expect(isError).to.equal(true);
+        expect(text).to.equal("Give console_level, file_level or both");
+        expect(commands.calls).to.deep.equal([]);
+    });
+
+    it("refuses a log level that does not exist", async () => {
+        const { isError } = await callTool("set_log_level", { console_level: "loud" });
+
+        expect(isError).to.equal(true);
+        expect(commands.calls).to.deep.equal([]);
     });
 
     it("refuses a request from another origin", async () => {

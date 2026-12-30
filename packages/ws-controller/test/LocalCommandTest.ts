@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, FabricId, MockStorageService, NodeId, VendorId } from "@matter/main";
+import { Environment, FabricId, Logger, MockStorageService, NodeId, VendorId } from "@matter/main";
 import type { MatterController } from "../src/controller/MatterController.js";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";
 import { WebSocketControllerHandler } from "../src/server/WebSocketControllerHandler.js";
@@ -37,6 +37,7 @@ const TOPOLOGY = { nodes: [], connections: [] };
 
 describe("WebSocketControllerHandler.runLocalCommand", () => {
     const populated = new Array<NodeId>();
+    const changed = new Array<string>();
     let handler: WebSocketControllerHandler;
 
     beforeEach(async () => {
@@ -59,6 +60,12 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
             ],
             handleReadAttributes: async (nodeId: NodeId, paths: string[], fabricFiltered: boolean) =>
                 nodeId === NodeId(2) ? {} : { [paths.join(",")]: fabricFiltered },
+            interviewNode: async (nodeId: NodeId) => {
+                changed.push(`interview ${nodeId}`);
+            },
+            resyncIcd: async (nodeId: NodeId) => {
+                changed.push(`resync ${nodeId}`);
+            },
             checkNodeUpdate: async (nodeId: NodeId) => (nodeId === NodeId(1) ? { software_version: 5 } : null),
             getIcdState: (nodeId: NodeId) => ({ ...ICD_STATE, supported: nodeId === NodeId(2) }),
             bleEnabled: false,
@@ -72,6 +79,7 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
             }),
         };
         populated.length = 0;
+        changed.length = 0;
         const networkTopology = {
             addNodeSource: () => {},
             getTopology: async () => ({ ...TOPOLOGY, collected_at: 1 }),
@@ -155,6 +163,24 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
             software_version: 5,
         });
         expect(await handler.runLocalCommand("check_node_update", { node_id: 2 })).to.equal(null);
+    });
+
+    it("answers interview_node and resync_icd with null after the work is done", async () => {
+        expect(await handler.runLocalCommand("interview_node", { node_id: 1 })).to.equal(null);
+        expect(await handler.runLocalCommand("resync_icd", { node_id: 2 })).to.equal(null);
+
+        expect(changed).to.deep.equal(["interview 1", "resync 2"]);
+    });
+
+    it("answers set_loglevel with the levels that are active", async () => {
+        const before = Logger.level;
+        try {
+            const levels = await handler.runLocalCommand("set_loglevel", { console_loglevel: "error" });
+
+            expect(levels.console_loglevel).to.equal("error");
+        } finally {
+            Logger.level = before;
+        }
     });
 
     it("fails get_node for a node that does not exist", async () => {
