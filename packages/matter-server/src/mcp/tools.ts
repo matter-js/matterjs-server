@@ -41,11 +41,17 @@ const LOG_LEVELS = ["critical", "error", "warning", "notice", "info", "debug"] a
 const BASIC_INFORMATION = 40;
 const DESCRIPTOR = 29;
 
-/** A node ID above 2^53 does not fit a JSON number, so it is also accepted as a string of digits. */
 // Network Commissioning has the Wi-Fi name, and Operational Credentials has the fabric IDs
 const PRIVATE_CLUSTERS = new Set([49, 62]);
 
 const idOrNameSchema = z.union([z.number().int().nonnegative(), z.string().min(1)]);
+
+/** Makes "On/Off" and "Power Source", the names of the specification, match "OnOff" and "PowerSource". */
+function toLookupKey(value: string | number): string {
+    return String(value)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+}
 
 /** Converts an ID that the cluster metadata did not resolve as a name. */
 function toId(value: string | number, kind: string): number {
@@ -55,12 +61,51 @@ function toId(value: string | number, kind: string): number {
     return Number(value);
 }
 
+/** A node ID above 2^53 does not fit a JSON number, so it is also accepted as a string of digits. */
 const nodeIdSchema = z
-    .union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)])
+    .union([
+        z.number().int().nonnegative(),
+        z
+            .string()
+            .regex(/^\d+$/)
+            .refine(value => BigInt(value) < 2n ** 64n, "A Matter node ID is below 2^64"),
+    ])
     .describe("The ID of a Matter node, from list_nodes. Give an ID above 2^53 as a string of digits.");
 
 function toNodeId(nodeId: number | string): number | bigint {
     return typeof nodeId === "string" ? BigInt(nodeId) : nodeId;
+}
+
+const ICD_MANAGEMENT = 70;
+
+/**
+ * Fails at once for a node that cannot answer now. The server would otherwise wait for a timeout,
+ * or until a sleeping node wakes up, which can take longer than an MCP client waits.
+ */
+async function requireReachable(commands: McpCommandRunner, nodeId: number | bigint): Promise<void> {
+    const node = await commands.runLocalCommand("get_node", { node_id: nodeId });
+    if (!node.available) {
+        throw new Error(
+            `Node ${nodeId} is not available: the server has no connection to it. ` +
+                "ping_node shows whether its IP addresses answer.",
+        );
+    }
+    if (node.attributes[`0/${ICD_MANAGEMENT}/65532`] === undefined) {
+        return;
+    }
+    let icd: ResponseOf<"get_icd_state">;
+    try {
+        icd = await commands.runLocalCommand("get_icd_state", { node_id: nodeId });
+    } catch {
+        // Imported test nodes refuse the ICD commands, and they answer at once
+        return;
+    }
+    if (icd.supported && icd.awake === false) {
+        throw new Error(
+            `Node ${nodeId} is a sleepy device that sleeps now, so it cannot answer. Try again after it ` +
+                "wakes up, for example when the user presses its button. get_icd_state shows its state.",
+        );
+    }
 }
 
 function result(data: unknown) {
@@ -121,7 +166,11 @@ function nodeEndpoints(node: MatterNode) {
 
 /** Creates an MCP server with the tools of the Matter server. */
 export function createMcpServer(commands: McpCommandRunner, serverVersion: string): McpServer {
-    const server = new McpServer({ name: "matter-server", version: serverVersion });
+    // A stateless server cannot notify a client, so it does not offer list change notifications
+    const server = new McpServer(
+        { name: "matter-server", version: serverVersion },
+        { capabilities: { tools: { listChanged: false } } },
+    );
 
     server.registerTool(
         "get_server_info",
@@ -232,12 +281,13 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 "system that controls the node, for example Home Assistant, Apple Home or Google Home. Each " +
                 "fabric has its index on the node, its label and the vendor that owns it. Use this to see " +
                 "which systems a device is shared with. The server reads the list from the node, so the node " +
-                "must be available.",
+                "must be available and awake. The tool fails at once for a node that is not.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
             annotations: READ_ONLY,
         },
         async ({ node_id }) =>
             await run(async () => {
+                await requireReachable(commands, toNodeId(node_id));
                 const fabrics = await commands.runLocalCommand("get_matter_fabrics", { node_id: toNodeId(node_id) });
                 return {
                     fabrics: fabrics.map(fabric => ({
@@ -263,7 +313,9 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 "whether the node can use 'LIT'. 'registered' says whether the server is registered for " +
                 "those check-ins. 'next_expected_checkin' is the time in UTC by which the server expects the " +
                 "next check-in. It is null when none is scheduled, which includes a node that the server " +
-                "holds a subscription to. 'awake' is true for a node that is not in 'LIT' mode. 'available' " +
+                "holds a subscription to. 'awake' is false when the server knows that the node sleeps now. It " +
+                "is true while a 'LIT' node is awake, for a node that is not in 'LIT' mode, and when the " +
+                "server does not follow the sleep state. 'available' " +
                 "is the check-in state of the ICD and not the 'available' of list_nodes. A sleeping node " +
                 "that is not available in list_nodes can be working as designed.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
@@ -334,10 +386,10 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 "Read attributes of one cluster from one Matter node, by its ID from list_nodes. Use this " +
                 "when the other tools do not have the value you need, for example the battery level or a " +
                 "diagnostic counter. The server reads the values from the node, so the node must be " +
-                "available. get_node lists the endpoints of a node and the names of their clusters. Each " +
+                "available and awake. The tool fails at once for a node that is not. get_node lists the endpoints of a node and the names of their clusters. Each " +
                 "value has its endpoint, the ID of the attribute and, when the server knows it, the name of " +
                 "the attribute. The values are raw: a struct has the numeric field IDs as keys, and an enum " +
-                "is a number. The Network Commissioning and Operational Credentials clusters cannot be read " +
+                "is a number. A number above 2^53 is written as plain digits. The Network Commissioning and Operational Credentials clusters cannot be read " +
                 "with this tool.",
             inputSchema: z.object({
                 node_id: nodeIdSchema,
@@ -360,7 +412,7 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
         },
         async ({ node_id, cluster, attribute, endpoint }) =>
             await run(async () => {
-                const known = ClusterMap[String(cluster).toLowerCase()];
+                const known = ClusterMap[toLookupKey(cluster)];
                 const clusterId = known?.clusterId ?? toId(cluster, "cluster");
                 if (PRIVATE_CLUSTERS.has(clusterId)) {
                     throw new Error(`Cluster ${known?.model.name ?? clusterId} cannot be read with this tool`);
@@ -368,7 +420,8 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 const attributeId =
                     attribute === undefined
                         ? "*"
-                        : (known?.attributes[String(attribute).toLowerCase()]?.id ?? toId(attribute, "attribute"));
+                        : (known?.attributes[toLookupKey(attribute)]?.id ?? toId(attribute, "attribute"));
+                await requireReachable(commands, toNodeId(node_id));
                 const values = await commands.runLocalCommand("read_attribute", {
                     node_id: toNodeId(node_id),
                     attribute_path: `${endpoint ?? "*"}/${clusterId}/${attributeId}`,
