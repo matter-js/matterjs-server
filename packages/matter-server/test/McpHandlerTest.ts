@@ -462,6 +462,13 @@ describe("McpHandler", () => {
         });
     });
 
+    it("refuses the endpoint ID that is the wildcard", async () => {
+        const { isError } = await callTool("read_attribute", { node_id: 5, cluster: 47, endpoint: 65535 });
+
+        expect(isError).to.equal(true);
+        expect(commands.calls).to.deep.equal([]);
+    });
+
     it("returns no check-in time when none is known", async () => {
         commands.icdState = { ...commands.icdState, next_expected_checkin: null };
 
@@ -543,6 +550,12 @@ describe("McpHandler", () => {
     for (const [args, message] of [
         [{ cluster: "NetworkCommissioning" }, "Cluster NetworkCommissioning cannot be read with this tool"],
         [{ cluster: 62 }, "Cluster OperationalCredentials cannot be read with this tool"],
+        [{ cluster: "49" }, "Cluster NetworkCommissioning cannot be read with this tool"],
+        [{ cluster: "wifinetworkmanagement" }, "Cluster WiFiNetworkManagement cannot be read with this tool"],
+        [{ cluster: 1874 }, "Cluster JointFabricDatastore cannot be read with this tool"],
+        [{ cluster: 4294967295 }, "Invalid cluster ID 4294967295"],
+        [{ cluster: "100000000000000000000000" }, "Invalid cluster ID 100000000000000000000000"],
+        [{ cluster: 47, attribute: 4294967295 }, "Invalid attribute ID 4294967295"],
         [{ cluster: "NoSuchCluster" }, 'Unknown cluster "NoSuchCluster"'],
         [{ cluster: 47, attribute: "noSuchAttribute" }, 'Unknown attribute "noSuchAttribute"'],
     ] as const) {
@@ -603,16 +616,15 @@ describe("McpHandler", () => {
             tools: Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }>;
         };
 
+        const changes = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
         const changing = tools.filter(tool => !tool.annotations.readOnlyHint || tool.annotations.destructiveHint);
-        expect(changing.map(tool => tool.name)).to.deep.equal(["interview_node", "resync_icd", "set_log_level"]);
-        expect(changing.map(tool => tool.annotations)).to.deep.equal(
-            [false, true, false].map(destructiveHint => ({
-                readOnlyHint: false,
-                destructiveHint,
-                idempotentHint: true,
-                openWorldHint: false,
-            })),
-        );
+        expect(Object.fromEntries(changing.map(tool => [tool.name, tool.annotations]))).to.deep.equal({
+            // The update check can ask the Distributed Compliance Ledger
+            check_node_update: { ...changes, openWorldHint: true },
+            interview_node: changes,
+            resync_icd: { ...changes, destructiveHint: true },
+            set_log_level: changes,
+        });
     });
 
     it("interviews a node with a large ID", async () => {
@@ -646,25 +658,29 @@ describe("McpHandler", () => {
         expect(commands.calls.map(call => call.command)).to.deep.equal(["get_node", "get_icd_state"]);
     });
 
-    it("resyncs the check-in registration of a node with a large ID", async () => {
-        const { text, isError } = await callTool("resync_icd", { node_id: String(LARGE_NODE_ID) });
+    it("starts the resync of a node that can use LIT mode", async () => {
+        const { text, isError } = await callTool("resync_icd", { node_id: 5 });
 
         expect(isError).to.equal(false);
-        expect(JSON.parse(text)).to.deep.equal({ resynced: true });
-        expect(commands.calls).to.deep.equal([
-            { command: "get_icd_state", args: { node_id: LARGE_NODE_ID } },
-            { command: "resync_icd", args: { node_id: LARGE_NODE_ID } },
-        ]);
+        expect(JSON.parse(text)).to.deep.equal({ resync_started: true });
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_icd_state", "resync_icd"]);
+        expect(commands.calls.at(-1)?.args).to.deep.equal({ node_id: 5 });
     });
 
-    it("refuses to resync a node that is not a sleepy device", async () => {
-        commands.icdState = { ...commands.icdState, supported: false };
+    it("refuses the resync of a node that cannot use LIT mode", async () => {
+        commands.icdState = { ...commands.icdState, lit_supported: false };
 
         const { text, isError } = await callTool("resync_icd", { node_id: 5 });
 
         expect(isError).to.equal(true);
-        expect(text).to.equal("Node 5 is not a sleepy device (ICD), so it has no check-in registration");
+        expect(text).to.equal("Node 5 cannot use LIT mode, so it has no registration to renew");
         expect(commands.calls.map(call => call.command)).to.deep.equal(["get_icd_state"]);
+    });
+
+    it("sets only the level of the log file", async () => {
+        await callTool("set_log_level", { file_level: "debug" });
+
+        expect(commands.calls.at(-1)?.args).to.deep.equal({ console_loglevel: undefined, file_loglevel: "debug" });
     });
 
     it("sets the log levels and returns the active ones", async () => {

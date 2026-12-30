@@ -6,9 +6,10 @@ This page shows a detailed overview of the changes between versions without the 
 	Placeholder for the next version (at the beginning of the line):
 	## **WORK IN PROGRESS**
 -->
+
 ## **WORK IN PROGRESS**
 
-- Feature: MCP endpoint: with `--enable-mcp` the server serves tools for AI assistants on the `/mcp` path, to read the server state, list the nodes, read the endpoints, fabrics and sleep state of one node, ping it, read the network topology, read attributes from a node and check a node for a software update. Three tools change something: they interview a node again, resync the check-in registration of a sleepy node, and set the log level. See [docs/mcp.md](docs/mcp.md)
+- Feature: MCP endpoint: with `--enable-mcp` the server serves tools for AI assistants on the `/mcp` path, to read the server state, list the nodes, read the endpoints, fabrics and sleep state of one node, ping it, read the network topology and read attributes from a node. Four tools change something: they check a node for a software update, interview a node again, renew the check-in registration of a sleepy node, and set the log level. See [docs/mcp.md](docs/mcp.md)
 - Fix: The `set_loglevel` WebSocket command with only `console_loglevel` no longer changes the level of the log file
 - Enhancement: (@lboue) Dashboard: The endpoint and cluster views show the vendor name, vendor id and cluster part of a manufacturer-specific cluster id, e.g. `IKEA of Sweden (0x117C) · Cluster 0xFC01`
 

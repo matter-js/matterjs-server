@@ -45,8 +45,13 @@ const LOG_LEVELS = ["critical", "error", "warning", "notice", "info", "debug"] a
 const BASIC_INFORMATION = 40;
 const DESCRIPTOR = 29;
 
-// Network Commissioning has the Wi-Fi name, and Operational Credentials has the fabric IDs
-const PRIVATE_CLUSTERS = new Set([49, 62]);
+// Clusters with the Wi-Fi name, fabric IDs or key sets: Network Commissioning, Operational Credentials,
+// Wi-Fi Network Management and Joint Fabric Datastore
+const PRIVATE_CLUSTERS = new Set([49, 62, 1105, 1874]);
+
+// The IDs above these are the wildcards of an attribute path
+const MAX_ENDPOINT_ID = 0xfffe;
+const MAX_ID = 0xfffffffe;
 
 const idOrNameSchema = z.union([z.number().int().nonnegative(), z.string().min(1)]);
 
@@ -62,7 +67,11 @@ function toId(value: string | number, kind: string): number {
     if (typeof value === "string" && !/^\d+$/.test(value)) {
         throw new Error(`Unknown ${kind} "${value}"`);
     }
-    return Number(value);
+    const id = Number(value);
+    if (!(id <= MAX_ID)) {
+        throw new Error(`Invalid ${kind} ID ${value}`);
+    }
+    return id;
 }
 
 /** A node ID above 2^53 does not fit a JSON number, so it is also accepted as a string of digits. */
@@ -421,11 +430,13 @@ export function createMcpServer(
                 "Read attributes of one cluster from one Matter node, by its ID from list_nodes. Use this " +
                 "when the other tools do not have the value you need, for example the battery level or a " +
                 "diagnostic counter. The server reads the values from the node, so the node must be " +
-                "available and awake. The tool fails at once for a node that is not. get_node lists the endpoints of a node and the names of their clusters. Each " +
-                "value has its endpoint, the ID of the attribute and, when the server knows it, the name of " +
-                "the attribute. The values are raw: a struct has the numeric field IDs as keys, and an enum " +
-                "is a number. A number above 2^53 is written as plain digits. The Network Commissioning and Operational Credentials clusters cannot be read " +
-                "with this tool.",
+                "available and awake. The tool fails at once for a node that is not. A value that the node " +
+                "refuses to give is left out. get_node lists the endpoints of a node and the names of their " +
+                "clusters. Each value has its endpoint, the ID of the attribute and, when the server knows it, " +
+                "the name of the attribute. The values are raw: a struct has the numeric field IDs as keys, and " +
+                "an enum is a number. A number above 2^53 is written as plain digits. Clusters with network " +
+                "names, fabric IDs or keys cannot be read with this tool: Network Commissioning, Operational " +
+                "Credentials, Wi-Fi Network Management and Joint Fabric Datastore.",
             inputSchema: z.object({
                 node_id: nodeIdSchema,
                 cluster: idOrNameSchema.describe(
@@ -440,6 +451,7 @@ export function createMcpServer(
                     .number()
                     .int()
                     .nonnegative()
+                    .max(MAX_ENDPOINT_ID)
                     .optional()
                     .describe("The endpoint to read from. Leave it out to read from every endpoint with the cluster."),
             }),
@@ -482,13 +494,16 @@ export function createMcpServer(
         {
             title: "Check Matter node software update",
             description:
-                "Check whether the server knows a software update for one Matter node, by its ID from " +
-                "list_nodes. 'update' is null when the server found no update, which includes a check that " +
-                "failed. Otherwise it has the new version, the link to the release notes when there is one, " +
-                "and 'update_source', which says where the update comes from. This tool does not install " +
-                "the update. It fails when software updates are turned off on the server.",
+                "Check whether there is a software update for one Matter node, by its ID from list_nodes. " +
+                "When the server does not know an update yet, it asks the update source, which can be the " +
+                "Distributed Compliance Ledger on the internet, and downloads the update file to the server. " +
+                "An update that was already approved for the node can then continue. This tool does not " +
+                "approve or start an update itself. 'update' is null when the server found no update, which " +
+                "includes a check that failed. Otherwise it has the new version, the link to the release " +
+                "notes when there is one, and 'update_source', which says where the update comes from. The " +
+                "tool fails when software updates are turned off on the server.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
-            annotations: READ_ONLY,
+            annotations: { ...CHANGES, openWorldHint: true },
         },
         async ({ node_id }) =>
             await run(async () => {
@@ -534,23 +549,26 @@ export function createMcpServer(
         {
             title: "Resync Matter sleepy device registration",
             description:
-                "Remove the check-in registration that the server has stored for one sleepy Matter node " +
-                "(ICD), by its ID from list_nodes, and connect to the node again. Use this when " +
-                "get_icd_state shows a 'LIT' node that no longer checks in. The server registers again when " +
-                "it has a subscription to the node, which can take until the node wakes up. When the server " +
-                "does not subscribe to the node, it only removes the stored registration. Call get_icd_state " +
-                "afterwards to see the result.",
+                "Renew the check-in registration of one sleepy Matter node (ICD) that can use 'LIT' mode, by " +
+                "its ID from list_nodes. Use this when get_icd_state shows a 'LIT' node that no longer checks " +
+                "in. The server removes the registration it has stored and starts its subscription to the " +
+                "node again. With the subscription back, the server sends a new registration to the device, " +
+                "which can take until the node wakes up. Until then the device keeps its old registration. " +
+                "When the server does not subscribe to the node, it only removes the stored registration. " +
+                "The tool does not wait for the new registration: call get_icd_state later to see it. It " +
+                "refuses a node that cannot use 'LIT' mode.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
             annotations: REMOVES,
         },
         async ({ node_id }) =>
             await run(async () => {
-                const icd = await commands.runLocalCommand("get_icd_state", { node_id: toNodeId(node_id) });
-                if (!icd.supported) {
-                    throw new Error(`Node ${node_id} is not a sleepy device (ICD), so it has no check-in registration`);
+                const nodeId = toNodeId(node_id);
+                // Only such a node gets a new registration after the stored one is removed
+                if (!(await commands.runLocalCommand("get_icd_state", { node_id: nodeId })).lit_supported) {
+                    throw new Error(`Node ${nodeId} cannot use LIT mode, so it has no registration to renew`);
                 }
-                await commands.runLocalCommand("resync_icd", { node_id: toNodeId(node_id) });
-                return { resynced: true };
+                await commands.runLocalCommand("resync_icd", { node_id: nodeId });
+                return { resync_started: true };
             }),
     );
 
@@ -561,9 +579,10 @@ export function createMcpServer(
             description:
                 "Set how much the Matter server writes to its log, for the console, the log file or both. " +
                 "Use 'debug' to collect details for a problem report, and set the level back afterwards: " +
-                "'debug' writes much more. The result has the levels that are now active. 'file_level' is " +
-                "null when the server does not write a log file, and a level for the file is then ignored. " +
-                "The server does not store the levels.",
+                "'debug' writes much more. " +
+                "The result has the levels that are now active. 'file_level' is null when the server does not " +
+                "write a log file, and a level for the file is then ignored. The server does not store the " +
+                "levels.",
             inputSchema: z.object({
                 console_level: z.enum(LOG_LEVELS).optional().describe("The new level of the console log."),
                 file_level: z.enum(LOG_LEVELS).optional().describe("The new level of the log file."),
