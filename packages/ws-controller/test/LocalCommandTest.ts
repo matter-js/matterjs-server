@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, FabricId, MockStorageService, NodeId } from "@matter/main";
+import { Environment, FabricId, MockStorageService, NodeId, VendorId } from "@matter/main";
 import type { MatterController } from "../src/controller/MatterController.js";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";
 import { WebSocketControllerHandler } from "../src/server/WebSocketControllerHandler.js";
@@ -22,6 +22,16 @@ function nodeDetails(nodeId: NodeId, available: boolean): MatterNode {
         attribute_subscriptions: [],
     };
 }
+
+const ICD_STATE = {
+    supported: false,
+    lit_supported: false,
+    registered: false,
+    operating_mode: null,
+    awake: null,
+    available: null,
+    next_expected_checkin: null,
+};
 
 describe("WebSocketControllerHandler.runLocalCommand", () => {
     const populated = new Array<NodeId>();
@@ -41,6 +51,11 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
                 populated.push(nodeId);
             },
             getNodeDetails: (nodeId: NodeId) => nodeDetails(nodeId, nodes.get(nodeId) ?? false),
+            pingNode: async (nodeId: NodeId, attempts: number) => ({ [`node-${nodeId}`]: attempts === 1 }),
+            getFabrics: async () => [
+                { fabricId: FabricId(4660), vendorId: VendorId(4939), fabricIndex: 1, label: "Home" },
+            ],
+            getIcdState: (nodeId: NodeId) => ({ ...ICD_STATE, supported: nodeId === NodeId(2) }),
             bleEnabled: false,
             bleProxyEnabled: false,
             getCommissionerNodeId: () => NodeId(112233),
@@ -81,6 +96,28 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
         expect(node.node_id).to.equal(NodeId(2));
         expect(node.available).to.equal(false);
         expect(populated).to.deep.equal([NodeId(2)]);
+    });
+
+    it("answers ping_node with one attempt by default", async () => {
+        expect(await handler.runLocalCommand("ping_node", { node_id: 1 })).to.deep.equal({ "node-1": true });
+    });
+
+    it("answers get_matter_fabrics with the vendor name", async () => {
+        expect(await handler.runLocalCommand("get_matter_fabrics", { node_id: 1 })).to.deep.equal([
+            {
+                fabric_id: FabricId(4660),
+                vendor_id: 4939,
+                fabric_index: 1,
+                fabric_label: "Home",
+                vendor_name: "Open Home Foundation",
+            },
+        ]);
+    });
+
+    it("answers get_icd_state for the node that is asked for", async () => {
+        const state = await handler.runLocalCommand("get_icd_state", { node_id: 2 });
+
+        expect(state).to.deep.equal({ ...ICD_STATE, supported: true });
     });
 
     it("fails get_node for a node that does not exist", async () => {

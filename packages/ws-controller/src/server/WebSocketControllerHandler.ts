@@ -265,7 +265,13 @@ function discoveryTimeoutOf(seconds: unknown): Duration | undefined {
 }
 
 /** The commands that {@link WebSocketControllerHandler.runLocalCommand} runs. None of them needs a connection. */
-export type LocalCommand = "server_info" | "get_nodes" | "get_node";
+export type LocalCommand =
+    | "server_info"
+    | "get_nodes"
+    | "get_node"
+    | "ping_node"
+    | "get_matter_fabrics"
+    | "get_icd_state";
 
 /** WebSocket Server with the Python Matter Server compatible API, see {@link SCHEMA_VERSION}. */
 export class WebSocketControllerHandler implements WebServerHandler {
@@ -305,6 +311,9 @@ export class WebSocketControllerHandler implements WebServerHandler {
         server_info: () => this.#getServerInfo(),
         get_nodes: args => this.#handleGetNodes(args),
         get_node: args => this.#handleGetNode(args),
+        ping_node: args => this.#handlePingNode(args),
+        get_matter_fabrics: args => this.#handleGetMatterFabrics(args),
+        get_icd_state: args => this.#handleGetIcdState(args),
     };
 
     constructor(controller: MatterController, config: ConfigStorage, serverVersion: string) {

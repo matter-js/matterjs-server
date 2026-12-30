@@ -18,14 +18,17 @@ A request from a web page of another origin is refused with status 403.
 
 ## Tools
 
-All tools only read what the server already knows. They send nothing to the Matter nodes and change nothing.
+No tool changes anything. Most tools only read what the server already knows. `ping_node` and `get_node_fabrics` also send a request to the node.
 
 | Tool              | What it returns                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `get_server_info` | The server version, the node ID of the controller, the number of nodes and of unavailable nodes, and whether Bluetooth and credentials are set |
 | `list_nodes`      | Every node with its ID, availability, vendor, product, label, software version and Matter version. `unavailable_only` filters the list       |
 | `get_node`        | The data of the list for one node, plus its endpoints with their device types and clusters                                                 |
+| `ping_node`       | Whether one node answers a ping, for every IP address the server knows for it                                                               |
+| `get_node_fabrics` | The smart home systems that control one node, each with its label and vendor                                                               |
+| `get_icd_state`   | The sleep behaviour of a battery-powered node, and when it is expected to check in next                                                     |
 
 The tools leave out the fabric IDs, the Wi-Fi name and the credentials.
 
-A node ID above 2^53 does not fit a JSON number. The results write such an ID as plain digits, and `get_node` also accepts it as a string of digits.
+A node ID above 2^53 does not fit a JSON number. The results write such an ID as plain digits, and the tools also accept it as a string of digits.

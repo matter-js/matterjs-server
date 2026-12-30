@@ -36,6 +36,10 @@ const nodeIdSchema = z
     .union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)])
     .describe("The ID of a Matter node, from list_nodes. Give an ID above 2^53 as a string of digits.");
 
+function toNodeId(nodeId: number | string): number | bigint {
+    return typeof nodeId === "string" ? BigInt(nodeId) : nodeId;
+}
+
 function result(data: unknown) {
     return { content: [{ type: "text" as const, text: toBigIntAwareJson(data) }] };
 }
@@ -167,10 +171,87 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
         },
         async ({ node_id }) =>
             await run(async () => {
-                const node = await commands.runLocalCommand("get_node", {
-                    node_id: typeof node_id === "string" ? BigInt(node_id) : node_id,
-                });
+                const node = await commands.runLocalCommand("get_node", { node_id: toNodeId(node_id) });
                 return { ...nodeSummary(node), endpoints: nodeEndpoints(node) };
+            }),
+    );
+
+    server.registerTool(
+        "ping_node",
+        {
+            title: "Ping Matter node",
+            description:
+                "Ping one Matter node on every IP address the server knows for it, by its ID from list_nodes. " +
+                "Use this to tell a network problem from a Matter problem: a node that answers the ping but is " +
+                "not available has a problem in Matter, and a node that does not answer is off, out of range " +
+                "or on another network. 'reachable' is true when at least one address answered. A " +
+                "battery-powered node can sleep and miss a ping without a fault. The ping can take several " +
+                "seconds.",
+            inputSchema: z.object({ node_id: nodeIdSchema }),
+            annotations: READ_ONLY,
+        },
+        async ({ node_id }) =>
+            await run(async () => {
+                const answers = await commands.runLocalCommand("ping_node", { node_id: toNodeId(node_id) });
+                const addresses = Object.entries(answers)
+                    .map(([address, reachable]) => ({ address, reachable }))
+                    .sort((a, b) => a.address.localeCompare(b.address));
+                return { reachable: addresses.some(address => address.reachable), addresses };
+            }),
+    );
+
+    server.registerTool(
+        "get_node_fabrics",
+        {
+            title: "Get Matter node fabrics",
+            description:
+                "List the fabrics of one Matter node, by its ID from list_nodes. A fabric is one smart home " +
+                "system that controls the node, for example Home Assistant, Apple Home or Google Home. Each " +
+                "fabric has its index on the node, its label and the vendor that owns it. Use this to see " +
+                "which systems a device is shared with. The server reads the list from the node, so the node " +
+                "must be available.",
+            inputSchema: z.object({ node_id: nodeIdSchema }),
+            annotations: READ_ONLY,
+        },
+        async ({ node_id }) =>
+            await run(async () => {
+                const fabrics = await commands.runLocalCommand("get_matter_fabrics", { node_id: toNodeId(node_id) });
+                return {
+                    fabrics: fabrics.map(fabric => ({
+                        fabric_index: fabric.fabric_index ?? null,
+                        fabric_label: fabric.fabric_label ?? null,
+                        vendor_id: fabric.vendor_id ?? null,
+                        vendor_name: fabric.vendor_name ?? null,
+                    })),
+                };
+            }),
+    );
+
+    server.registerTool(
+        "get_icd_state",
+        {
+            title: "Get Matter sleepy device state",
+            description:
+                "Get what the server knows about the sleep behaviour of one Matter node, by its ID from " +
+                "list_nodes. A battery-powered node can be an Intermittently Connected Device (ICD) that " +
+                "sleeps most of the time. 'supported' is false for a node that is not an ICD. 'operating_mode' " +
+                "is 'SIT' for a node that wakes up often, and 'LIT' for a node that sleeps long and checks " +
+                "in with the server. 'registered' says whether the server is registered for those check-ins, " +
+                "and 'next_expected_checkin' is the time of the next one in UTC, or null. A sleeping node " +
+                "that is not available can be working as designed.",
+            inputSchema: z.object({ node_id: nodeIdSchema }),
+            annotations: READ_ONLY,
+        },
+        async ({ node_id }) =>
+            await run(async () => {
+                const state = await commands.runLocalCommand("get_icd_state", { node_id: toNodeId(node_id) });
+                return {
+                    ...state,
+                    next_expected_checkin:
+                        state.next_expected_checkin === null
+                            ? null
+                            : new Date(state.next_expected_checkin).toISOString(),
+                };
             }),
     );
 

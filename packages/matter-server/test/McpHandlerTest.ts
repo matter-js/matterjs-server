@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { ArgsOf, LocalCommand, MatterNode, ResponseOf } from "@matter-server/ws-controller";
+import type { ArgsOf, IcdStateData, LocalCommand, MatterNode, ResponseOf } from "@matter-server/ws-controller";
 import { McpHandler, MCP_PATH } from "../src/mcp/McpHandler.js";
 import type { McpCommandRunner } from "../src/mcp/tools.js";
 import { WebServer } from "../src/server/WebServer.js";
@@ -45,6 +45,15 @@ const SENSOR = node({ node_id: LARGE_NODE_ID, available: false });
 class FakeCommands implements McpCommandRunner {
     readonly calls = new Array<{ command: LocalCommand; args: unknown }>();
     nodes = [SENSOR, PLUG];
+    icdState: IcdStateData = {
+        supported: true,
+        lit_supported: true,
+        registered: true,
+        operating_mode: "LIT",
+        awake: false,
+        available: true,
+        next_expected_checkin: Date.UTC(2026, 11, 30, 12, 0, 0),
+    };
 
     async runLocalCommand<C extends LocalCommand>(command: C, args: ArgsOf<C>): Promise<ResponseOf<C>> {
         this.calls.push({ command, args });
@@ -71,6 +80,18 @@ class FakeCommands implements McpCommandRunner {
                 }
                 return found;
             },
+            ping_node: () => ({ "fe80::2": false, "192.168.1.20": true }),
+            get_matter_fabrics: () => [
+                {
+                    fabric_id: 4660n,
+                    vendor_id: 4939,
+                    fabric_index: 1,
+                    fabric_label: "Home",
+                    vendor_name: "Open Home Foundation",
+                },
+                { fabric_id: 22136n, vendor_id: 4937, fabric_index: 2 },
+            ],
+            get_icd_state: () => this.icdState,
         };
         return results[command]();
     }
@@ -131,6 +152,9 @@ describe("McpHandler", () => {
             "get_server_info",
             "list_nodes",
             "get_node",
+            "ping_node",
+            "get_node_fabrics",
+            "get_icd_state",
         ]);
         for (const tool of tools) {
             expect(tool.annotations.readOnlyHint, tool.name).to.equal(true);
@@ -206,6 +230,52 @@ describe("McpHandler", () => {
 
         expect(isError).to.equal(true);
         expect(text).to.equal("Node 99 does not exist");
+    });
+
+    it("pings a node and reports every address", async () => {
+        const { text } = await callTool("ping_node", { node_id: 5 });
+
+        expect(JSON.parse(text)).to.deep.equal({
+            reachable: true,
+            addresses: [
+                { address: "192.168.1.20", reachable: true },
+                { address: "fe80::2", reachable: false },
+            ],
+        });
+        expect(commands.calls.at(-1)).to.deep.equal({ command: "ping_node", args: { node_id: 5 } });
+    });
+
+    it("lists the fabrics of a node without the fabric IDs", async () => {
+        const { text } = await callTool("get_node_fabrics", { node_id: 5 });
+
+        expect(JSON.parse(text)).to.deep.equal({
+            fabrics: [
+                { fabric_index: 1, fabric_label: "Home", vendor_id: 4939, vendor_name: "Open Home Foundation" },
+                { fabric_index: 2, fabric_label: null, vendor_id: 4937, vendor_name: null },
+            ],
+        });
+    });
+
+    it("returns the sleep state of a node with the next check-in as a time", async () => {
+        const { text } = await callTool("get_icd_state", { node_id: 5 });
+
+        expect(JSON.parse(text)).to.deep.equal({
+            supported: true,
+            lit_supported: true,
+            registered: true,
+            operating_mode: "LIT",
+            awake: false,
+            available: true,
+            next_expected_checkin: "2026-12-30T12:00:00.000Z",
+        });
+    });
+
+    it("returns no check-in time when none is known", async () => {
+        commands.icdState = { ...commands.icdState, next_expected_checkin: null };
+
+        const { text } = await callTool("get_icd_state", { node_id: 5 });
+
+        expect(JSON.parse(text).next_expected_checkin).to.equal(null);
     });
 
     it("refuses a request from another origin", async () => {
