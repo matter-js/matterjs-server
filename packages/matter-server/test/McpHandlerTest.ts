@@ -9,6 +9,7 @@ import type {
     IcdStateData,
     LocalCommand,
     MatterNode,
+    NodePingResult,
     ResponseOf,
     WebSocketControllerHandler,
 } from "@matter-server/ws-controller";
@@ -53,6 +54,7 @@ const SENSOR = node({ node_id: LARGE_NODE_ID, available: false });
 class FakeCommands implements McpCommandRunner {
     readonly calls = new Array<{ command: LocalCommand; args: unknown }>();
     nodes = [SENSOR, PLUG];
+    pingResult: NodePingResult = { "fe80::2": false, "192.168.1.20": true };
     icdState: IcdStateData = {
         supported: true,
         lit_supported: true,
@@ -88,7 +90,7 @@ class FakeCommands implements McpCommandRunner {
                 }
                 return found;
             },
-            ping_node: () => ({ "fe80::2": false, "192.168.1.20": true }),
+            ping_node: () => this.pingResult,
             get_matter_fabrics: () => [
                 {
                     fabric_id: 4660n,
@@ -266,6 +268,25 @@ describe("McpHandler", () => {
             ],
         });
         expect(commands.calls.at(-1)).to.deep.equal({ command: "ping_node", args: { node_id: 5 } });
+    });
+
+    it("reports a node as not reachable when no address answers", async () => {
+        commands.pingResult = { "192.168.1.20": false };
+
+        const { text } = await callTool("ping_node", { node_id: 5 });
+
+        expect(JSON.parse(text)).to.deep.equal({
+            reachable: false,
+            addresses: [{ address: "192.168.1.20", reachable: false }],
+        });
+    });
+
+    it("reports a node without a known address as not reachable", async () => {
+        commands.pingResult = {};
+
+        const { text } = await callTool("ping_node", { node_id: 5 });
+
+        expect(JSON.parse(text)).to.deep.equal({ reachable: false, addresses: [] });
     });
 
     it("lists the fabrics of a node without the fabric IDs", async () => {
