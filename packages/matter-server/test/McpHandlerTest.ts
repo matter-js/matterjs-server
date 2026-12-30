@@ -4,9 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { ArgsOf, LocalCommand, MatterNode, ResponseOf } from "@matter-server/ws-controller";
+import type {
+    ArgsOf,
+    LocalCommand,
+    MatterNode,
+    ResponseOf,
+    WebSocketControllerHandler,
+} from "@matter-server/ws-controller";
 import { McpHandler, MCP_PATH } from "../src/mcp/McpHandler.js";
 import type { McpCommandRunner } from "../src/mcp/tools.js";
+import { HealthHandler } from "../src/server/HealthHandler.js";
 import { WebServer } from "../src/server/WebServer.js";
 
 // Above 2^53, so it only survives as a bigint
@@ -83,7 +90,12 @@ describe("McpHandler", () => {
 
     beforeEach(async () => {
         commands = new FakeCommands();
-        server = new WebServer({ listenAddresses: ["127.0.0.1"], port: 0 }, [new McpHandler(commands, "1.2.3")]);
+        // The health handler listens to the same requests, as every handler of the server does
+        const health = { health: () => ({ version: "1.2.3", node_count: 2 }) } as unknown as WebSocketControllerHandler;
+        server = new WebServer({ listenAddresses: ["127.0.0.1"], port: 0 }, [
+            new HealthHandler(health),
+            new McpHandler(commands, "1.2.3"),
+        ]);
         await server.start();
     });
 
@@ -91,6 +103,7 @@ describe("McpHandler", () => {
         await server.stop();
     });
 
+    /** Posts a body as it is: a string is sent without another JSON encoding. */
     function post(body: unknown, headers: Record<string, string> = {}) {
         return fetch(`http://127.0.0.1:${server.port}${MCP_PATH}`, {
             method: "POST",
@@ -99,7 +112,7 @@ describe("McpHandler", () => {
                 Accept: "application/json, text/event-stream",
                 ...headers,
             },
-            body: JSON.stringify(body),
+            body: typeof body === "string" ? body : JSON.stringify(body),
         });
     }
 
@@ -201,6 +214,15 @@ describe("McpHandler", () => {
         expect(commands.calls.at(-1)).to.deep.equal({ command: "get_node", args: { node_id: LARGE_NODE_ID } });
     });
 
+    it("refuses a node ID that a JSON number cannot hold", async () => {
+        const response = await post(
+            `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_node","arguments":{"node_id":${LARGE_NODE_ID}}}}`,
+        );
+
+        expect(await response.text()).to.contain("isError");
+        expect(commands.calls).to.deep.equal([]);
+    });
+
     it("reports a failed command as a tool error", async () => {
         const { text, isError } = await callTool("get_node", { node_id: 99 });
 
@@ -225,6 +247,21 @@ describe("McpHandler", () => {
         );
 
         expect(response.status).to.equal(200);
+    });
+
+    it("leaves the paths of the other handlers alone", async () => {
+        const response = await fetch(`http://127.0.0.1:${server.port}/health`);
+
+        expect(response.status).to.equal(200);
+        expect(await response.json()).to.deep.equal({ version: "1.2.3", node_count: 2 });
+    });
+
+    it("answers 503 while the server shuts down", async () => {
+        server.initiateShutdown();
+
+        const response = await post({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} });
+
+        expect(response.status).to.equal(503);
     });
 
     it("answers a path below the endpoint with 404", async () => {
