@@ -405,13 +405,16 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
         {
             title: "Check Matter node software update",
             description:
-                "Check whether the server knows a software update for one Matter node, by its ID from " +
-                "list_nodes. 'update' is null when the server found no update, which includes a check that " +
-                "failed. Otherwise it has the new version, the link to the release notes when there is one, " +
-                "and 'update_source', which says where the update comes from. This tool does not install " +
-                "the update. It fails when software updates are turned off on the server.",
+                "Check whether there is a software update for one Matter node, by its ID from list_nodes. " +
+                "When the server does not know an update yet, it asks the update source, which can be the " +
+                "Distributed Compliance Ledger on the internet, and downloads the update file to the server. " +
+                "An update that was already approved for the node can then continue. This tool does not " +
+                "approve or start an update itself. 'update' is null when the server found no update, which " +
+                "includes a check that failed. Otherwise it has the new version, the link to the release " +
+                "notes when there is one, and 'update_source', which says where the update comes from. The " +
+                "tool fails when software updates are turned off on the server.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
-            annotations: READ_ONLY,
+            annotations: { ...CHANGES, openWorldHint: true },
         },
         async ({ node_id }) =>
             await run(async () => {
@@ -437,9 +440,9 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
             description:
                 "Make the server read all data of one Matter node again, by its ID from list_nodes. Use this " +
                 "when the stored data of a node looks old or incomplete, for example after a software update " +
-                "of the device. The node must be available. This updates the data that the server has " +
-                "stored for the node and tells the connected clients that the node changed. It changes " +
-                "nothing on the device.",
+                "of the device. Use it only for a node that is available: the call waits for the node. This " +
+                "updates the data that the server has stored for the node and tells the connected clients " +
+                "that the node changed. It changes nothing on the device.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
             annotations: CHANGES,
         },
@@ -455,19 +458,26 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
         {
             title: "Resync Matter sleepy device registration",
             description:
-                "Remove the check-in registration that the server has stored for one sleepy Matter node " +
-                "(ICD), by its ID from list_nodes, and connect to the node again. Use this when " +
-                "get_icd_state shows a 'LIT' node that no longer checks in. The server registers again when " +
-                "it has a subscription to the node, which can take until the node wakes up. When the server " +
-                "does not subscribe to the node, it only removes the stored registration. Call get_icd_state " +
-                "afterwards to see the result.",
+                "Renew the check-in registration of one sleepy Matter node (ICD) that can use 'LIT' mode, by " +
+                "its ID from list_nodes. Use this when get_icd_state shows a 'LIT' node that no longer checks " +
+                "in. The server removes the registration it has stored and starts its subscription to the " +
+                "node again. With the subscription back, the server sends a new registration to the device, " +
+                "which can take until the node wakes up. Until then the device keeps its old registration. " +
+                "When the server does not subscribe to the node, it only removes the stored registration. " +
+                "The tool does not wait for the new registration: call get_icd_state later to see it. It " +
+                "refuses a node that cannot use 'LIT' mode.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
             annotations: CHANGES,
         },
         async ({ node_id }) =>
             await run(async () => {
-                await commands.runLocalCommand("resync_icd", { node_id: toNodeId(node_id) });
-                return { resynced: true };
+                const nodeId = toNodeId(node_id);
+                // Only such a node gets a new registration after the stored one is removed
+                if (!(await commands.runLocalCommand("get_icd_state", { node_id: nodeId })).lit_supported) {
+                    throw new Error(`Node ${nodeId} cannot use LIT mode, so it has no registration to renew`);
+                }
+                await commands.runLocalCommand("resync_icd", { node_id: nodeId });
+                return { resync_started: true };
             }),
     );
 
@@ -476,13 +486,15 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
         {
             title: "Set Matter server log level",
             description:
-                "Set how much the Matter server writes to its log, for the console, the log file or both. " +
-                "Use 'debug' to collect details for a problem report, and set the level back afterwards: " +
-                "'debug' writes much more. The result has the levels that are now active. 'file_level' is " +
-                "null when the server does not write a log file, and a level for the file is then ignored. " +
-                "The server does not store the levels.",
+                "Set how much the Matter server writes to its log. 'console_level' sets the level of every " +
+                "log output, the log file included. Give 'file_level' as well to set another level for the " +
+                "log file, or give only 'file_level' to change the log file alone. Use 'debug' to collect " +
+                "details for a problem report, and set the level back afterwards: 'debug' writes much more. " +
+                "The result has the levels that are now active. 'file_level' is null when the server does not " +
+                "write a log file, and a level for the file is then ignored. The server does not store the " +
+                "levels.",
             inputSchema: z.object({
-                console_level: z.enum(LOG_LEVELS).optional().describe("The new level of the console log."),
+                console_level: z.enum(LOG_LEVELS).optional().describe("The new level of every log output."),
                 file_level: z.enum(LOG_LEVELS).optional().describe("The new level of the log file."),
             }),
             annotations: CHANGES,

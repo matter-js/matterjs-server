@@ -493,30 +493,49 @@ describe("McpHandler", () => {
             tools: Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }>;
         };
 
+        const changes = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
         const changing = tools.filter(tool => !tool.annotations.readOnlyHint || tool.annotations.destructiveHint);
-        expect(changing.map(tool => tool.name)).to.deep.equal(["interview_node", "resync_icd", "set_log_level"]);
-        expect(changing.map(tool => tool.annotations)).to.deep.equal(
-            changing.map(() => ({
-                readOnlyHint: false,
-                destructiveHint: true,
-                idempotentHint: true,
-                openWorldHint: false,
-            })),
-        );
+        expect(Object.fromEntries(changing.map(tool => [tool.name, tool.annotations]))).to.deep.equal({
+            // The update check can ask the Distributed Compliance Ledger
+            check_node_update: { ...changes, openWorldHint: true },
+            interview_node: changes,
+            resync_icd: changes,
+            set_log_level: changes,
+        });
     });
 
-    for (const [tool, command, result] of [
-        ["interview_node", "interview_node", { interviewed: true }],
-        ["resync_icd", "resync_icd", { resynced: true }],
-    ] as const) {
-        it(`runs ${tool} for a node with a large ID`, async () => {
-            const { text, isError } = await callTool(tool, { node_id: String(LARGE_NODE_ID) });
+    it("runs interview_node for a node with a large ID", async () => {
+        const { text, isError } = await callTool("interview_node", { node_id: String(LARGE_NODE_ID) });
 
-            expect(isError).to.equal(false);
-            expect(JSON.parse(text)).to.deep.equal(result);
-            expect(commands.calls).to.deep.equal([{ command, args: { node_id: LARGE_NODE_ID } }]);
-        });
-    }
+        expect(isError).to.equal(false);
+        expect(JSON.parse(text)).to.deep.equal({ interviewed: true });
+        expect(commands.calls).to.deep.equal([{ command: "interview_node", args: { node_id: LARGE_NODE_ID } }]);
+    });
+
+    it("starts the resync of a node that can use LIT mode", async () => {
+        const { text, isError } = await callTool("resync_icd", { node_id: 5 });
+
+        expect(isError).to.equal(false);
+        expect(JSON.parse(text)).to.deep.equal({ resync_started: true });
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_icd_state", "resync_icd"]);
+        expect(commands.calls.at(-1)?.args).to.deep.equal({ node_id: 5 });
+    });
+
+    it("refuses the resync of a node that cannot use LIT mode", async () => {
+        commands.icdState = { ...commands.icdState, lit_supported: false };
+
+        const { text, isError } = await callTool("resync_icd", { node_id: 5 });
+
+        expect(isError).to.equal(true);
+        expect(text).to.equal("Node 5 cannot use LIT mode, so it has no registration to renew");
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_icd_state"]);
+    });
+
+    it("sets only the level of the log file", async () => {
+        await callTool("set_log_level", { file_level: "debug" });
+
+        expect(commands.calls.at(-1)?.args).to.deep.equal({ console_loglevel: undefined, file_loglevel: "debug" });
+    });
 
     it("sets the log levels and returns the active ones", async () => {
         const { text } = await callTool("set_log_level", { console_level: "debug", file_level: "info" });
