@@ -18,7 +18,7 @@ A request from a web page of another origin is refused with status 403. This doe
 
 ## Tools
 
-No tool changes anything. Most tools only read what the server already knows. `ping_node` and `get_node_fabrics` also send a request to the node, and so does `get_network_topology` with `refresh`. `get_node_fabrics` fails at once for a node that is not available or that sleeps now, so that the client does not wait until the node answers.
+No tool changes anything. Most tools only read what the server already knows. `ping_node` and `get_node_fabrics` also send a request to the node, and so does `get_network_topology` with `refresh`. `get_node_fabrics` fails at once for a node that is not available or that sleeps now, so that the client does not wait until the node answers. `get_network_topology` with `refresh` waits at most 20 seconds for the nodes and then returns the stored topology.
 
 | Tool              | What it returns                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |

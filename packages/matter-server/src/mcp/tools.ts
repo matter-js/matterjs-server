@@ -78,6 +78,17 @@ async function requireReachable(commands: McpCommandRunner, nodeId: number | big
     }
 }
 
+/** Waits at most `waitMs` for a refresh of the topology and returns the stored topology after that. */
+async function refreshedTopology(commands: McpCommandRunner, waitMs: number) {
+    let timer: Parameters<typeof clearTimeout>[0];
+    const waited = new Promise<undefined>(resolve => {
+        timer = setTimeout(resolve, waitMs);
+    });
+    const topology = await Promise.race([commands.runLocalCommand("get_network_topology", { refresh: true }), waited]);
+    clearTimeout(timer);
+    return topology ?? (await commands.runLocalCommand("get_network_topology", {}));
+}
+
 function result(data: unknown) {
     return { content: [{ type: "text" as const, text: toBigIntAwareJson(data) }] };
 }
@@ -134,8 +145,22 @@ function nodeEndpoints(node: MatterNode) {
     return [...endpoints.entries()].sort(([a], [b]) => a - b).map(([endpoint, details]) => ({ endpoint, ...details }));
 }
 
+export interface McpServerOptions {
+    /**
+     * How long get_network_topology waits for a refresh before it answers with the stored topology.
+     * The server waits up to 30 seconds for the nodes, as long as some MCP clients wait for an answer.
+     */
+    topologyRefreshWaitMs?: number;
+}
+
+const DEFAULT_TOPOLOGY_REFRESH_WAIT_MS = 20_000;
+
 /** Creates an MCP server with the tools of the Matter server. */
-export function createMcpServer(commands: McpCommandRunner, serverVersion: string): McpServer {
+export function createMcpServer(
+    commands: McpCommandRunner,
+    serverVersion: string,
+    { topologyRefreshWaitMs = DEFAULT_TOPOLOGY_REFRESH_WAIT_MS }: McpServerOptions = {},
+): McpServer {
     // A stateless server cannot notify a client, so it does not offer list change notifications
     const server = new McpServer(
         { name: "matter-server", version: serverVersion },
@@ -327,7 +352,9 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 "that was observed. Only Thread and Wi-Fi nodes get connections. One of them that is missing " +
                 "from 'connections' has no known link. The result comes from what the server has stored, so " +
                 "the links of an unavailable node are the last known ones. Set 'refresh' to read the tables " +
-                "from the available nodes first, which takes longer.",
+                "from the available nodes first, which takes up to about 20 seconds. When the refresh takes " +
+                "longer, for example because a sleepy node does not answer, the result is the stored " +
+                "topology and 'collected_at' is older. The refresh goes on, and a later call returns it.",
             inputSchema: z.object({
                 refresh: z.boolean().optional().describe("Read the network tables from the nodes before answering."),
             }),
@@ -335,7 +362,10 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
         },
         async ({ refresh }) =>
             await run(async () => {
-                const topology = await commands.runLocalCommand("get_network_topology", { refresh });
+                const topology =
+                    refresh === true
+                        ? await refreshedTopology(commands, topologyRefreshWaitMs)
+                        : await commands.runLocalCommand("get_network_topology", { refresh });
                 return {
                     collected_at: new Date(topology.collected_at).toISOString(),
                     // The Wi-Fi name is left out

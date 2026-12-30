@@ -109,12 +109,17 @@ class FakeCommands implements McpCommandRunner {
 
     /** get_icd_state fails with this message when it is set. */
     icdError?: string;
+    /** A refresh of the topology does not answer, as when a sleepy node does not. */
+    refreshNeverAnswers = false;
     /** A command waits for this before it answers. */
     gate?: Promise<void>;
 
     async runLocalCommand<C extends LocalCommand>(command: C, args: ArgsOf<C>): Promise<ResponseOf<C>> {
         this.calls.push({ command, args });
         await this.gate;
+        if (this.refreshNeverAnswers && command === "get_network_topology" && (args as { refresh?: boolean }).refresh) {
+            await new Promise(() => {});
+        }
         const results: { [K in LocalCommand]: () => ResponseOf<K> } = {
             server_info: () => ({
                 fabric_id: 1n,
@@ -172,7 +177,7 @@ describe("McpHandler", () => {
         const health = { health: () => ({ version: "1.2.3", node_count: 2 }) } as unknown as WebSocketControllerHandler;
         server = new WebServer({ listenAddresses: ["127.0.0.1"], port: 0 }, [
             new HealthHandler(health),
-            new McpHandler(commands, "1.2.3"),
+            new McpHandler(commands, "1.2.3", { topologyRefreshWaitMs: 50 }),
         ]);
         await server.start();
     });
@@ -459,6 +464,19 @@ describe("McpHandler", () => {
         await callTool("get_network_topology", { refresh: true });
 
         expect(commands.calls.at(-1)).to.deep.equal({ command: "get_network_topology", args: { refresh: true } });
+    });
+
+    it("answers with the stored topology when the refresh takes too long", async () => {
+        commands.refreshNeverAnswers = true;
+
+        const { text, isError } = await callTool("get_network_topology", { refresh: true });
+
+        expect(isError).to.equal(false);
+        expect(JSON.parse(text).collected_at).to.equal("2026-12-30T12:00:00.000Z");
+        expect(commands.calls).to.deep.equal([
+            { command: "get_network_topology", args: { refresh: true } },
+            { command: "get_network_topology", args: {} },
+        ]);
     });
 
     it("refuses a request from another origin", async () => {
