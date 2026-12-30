@@ -33,6 +33,8 @@ const ICD_STATE = {
     next_expected_checkin: null,
 };
 
+const TOPOLOGY = { nodes: [], connections: [] };
+
 describe("WebSocketControllerHandler.runLocalCommand", () => {
     const populated = new Array<NodeId>();
     let handler: WebSocketControllerHandler;
@@ -67,8 +69,13 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
             }),
         };
         populated.length = 0;
+        const networkTopology = {
+            addNodeSource: () => {},
+            getTopology: async () => ({ ...TOPOLOGY, collected_at: 1 }),
+            refresh: async () => ({ ...TOPOLOGY, collected_at: 2 }),
+        };
         handler = new WebSocketControllerHandler(
-            { commandHandler } as unknown as MatterController,
+            { commandHandler, networkTopology, startBorderRouterDiscovery: () => false } as unknown as MatterController,
             await ConfigStorage.create(env),
             "local-command-test",
         );
@@ -118,6 +125,14 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
         const state = await handler.runLocalCommand("get_icd_state", { node_id: 2 });
 
         expect(state).to.deep.equal({ ...ICD_STATE, supported: true });
+    });
+
+    it("answers get_network_topology from the stored data, or reads it again on request", async () => {
+        const stored = await handler.runLocalCommand("get_network_topology", {});
+        const refreshed = await handler.runLocalCommand("get_network_topology", { refresh: true });
+
+        expect(stored.collected_at).to.equal(1);
+        expect(refreshed.collected_at).to.equal(2);
     });
 
     it("fails get_node for a node that does not exist", async () => {

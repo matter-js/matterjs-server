@@ -271,7 +271,8 @@ export type LocalCommand =
     | "get_node"
     | "ping_node"
     | "get_matter_fabrics"
-    | "get_icd_state";
+    | "get_icd_state"
+    | "get_network_topology";
 
 /** WebSocket Server with the Python Matter Server compatible API, see {@link SCHEMA_VERSION}. */
 export class WebSocketControllerHandler implements WebServerHandler {
@@ -314,6 +315,7 @@ export class WebSocketControllerHandler implements WebServerHandler {
         ping_node: args => this.#handlePingNode(args),
         get_matter_fabrics: args => this.#handleGetMatterFabrics(args),
         get_icd_state: args => this.#handleGetIcdState(args),
+        get_network_topology: args => this.#handleGetNetworkTopology(args),
     };
 
     constructor(controller: MatterController, config: ConfigStorage, serverVersion: string) {

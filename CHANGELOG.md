@@ -8,7 +8,7 @@ This page shows a detailed overview of the changes between versions without the 
 -->
 ## **WORK IN PROGRESS**
 
-- Feature: MCP endpoint: with `--enable-mcp` the server serves read-only tools for AI assistants on the `/mcp` path, to read the server state, list the nodes, read the endpoints, fabrics and sleep state of one node, and ping it. See [docs/mcp.md](docs/mcp.md)
+- Feature: MCP endpoint: with `--enable-mcp` the server serves read-only tools for AI assistants on the `/mcp` path, to read the server state, list the nodes, read the endpoints, fabrics and sleep state of one node, ping it, and read the network topology. See [docs/mcp.md](docs/mcp.md)
 - Enhancement: (@lboue) Dashboard: The endpoint and cluster views show the vendor name, vendor id and cluster part of a manufacturer-specific cluster id, e.g. `IKEA of Sweden (0x117C) · Cluster 0xFC01`
 
 ## 1.6.2 (2026-12-17)

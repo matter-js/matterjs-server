@@ -255,5 +255,42 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
             }),
     );
 
+    server.registerTool(
+        "get_network_topology",
+        {
+            title: "Get Matter network topology",
+            description:
+                "Get how the Matter nodes are connected: the Thread mesh and the Wi-Fi access points. Use " +
+                "this when nodes are slow or unavailable, to find a weak link, a node with one weak route, or " +
+                "nodes on another Thread network. 'nodes' has the Matter nodes ('kind' is 'matter', with " +
+                "'node_id' from list_nodes), the Thread border routers, Thread devices that are not Matter " +
+                "nodes of this server, and Wi-Fi access points. A Thread node has its 'role' in the mesh and " +
+                "the 'ext_pan_id' of its network: nodes with different values are on different Thread " +
+                "networks. 'connections' are the links between two nodes by their 'id', each with a " +
+                "'strength' of 'strong', 'medium', 'weak', 'none' or 'unknown', and for Thread the link " +
+                "quality 'lqi' and signal 'rssi' in dBm in each direction that was observed. A node of the " +
+                "server that is missing from 'connections' reported no link. The result comes from what the " +
+                "server has stored. Set 'refresh' to read the tables from the available nodes first, which " +
+                "takes longer.",
+            inputSchema: z.object({
+                refresh: z.boolean().optional().describe("Read the network tables from the nodes before answering."),
+            }),
+            annotations: READ_ONLY,
+        },
+        async ({ refresh }) =>
+            await run(async () => {
+                const topology = await commands.runLocalCommand("get_network_topology", { refresh });
+                return {
+                    collected_at: new Date(topology.collected_at).toISOString(),
+                    // The Wi-Fi name is left out
+                    nodes: topology.nodes.map(({ ssid: _ssid, last_seen, ...node }) => ({
+                        ...node,
+                        ...(last_seen !== undefined && { last_seen: new Date(last_seen).toISOString() }),
+                    })),
+                    connections: topology.connections,
+                };
+            }),
+    );
+
     return server;
 }

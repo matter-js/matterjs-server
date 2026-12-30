@@ -42,6 +42,46 @@ const PLUG = node({
 });
 const SENSOR = node({ node_id: LARGE_NODE_ID, available: false });
 
+const TOPOLOGY: ResponseOf<"get_network_topology"> = {
+    collected_at: Date.UTC(2026, 11, 30, 12, 0, 0),
+    nodes: [
+        {
+            id: "5",
+            kind: "matter",
+            network_type: "thread",
+            node_id: 5,
+            role: "router",
+            available: true,
+            ext_pan_id: "DEADBEEFCAFE1122",
+            network_name: "OpenThread",
+        },
+        {
+            id: "br_0011223344556677",
+            kind: "border_router",
+            network_type: "thread",
+            role: "leader",
+            host_name: "Kitchen",
+            last_seen: Date.UTC(2026, 11, 30, 11, 59, 0),
+        },
+        {
+            id: "ap_112233445566",
+            kind: "wifi_ap",
+            network_type: "wifi",
+            ssid: "Home network",
+            bssid: "11:22:33:44:55:66",
+        },
+    ],
+    connections: [
+        {
+            source: "5",
+            target: "br_0011223344556677",
+            network: "thread",
+            strength: "weak",
+            source_to_target: { strength: "weak", lqi: 1, rssi: -92 },
+        },
+    ],
+};
+
 class FakeCommands implements McpCommandRunner {
     readonly calls = new Array<{ command: LocalCommand; args: unknown }>();
     nodes = [SENSOR, PLUG];
@@ -92,6 +132,7 @@ class FakeCommands implements McpCommandRunner {
                 { fabric_id: 22136n, vendor_id: 4937, fabric_index: 2 },
             ],
             get_icd_state: () => this.icdState,
+            get_network_topology: () => TOPOLOGY,
         };
         return results[command]();
     }
@@ -155,6 +196,7 @@ describe("McpHandler", () => {
             "ping_node",
             "get_node_fabrics",
             "get_icd_state",
+            "get_network_topology",
         ]);
         for (const tool of tools) {
             expect(tool.annotations.readOnlyHint, tool.name).to.equal(true);
@@ -276,6 +318,28 @@ describe("McpHandler", () => {
         const { text } = await callTool("get_icd_state", { node_id: 5 });
 
         expect(JSON.parse(text).next_expected_checkin).to.equal(null);
+    });
+
+    it("returns the network topology with times and without the Wi-Fi name", async () => {
+        const { text } = await callTool("get_network_topology");
+
+        expect(text).to.not.contain("Home network");
+        expect(JSON.parse(text)).to.deep.equal({
+            collected_at: "2026-12-30T12:00:00.000Z",
+            nodes: [
+                TOPOLOGY.nodes[0],
+                { ...TOPOLOGY.nodes[1], last_seen: "2026-12-30T11:59:00.000Z" },
+                { id: "ap_112233445566", kind: "wifi_ap", network_type: "wifi", bssid: "11:22:33:44:55:66" },
+            ],
+            connections: TOPOLOGY.connections,
+        });
+        expect(commands.calls.at(-1)).to.deep.equal({ command: "get_network_topology", args: { refresh: undefined } });
+    });
+
+    it("reads the tables from the nodes on request", async () => {
+        await callTool("get_network_topology", { refresh: true });
+
+        expect(commands.calls.at(-1)).to.deep.equal({ command: "get_network_topology", args: { refresh: true } });
     });
 
     it("refuses a request from another origin", async () => {
