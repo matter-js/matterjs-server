@@ -59,7 +59,8 @@ const nodeIdSchema = z
         z
             .string()
             .regex(/^\d+$/)
-            .refine(value => BigInt(value) < 2n ** 64n, "A Matter node ID is below 2^64"),
+            // The refine also runs when the regex fails, and BigInt() throws for a value that is not digits
+            .refine(value => !/^\d+$/.test(value) || BigInt(value) < 2n ** 64n, "A Matter node ID is below 2^64"),
     ])
     .describe("The ID of a Matter node, from list_nodes. Give an ID above 2^53 as a string of digits.");
 

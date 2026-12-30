@@ -338,6 +338,14 @@ describe("McpHandler", () => {
         expect(commands.calls).to.deep.equal([]);
     });
 
+    it("refuses a node ID string that is not digits", async () => {
+        const { text, isError } = await callTool("get_node", { node_id: "abc" });
+
+        expect(isError).to.equal(true);
+        expect(text).to.contain("must match pattern");
+        expect(commands.calls).to.deep.equal([]);
+    });
+
     it("offers no list change notifications", async () => {
         const { capabilities } = await request("initialize", {
             protocolVersion: "2025-06-18",
