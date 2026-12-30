@@ -580,27 +580,66 @@ describe("McpHandler", () => {
         const changing = tools.filter(tool => !tool.annotations.readOnlyHint || tool.annotations.destructiveHint);
         expect(changing.map(tool => tool.name)).to.deep.equal(["interview_node", "resync_icd", "set_log_level"]);
         expect(changing.map(tool => tool.annotations)).to.deep.equal(
-            changing.map(() => ({
+            [false, true, false].map(destructiveHint => ({
                 readOnlyHint: false,
-                destructiveHint: true,
+                destructiveHint,
                 idempotentHint: true,
                 openWorldHint: false,
             })),
         );
     });
 
-    for (const [tool, command, result] of [
-        ["interview_node", "interview_node", { interviewed: true }],
-        ["resync_icd", "resync_icd", { resynced: true }],
-    ] as const) {
-        it(`runs ${tool} for a node with a large ID`, async () => {
-            const { text, isError } = await callTool(tool, { node_id: String(LARGE_NODE_ID) });
+    it("interviews a node with a large ID", async () => {
+        commands.nodes = [{ ...SENSOR, available: true }, PLUG];
 
-            expect(isError).to.equal(false);
-            expect(JSON.parse(text)).to.deep.equal(result);
-            expect(commands.calls).to.deep.equal([{ command, args: { node_id: LARGE_NODE_ID } }]);
-        });
-    }
+        const { text, isError } = await callTool("interview_node", { node_id: String(LARGE_NODE_ID) });
+
+        expect(isError).to.equal(false);
+        expect(JSON.parse(text)).to.deep.equal({ interviewed: true });
+        expect(commands.calls).to.deep.equal([
+            { command: "get_node", args: { node_id: LARGE_NODE_ID } },
+            { command: "interview_node", args: { node_id: LARGE_NODE_ID } },
+        ]);
+    });
+
+    it("refuses to interview a node that is not available", async () => {
+        const { text, isError } = await callTool("interview_node", { node_id: String(LARGE_NODE_ID) });
+
+        expect(isError).to.equal(true);
+        expect(text).to.contain(`Node ${LARGE_NODE_ID} is not available`);
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_node"]);
+    });
+
+    it("refuses to interview a sleepy node that sleeps now", async () => {
+        commands.nodes = [...commands.nodes, DOOR];
+
+        const { text, isError } = await callTool("interview_node", { node_id: 7 });
+
+        expect(isError).to.equal(true);
+        expect(text).to.contain("Node 7 is a sleepy device that sleeps now");
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_node", "get_icd_state"]);
+    });
+
+    it("resyncs the check-in registration of a node with a large ID", async () => {
+        const { text, isError } = await callTool("resync_icd", { node_id: String(LARGE_NODE_ID) });
+
+        expect(isError).to.equal(false);
+        expect(JSON.parse(text)).to.deep.equal({ resynced: true });
+        expect(commands.calls).to.deep.equal([
+            { command: "get_icd_state", args: { node_id: LARGE_NODE_ID } },
+            { command: "resync_icd", args: { node_id: LARGE_NODE_ID } },
+        ]);
+    });
+
+    it("refuses to resync a node that is not a sleepy device", async () => {
+        commands.icdState = { ...commands.icdState, supported: false };
+
+        const { text, isError } = await callTool("resync_icd", { node_id: 5 });
+
+        expect(isError).to.equal(true);
+        expect(text).to.equal("Node 5 is not a sleepy device (ICD), so it has no check-in registration");
+        expect(commands.calls.map(call => call.command)).to.deep.equal(["get_icd_state"]);
+    });
 
     it("sets the log levels and returns the active ones", async () => {
         const { text } = await callTool("set_log_level", { console_level: "debug", file_level: "info" });

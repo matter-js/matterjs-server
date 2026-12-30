@@ -4,7 +4,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Environment, FabricId, Logger, MockStorageService, NodeId, VendorId } from "@matter/main";
+import {
+    Environment,
+    FabricId,
+    LogDestination,
+    Logger,
+    LogLevel,
+    MockStorageService,
+    NodeId,
+    VendorId,
+} from "@matter/main";
 import type { MatterController } from "../src/controller/MatterController.js";
 import { ConfigStorage } from "../src/server/ConfigStorage.js";
 import { WebSocketControllerHandler } from "../src/server/WebSocketControllerHandler.js";
@@ -179,6 +188,19 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
 
             expect(levels.console_loglevel).to.equal("error");
         } finally {
+            Logger.level = before;
+        }
+    });
+
+    it("answers set_loglevel for the console without changing the level of the log file", async () => {
+        const before = Logger.level;
+        Logger.destinations.file = LogDestination({ write: () => {}, level: LogLevel.WARN });
+        try {
+            const levels = await handler.runLocalCommand("set_loglevel", { console_loglevel: "debug" });
+
+            expect(levels).to.deep.equal({ console_loglevel: "debug", file_loglevel: "warning" });
+        } finally {
+            delete (Logger.destinations as Record<string, unknown>).file;
             Logger.level = before;
         }
     });

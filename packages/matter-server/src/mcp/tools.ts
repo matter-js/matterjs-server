@@ -29,12 +29,16 @@ const READ_ONLY = {
     openWorldHint: false,
 } as const;
 
+/** For a tool that changes state that the server can restore by itself. */
 const CHANGES = {
     readOnlyHint: false,
-    destructiveHint: true,
+    destructiveHint: false,
     idempotentHint: true,
     openWorldHint: false,
 } as const;
+
+/** For a tool that removes stored data. */
+const REMOVES = { ...CHANGES, destructiveHint: true } as const;
 
 const LOG_LEVELS = ["critical", "error", "warning", "notice", "info", "debug"] as const;
 
@@ -479,7 +483,8 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
             description:
                 "Make the server read all data of one Matter node again, by its ID from list_nodes. Use this " +
                 "when the stored data of a node looks old or incomplete, for example after a software update " +
-                "of the device. The node must be available. This updates the data that the server has " +
+                "of the device. The node must be available and awake, and the tool fails at once for a " +
+                "node that is not. This updates the data that the server has " +
                 "stored for the node and tells the connected clients that the node changed. It changes " +
                 "nothing on the device.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
@@ -487,6 +492,7 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
         },
         async ({ node_id }) =>
             await run(async () => {
+                await requireReachable(commands, toNodeId(node_id));
                 await commands.runLocalCommand("interview_node", { node_id: toNodeId(node_id) });
                 return { interviewed: true };
             }),
@@ -504,10 +510,14 @@ export function createMcpServer(commands: McpCommandRunner, serverVersion: strin
                 "does not subscribe to the node, it only removes the stored registration. Call get_icd_state " +
                 "afterwards to see the result.",
             inputSchema: z.object({ node_id: nodeIdSchema }),
-            annotations: CHANGES,
+            annotations: REMOVES,
         },
         async ({ node_id }) =>
             await run(async () => {
+                const icd = await commands.runLocalCommand("get_icd_state", { node_id: toNodeId(node_id) });
+                if (!icd.supported) {
+                    throw new Error(`Node ${node_id} is not a sleepy device (ICD), so it has no check-in registration`);
+                }
                 await commands.runLocalCommand("resync_icd", { node_id: toNodeId(node_id) });
                 return { resynced: true };
             }),

@@ -2775,7 +2775,12 @@ export class WebSocketControllerHandler implements WebServerHandler {
 
         // Set console log level if provided
         if (console_loglevel !== undefined) {
+            // Logger.level sets every destination, but the log file keeps its own level
+            const fileLevel = "file" in Logger.destinations ? Logger.destinations.file.level : undefined;
             Logger.level = this.#stringToLogLevel(console_loglevel);
+            if (fileLevel !== undefined) {
+                Logger.destinations.file.level = fileLevel;
+            }
             logger.info(`Console log level set to: ${console_loglevel}`);
         }
 
