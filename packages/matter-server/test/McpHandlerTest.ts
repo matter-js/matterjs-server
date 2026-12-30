@@ -9,10 +9,8 @@ import type {
     IcdStateData,
     LocalCommand,
     MatterNode,
-    MatterSoftwareVersion,
     NodePingResult,
     ResponseOf,
-    UpdateSource,
     WebSocketControllerHandler,
 } from "@matter-server/ws-controller";
 import { McpHandler, MCP_PATH } from "../src/mcp/McpHandler.js";
@@ -99,15 +97,6 @@ class FakeCommands implements McpCommandRunner {
     readonly calls = new Array<{ command: LocalCommand; args: unknown }>();
     nodes = [SENSOR, PLUG];
     pingResult: NodePingResult = { "fe80::2": false, "192.168.1.20": true };
-    update: MatterSoftwareVersion | null = {
-        vid: 4939,
-        pid: 1,
-        software_version: 5,
-        software_version_string: "1.3.0",
-        min_applicable_software_version: 1,
-        max_applicable_software_version: 4,
-        update_source: "main-net-dcl" as UpdateSource,
-    };
     icdState: IcdStateData = {
         supported: true,
         lit_supported: true,
@@ -173,7 +162,6 @@ class FakeCommands implements McpCommandRunner {
             },
             get_network_topology: () => TOPOLOGY,
             read_attribute: () => ({ "1/47/12": 190, "2/47/65533": 3, "2/47/64000": null }),
-            check_node_update: () => this.update,
         };
         return results[command]();
     }
@@ -250,7 +238,6 @@ describe("McpHandler", () => {
             "get_icd_state",
             "get_network_topology",
             "read_attribute",
-            "check_node_update",
         ]);
         for (const tool of tools) {
             expect(tool.annotations.readOnlyHint, tool.name).to.equal(true);
@@ -459,6 +446,13 @@ describe("McpHandler", () => {
         });
     });
 
+    it("refuses the endpoint ID that is the wildcard", async () => {
+        const { isError } = await callTool("read_attribute", { node_id: 5, cluster: 47, endpoint: 65535 });
+
+        expect(isError).to.equal(true);
+        expect(commands.calls).to.deep.equal([]);
+    });
+
     it("returns no check-in time when none is known", async () => {
         commands.icdState = { ...commands.icdState, next_expected_checkin: null };
 
@@ -540,6 +534,12 @@ describe("McpHandler", () => {
     for (const [args, message] of [
         [{ cluster: "NetworkCommissioning" }, "Cluster NetworkCommissioning cannot be read with this tool"],
         [{ cluster: 62 }, "Cluster OperationalCredentials cannot be read with this tool"],
+        [{ cluster: "49" }, "Cluster NetworkCommissioning cannot be read with this tool"],
+        [{ cluster: "wifinetworkmanagement" }, "Cluster WiFiNetworkManagement cannot be read with this tool"],
+        [{ cluster: 1874 }, "Cluster JointFabricDatastore cannot be read with this tool"],
+        [{ cluster: 4294967295 }, "Invalid cluster ID 4294967295"],
+        [{ cluster: "100000000000000000000000" }, "Invalid cluster ID 100000000000000000000000"],
+        [{ cluster: 47, attribute: 4294967295 }, "Invalid attribute ID 4294967295"],
         [{ cluster: "NoSuchCluster" }, 'Unknown cluster "NoSuchCluster"'],
         [{ cluster: 47, attribute: "noSuchAttribute" }, 'Unknown attribute "noSuchAttribute"'],
     ] as const) {
@@ -571,28 +571,6 @@ describe("McpHandler", () => {
         expect(isError).to.equal(true);
         expect(text).to.contain("Node 7 is a sleepy device that sleeps now");
         expect(commands.calls.map(call => call.command)).to.deep.equal(["get_node", "get_icd_state"]);
-    });
-
-    it("returns the software update of a node", async () => {
-        const { text } = await callTool("check_node_update", { node_id: 5 });
-
-        expect(JSON.parse(text)).to.deep.equal({
-            update: {
-                software_version: 5,
-                software_version_string: "1.3.0",
-                release_notes_url: null,
-                update_source: "main-net-dcl",
-            },
-        });
-        expect(commands.calls.at(-1)).to.deep.equal({ command: "check_node_update", args: { node_id: 5 } });
-    });
-
-    it("returns no software update when the server found none", async () => {
-        commands.update = null;
-
-        const { text } = await callTool("check_node_update", { node_id: 5 });
-
-        expect(JSON.parse(text)).to.deep.equal({ update: null });
     });
 
     it("refuses a request from another origin", async () => {
