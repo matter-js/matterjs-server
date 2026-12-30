@@ -47,10 +47,10 @@
         "@rollup/plugin-typescript": "^12.3.1",
         "lit": "^3.3.3",
         "qrcode-generator": "^2.0.4",
-        "rollup": "^5.1.0",
+        "rollup": "^5.2.1",
         "rollup-plugin-copy": "^3.5.0",
         "serve": "^14.2.7",
         "tslib": "^2.9.1",
-        "vis-network": "^10.3.0"
+        "vis-network": "^10.3.14"
     }
 }
