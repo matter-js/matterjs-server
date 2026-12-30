@@ -36,6 +36,7 @@ function isCrossOrigin(req: IncomingMessage): boolean {
 export class McpHandler implements WebServerHandler {
     readonly #handler: ReturnType<typeof createMcpHandler>;
     readonly #nodeHandler: ReturnType<typeof toNodeHandler>;
+    #shuttingDown = false;
 
     constructor(commands: McpCommandRunner, serverVersion: string) {
         this.#handler = createMcpHandler(() => createMcpServer(commands, serverVersion), {
@@ -63,6 +64,12 @@ export class McpHandler implements WebServerHandler {
                 res.end();
                 return;
             }
+            if (this.#shuttingDown) {
+                req.resume();
+                res.writeHead(503, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({ error: "Server is shutting down" }));
+                return;
+            }
             if (isCrossOrigin(req)) {
                 req.resume();
                 res.writeHead(403, { "Content-Type": "application/json" });
@@ -80,7 +87,12 @@ export class McpHandler implements WebServerHandler {
         });
     }
 
+    initiateShutdown(): void {
+        this.#shuttingDown = true;
+    }
+
     async unregister(): Promise<void> {
+        this.#shuttingDown = true;
         await this.#handler.close();
     }
 }

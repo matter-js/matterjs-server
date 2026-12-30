@@ -136,6 +136,6 @@ describe("WebSocketControllerHandler.runLocalCommand", () => {
     });
 
     it("fails get_node for a node that does not exist", async () => {
-        await expect(handler.runLocalCommand("get_node", { node_id: 3 })).to.be.rejectedWith(/3/);
+        await expect(handler.runLocalCommand("get_node", { node_id: 3 })).to.be.rejectedWith("Node 3 does not exist");
     });
 });
