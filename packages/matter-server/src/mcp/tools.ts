@@ -33,7 +33,13 @@ const DESCRIPTOR = 29;
 
 /** A node ID above 2^53 does not fit a JSON number, so it is also accepted as a string of digits. */
 const nodeIdSchema = z
-    .union([z.number().int().nonnegative(), z.string().regex(/^\d+$/)])
+    .union([
+        z.number().int().nonnegative(),
+        z
+            .string()
+            .regex(/^\d+$/)
+            .refine(value => BigInt(value) < 2n ** 64n, "A Matter node ID is below 2^64"),
+    ])
     .describe("The ID of a Matter node, from list_nodes. Give an ID above 2^53 as a string of digits.");
 
 function result(data: unknown) {
@@ -94,7 +100,11 @@ function nodeEndpoints(node: MatterNode) {
 
 /** Creates an MCP server with the tools of the Matter server. */
 export function createMcpServer(commands: McpCommandRunner, serverVersion: string): McpServer {
-    const server = new McpServer({ name: "matter-server", version: serverVersion });
+    // A stateless server cannot notify a client, so it does not offer list change notifications
+    const server = new McpServer(
+        { name: "matter-server", version: serverVersion },
+        { capabilities: { tools: { listChanged: false } } },
+    );
 
     server.registerTool(
         "get_server_info",
