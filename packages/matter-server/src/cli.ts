@@ -86,6 +86,9 @@ export interface CliOptions {
     disableDashboard: boolean;
     productionMode: boolean;
 
+    // MCP configuration
+    enableMcp: boolean;
+
     // Thread Border Router configuration
     disableThreadDiagnostics: boolean;
     threadRestProbePort: number | null;
@@ -348,6 +351,13 @@ export function parseCliArgs(argv?: string[]): CliOptions {
                 .env("ENABLE_TIME_SYNC"),
         )
         .addOption(
+            new Option("--enable-mcp [value]", "Serve the Matter server tools to MCP clients on the /mcp path")
+                .argParser(parseBooleanEnv)
+                .preset(true)
+                .default(false)
+                .env("ENABLE_MCP"),
+        )
+        .addOption(
             new Option("--disable-dashboard [value]", "Disable the web dashboard")
                 .argParser(parseBooleanEnv)
                 .preset(true)
@@ -490,6 +500,7 @@ export function parseCliArgs(argv?: string[]): CliOptions {
         enableTimeSync: opts.enableTimeSync,
         disableDashboard: opts.disableDashboard,
         productionMode: opts.productionMode,
+        enableMcp: opts.enableMcp,
         disableThreadDiagnostics: opts.disableThreadDiagnostics,
         threadRestProbePort: opts.threadRestProbePort ?? null,
         customClusterPollInterval: opts.customClusterPollInterval,
