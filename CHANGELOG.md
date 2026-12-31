@@ -9,6 +9,7 @@ This page shows a detailed overview of the changes between versions without the 
 ## **WORK IN PROGRESS**
 
 - Enhancement: (@lboue) Dashboard: The endpoint and cluster views show the vendor name, vendor id and cluster part of a manufacturer-specific cluster id, e.g. `IKEA of Sweden (0x117C) · Cluster 0xFC01`
+- Fix: (@lboue) A mandatory attribute that a device does not implement is left out of the node data instead of being sent with a default value, e.g. an empty `EndpointList` of the Power Source cluster
 
 ## 1.6.2 (2026-12-17)
 
