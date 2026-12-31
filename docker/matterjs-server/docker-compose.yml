@@ -3,6 +3,10 @@ services:
     container_name: matterjs-server
     image: ghcr.io/matter-js/matterjs-server:latest
     read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     network_mode: host
     restart: unless-stopped
     # Optional Node.js heap hint. No default — size depends on the number of
