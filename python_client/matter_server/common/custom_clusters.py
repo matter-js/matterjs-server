@@ -16,7 +16,12 @@ from chip.clusters.cluster_defs.IkeaValveCalibrationCluster import IkeaValveCali
 from chip.clusters.cluster_defs.InovelliCluster import InovelliCluster
 from chip.clusters.cluster_defs.NeoCluster import NeoCluster
 from chip.clusters.cluster_defs.TclDehumidifierCluster import TclDehumidifierCluster
+from chip.clusters.cluster_defs.ThirdRealityElectricalPowerResetCluster import ThirdRealityElectricalPowerResetCluster
 from chip.clusters.cluster_defs.ThirdRealityMeteringCluster import ThirdRealityMeteringCluster
+from chip.clusters.cluster_defs.ThirdRealityProtectSwitchCluster import ThirdRealityProtectSwitchCluster
+from chip.clusters.cluster_defs.ThirdRealityRadarSensitivityCluster import ThirdRealityRadarSensitivityCluster
+from chip.clusters.cluster_defs.ThirdRealityTimerCluster import ThirdRealityTimerCluster
+from chip.clusters.cluster_defs.ThirdRealityTimerZoneCluster import ThirdRealityTimerZoneCluster
 from chip.clusters.cluster_defs.UnitTestingCluster import UnitTestingCluster
 from chip.clusters.cluster_defs.WagoCluster import WagoCluster
 from chip.clusters.cluster_defs.YeelightBasicCluster import YeelightBasicCluster
@@ -46,7 +51,12 @@ ALL_CUSTOM_CLUSTERS: dict = {
     InovelliCluster.id: InovelliCluster,
     NeoCluster.id: NeoCluster,
     TclDehumidifierCluster.id: TclDehumidifierCluster,
+    ThirdRealityElectricalPowerResetCluster.id: ThirdRealityElectricalPowerResetCluster,
     ThirdRealityMeteringCluster.id: ThirdRealityMeteringCluster,
+    ThirdRealityProtectSwitchCluster.id: ThirdRealityProtectSwitchCluster,
+    ThirdRealityRadarSensitivityCluster.id: ThirdRealityRadarSensitivityCluster,
+    ThirdRealityTimerCluster.id: ThirdRealityTimerCluster,
+    ThirdRealityTimerZoneCluster.id: ThirdRealityTimerZoneCluster,
     UnitTestingCluster.id: UnitTestingCluster,
     WagoCluster.id: WagoCluster,
     YeelightBasicCluster.id: YeelightBasicCluster,
@@ -76,7 +86,12 @@ __all__ = [
     "InovelliCluster",
     "NeoCluster",
     "TclDehumidifierCluster",
+    "ThirdRealityElectricalPowerResetCluster",
     "ThirdRealityMeteringCluster",
+    "ThirdRealityProtectSwitchCluster",
+    "ThirdRealityRadarSensitivityCluster",
+    "ThirdRealityTimerCluster",
+    "ThirdRealityTimerZoneCluster",
     "UnitTestingCluster",
     "WagoCluster",
     "YeelightBasicCluster",

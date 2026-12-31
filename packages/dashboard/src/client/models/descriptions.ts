@@ -20905,6 +20905,337 @@ export const clusters: Record<number, ClusterDescription> = {
         "commands": {},
         "features": {}
     },
+    "336067589": {
+        "id": 336067589,
+        "label": "ThirdRealityTimerZoneCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 336067589,
+                "label": "TimeZone",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 336067589,
+                "label": "SyncEnabled",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 336067589,
+                "label": "DstEnabled",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 336067589,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 336067589,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 336067589,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 336067589,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 336067589,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
+    "336067590": {
+        "id": 336067590,
+        "label": "ThirdRealityRadarSensitivityCluster",
+        "attributes": {
+            "61442": {
+                "id": 61442,
+                "cluster_id": 336067590,
+                "label": "SensitivityLevel",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "61444": {
+                "id": 61444,
+                "cluster_id": 336067590,
+                "label": "MotionSensitivity",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "61445": {
+                "id": 61445,
+                "cluster_id": 336067590,
+                "label": "PresenceSensitivity",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "61446": {
+                "id": 61446,
+                "cluster_id": 336067590,
+                "label": "ExitPresence",
+                "type": "Optional[uint8]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 336067590,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 336067590,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 336067590,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 336067590,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 336067590,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {},
+        "features": {}
+    },
+    "336067591": {
+        "id": 336067591,
+        "label": "ThirdRealityTimerCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 336067591,
+                "label": "SetTime",
+                "type": "Optional[uint32]",
+                "writable": false
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 336067591,
+                "label": "TimeRemaining",
+                "type": "Optional[uint32]",
+                "writable": false
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 336067591,
+                "label": "TimerState",
+                "type": "Optional[uint8]",
+                "writable": false
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 336067591,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 336067591,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 336067591,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 336067591,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 336067591,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {
+            "0": {
+                "id": 0,
+                "cluster_id": 336067591,
+                "name": "setTimer",
+                "label": "Set Timer"
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 336067591,
+                "name": "addTime",
+                "label": "Add Time"
+            }
+        },
+        "features": {}
+    },
+    "336067617": {
+        "id": 336067617,
+        "label": "ThirdRealityElectricalPowerResetCluster",
+        "attributes": {
+            "65528": {
+                "id": 65528,
+                "cluster_id": 336067617,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 336067617,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 336067617,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 336067617,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 336067617,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {
+            "0": {
+                "id": 0,
+                "cluster_id": 336067617,
+                "name": "reset",
+                "label": "Reset"
+            }
+        },
+        "features": {}
+    },
+    "336067618": {
+        "id": 336067618,
+        "label": "ThirdRealityProtectSwitchCluster",
+        "attributes": {
+            "0": {
+                "id": 0,
+                "cluster_id": 336067618,
+                "label": "ProtectSwitch",
+                "type": "Optional[bool]",
+                "writable": true
+            },
+            "65528": {
+                "id": 65528,
+                "cluster_id": 336067618,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 336067618,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 336067618,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 336067618,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 336067618,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            }
+        },
+        "commands": {
+            "0": {
+                "id": 0,
+                "cluster_id": 336067618,
+                "name": "off",
+                "label": "Off"
+            },
+            "1": {
+                "id": 1,
+                "cluster_id": 336067618,
+                "name": "on",
+                "label": "On"
+            },
+            "2": {
+                "id": 2,
+                "cluster_id": 336067618,
+                "name": "toggle",
+                "label": "Toggle"
+            }
+        },
+        "features": {}
+    },
     "354614272": {
         "id": 354614272,
         "label": "ZimiSenoaCluster",

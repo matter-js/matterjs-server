@@ -408,3 +408,58 @@ def test_signed_custom_cluster_attributes():
     assert demand.attribute_type.Type == (int | None)
     power = DraftElectricalMeasurementCluster.Attributes.ActivePower
     assert power.attribute_type.Type == (int | None)
+
+
+def test_thirdreality_custom_clusters():
+    """The ThirdReality PW10 and TL2 clusters keep their ids, attributes and commands."""
+    from matter_server.common.custom_clusters import (
+        ThirdRealityElectricalPowerResetCluster,
+        ThirdRealityProtectSwitchCluster,
+        ThirdRealityRadarSensitivityCluster,
+        ThirdRealityTimerCluster,
+        ThirdRealityTimerZoneCluster,
+    )
+
+    reset = ThirdRealityElectricalPowerResetCluster
+    assert reset.id == 0x1407FC21
+    assert reset.Commands.Reset.command_id == 0x00
+
+    protect = ThirdRealityProtectSwitchCluster
+    assert protect.id == 0x1407FC22
+    assert protect.Attributes.ProtectSwitch.attribute_id == 0x0000
+    assert [
+        protect.Commands.Off.command_id,
+        protect.Commands.On.command_id,
+        protect.Commands.Toggle.command_id,
+    ] == [0x00, 0x01, 0x02]
+
+    zone = ThirdRealityTimerZoneCluster
+    assert zone.id == 0x1407FC05
+    assert [
+        zone.Attributes.TimeZone.attribute_id,
+        zone.Attributes.SyncEnabled.attribute_id,
+        zone.Attributes.DSTEnabled.attribute_id,
+    ] == [0x0000, 0x0001, 0x0002]
+
+    radar = ThirdRealityRadarSensitivityCluster
+    assert radar.id == 0x1407FC06
+    assert [
+        radar.Attributes.SensitivityLevel.attribute_id,
+        radar.Attributes.MotionSensitivity.attribute_id,
+        radar.Attributes.PresenceSensitivity.attribute_id,
+        radar.Attributes.ExitPresence.attribute_id,
+    ] == [0xF002, 0xF004, 0xF005, 0xF006]
+
+    timer = ThirdRealityTimerCluster
+    assert timer.id == 0x1407FC07
+    assert [
+        timer.Attributes.SetTime.attribute_id,
+        timer.Attributes.TimeRemaining.attribute_id,
+        timer.Attributes.TimerState.attribute_id,
+    ] == [0x0000, 0x0001, 0x0002]
+    assert [timer.Commands.SetTimer.command_id, timer.Commands.AddTime.command_id] == [0x00, 0x02]
+
+    from chip.tlv import uint
+
+    assert timer.Commands.SetTimer(newTime=uint(60)).newTime == 60
+    assert timer.Commands.AddTime(additionalTime=uint(30)).additionalTime == 30
