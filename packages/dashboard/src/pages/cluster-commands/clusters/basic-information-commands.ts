@@ -13,17 +13,13 @@ import { showAlertDialog } from "../../../components/dialog-box/show-dialog-box.
 import { handleAsync } from "../../../util/async-handler.js";
 import { errorText } from "../../../util/error-text.js";
 import { NodeLabelEditor } from "../../../util/node-label-editor.js";
-import {
-    BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID,
-    NODE_LABEL_CLUSTER_ID,
-    NODE_LABEL_MAX_BYTES,
-} from "../../../util/node-label.js";
+import { NODE_LABEL_CLUSTER_ID, NODE_LABEL_MAX_BYTES } from "../../../util/node-label.js";
 import { onEnter } from "../../../util/on-enter.js";
 import { BaseClusterCommands } from "../base-cluster-commands.js";
 import { registerClusterCommands } from "../registry.js";
 
 /** Panel of a {@link NodeLabelEditor}; one subclass per cluster that carries a NodeLabel. */
-abstract class NodeLabelClusterCommands extends BaseClusterCommands {
+export abstract class NodeLabelClusterCommands extends BaseClusterCommands {
     protected abstract readonly editor: NodeLabelEditor;
 
     override willUpdate(changed: Map<string, unknown>) {
@@ -115,25 +111,10 @@ class BasicInformationClusterCommands extends NodeLabelClusterCommands {
     protected readonly editor = new NodeLabelEditor(NODE_LABEL_CLUSTER_ID, () => this.requestUpdate());
 }
 
-@customElement("bridged-device-basic-information-cluster-commands")
-class BridgedDeviceBasicInformationClusterCommands extends NodeLabelClusterCommands {
-    protected readonly editor = new NodeLabelEditor(BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID, () =>
-        this.requestUpdate(),
-    );
-}
-
 registerClusterCommands(NODE_LABEL_CLUSTER_ID, "basic-information-cluster-commands", { renderWhenOffline: true });
-registerClusterCommands(
-    BRIDGED_DEVICE_BASIC_INFORMATION_CLUSTER_ID,
-    "bridged-device-basic-information-cluster-commands",
-    {
-        renderWhenOffline: true,
-    },
-);
 
 declare global {
     interface HTMLElementTagNameMap {
         "basic-information-cluster-commands": BasicInformationClusterCommands;
-        "bridged-device-basic-information-cluster-commands": BridgedDeviceBasicInformationClusterCommands;
     }
 }
