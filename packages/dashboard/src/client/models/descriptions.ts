@@ -20905,6 +20905,83 @@ export const clusters: Record<number, ClusterDescription> = {
         "commands": {},
         "features": {}
     },
+    "336264196": {
+        "id": 336264196,
+        "label": "YandexLightSequenceCluster",
+        "attributes": {
+            "65528": {
+                "id": 65528,
+                "cluster_id": 336264196,
+                "label": "GeneratedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65529": {
+                "id": 65529,
+                "cluster_id": 336264196,
+                "label": "AcceptedCommandList",
+                "type": "List[command-id]",
+                "writable": false
+            },
+            "65531": {
+                "id": 65531,
+                "cluster_id": 336264196,
+                "label": "AttributeList",
+                "type": "List[attrib-id]",
+                "writable": false
+            },
+            "65532": {
+                "id": 65532,
+                "cluster_id": 336264196,
+                "label": "FeatureMap",
+                "type": "map32",
+                "writable": false
+            },
+            "65533": {
+                "id": 65533,
+                "cluster_id": 336264196,
+                "label": "ClusterRevision",
+                "type": "uint16",
+                "writable": false
+            },
+            "336199680": {
+                "id": 336199680,
+                "cluster_id": 336264196,
+                "label": "SequenceId",
+                "type": "Optional[string]",
+                "writable": true
+            },
+            "336199682": {
+                "id": 336199682,
+                "cluster_id": 336264196,
+                "label": "SequenceEnabled",
+                "type": "Optional[bool]",
+                "writable": false
+            },
+            "336199683": {
+                "id": 336199683,
+                "cluster_id": 336264196,
+                "label": "SequencePlaying",
+                "type": "Optional[bool]",
+                "writable": false
+            }
+        },
+        "commands": {
+            "336199681": {
+                "id": 336199681,
+                "cluster_id": 336264196,
+                "name": "startSequence",
+                "label": "Start Sequence"
+            },
+            "336199682": {
+                "id": 336199682,
+                "cluster_id": 336264196,
+                "name": "stopSequence",
+                "label": "Stop Sequence"
+            }
+        },
+        "features": {}
+    },
     "354614272": {
         "id": 354614272,
         "label": "ZimiSenoaCluster",

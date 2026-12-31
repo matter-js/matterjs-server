@@ -27,6 +27,7 @@ Custom clusters are used by device manufacturers to expose proprietary functiona
 | `IkeaValveCalibrationCluster`       | 0x117cfc01 | IKEA (0x117c/4476)         | Thermostat valve calibration               |
 | `ThirdRealityMeteringCluster`       | 0x130dfc02 | ThirdReality (0x130d/4877) | Power metering                             |
 | `WagoCluster`                       | 0x1534fc00 | WAGO (0x1534/5428)         | Relay switch input configuration           |
+| `YandexLightSequenceCluster`        | 0x140afc04 | Yandex GX53 (cluster namespace 0x140a) | Autonomous light sequences            |
 | `YeelightBasicCluster`              | 0x1312fc00 | Yeelight (0x1312/4882)     | Cube Lite product and software version     |
 | `YeelightBasicConfigCluster`        | 0x1312fc01 | Yeelight (0x1312/4882)     | Cube Lite LAN control, microphone music modes |
 | `YeelightCubeControlCluster`        | 0x1312fc02 | Yeelight (0x1312/4882)     | Cube Lite display direction                |
