@@ -264,6 +264,21 @@ function discoveryTimeoutOf(seconds: unknown): Duration | undefined {
     return Seconds(seconds);
 }
 
+/** The commands that {@link WebSocketControllerHandler.runLocalCommand} runs. None of them needs a connection. */
+export type LocalCommand =
+    | "server_info"
+    | "get_nodes"
+    | "get_node"
+    | "ping_node"
+    | "get_matter_fabrics"
+    | "get_icd_state"
+    | "get_network_topology"
+    | "read_attribute"
+    | "check_node_update"
+    | "interview_node"
+    | "resync_icd"
+    | "set_loglevel";
+
 /** WebSocket Server with the Python Matter Server compatible API, see {@link SCHEMA_VERSION}. */
 export class WebSocketControllerHandler implements WebServerHandler {
     #controller: MatterController;
@@ -298,6 +313,21 @@ export class WebSocketControllerHandler implements WebServerHandler {
     /** The ICE send of each open session still running, keyed by node, endpoint and session id. */
     #openSessionIceSends = new Map<string, Promise<void>>();
 
+    readonly #localCommands: { [C in LocalCommand]: (args: ArgsOf<C>) => Promise<ResponseOf<C>> | ResponseOf<C> } = {
+        server_info: () => this.#getServerInfo(),
+        get_nodes: args => this.#handleGetNodes(args),
+        get_node: args => this.#handleGetNode(args),
+        ping_node: args => this.#handlePingNode(args),
+        get_matter_fabrics: args => this.#handleGetMatterFabrics(args),
+        get_icd_state: args => this.#handleGetIcdState(args),
+        get_network_topology: args => this.#handleGetNetworkTopology(args),
+        read_attribute: args => this.#handleReadAttribute(args),
+        check_node_update: args => this.#handleCheckNodeUpdate(args),
+        interview_node: args => this.#handleInterviewNode(args),
+        resync_icd: args => this.#handleResyncIcd(args),
+        set_loglevel: args => this.#handleSetLogLevel(args),
+    };
+
     constructor(controller: MatterController, config: ConfigStorage, serverVersion: string) {
         this.#controller = controller;
         this.#commandHandler = controller.commandHandler;
@@ -322,6 +352,14 @@ export class WebSocketControllerHandler implements WebServerHandler {
             version: this.#serverVersion,
             node_count: realNodeCount + testNodeCount,
         };
+    }
+
+    /**
+     * Runs a command for a caller inside the server process, such as the MCP endpoint. The result is
+     * the one the WebSocket command of the same name returns.
+     */
+    async runLocalCommand<C extends LocalCommand>(command: C, args: ArgsOf<C>): Promise<ResponseOf<C>> {
+        return await this.#localCommands[command](args);
     }
 
     /**
@@ -2737,7 +2775,12 @@ export class WebSocketControllerHandler implements WebServerHandler {
 
         // Set console log level if provided
         if (console_loglevel !== undefined) {
+            // Logger.level sets every destination, but the log file keeps its own level
+            const fileLevel = "file" in Logger.destinations ? Logger.destinations.file.level : undefined;
             Logger.level = this.#stringToLogLevel(console_loglevel);
+            if (fileLevel !== undefined) {
+                Logger.destinations.file.level = fileLevel;
+            }
             logger.info(`Console log level set to: ${console_loglevel}`);
         }
 

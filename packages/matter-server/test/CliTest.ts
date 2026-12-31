@@ -35,6 +35,7 @@ describe("cli", () => {
         "REVOCATION_SETS_DIR",
         "CERTIFICATES_DIR",
         "BLUETOOTH_ADAPTER",
+        "ENABLE_MCP",
     ];
     const savedEnv = new Map<string, string | undefined>();
 
@@ -165,6 +166,26 @@ describe("cli", () => {
         it("reaches the controller options", () => {
             const cliOptions = parseCliArgs(argv("--disable-auto-subscription"));
             expect(controllerOptionsFrom(cliOptions, "server", "1.2.3").disableAutoSubscription).to.equal(true);
+        });
+    });
+
+    describe("--enable-mcp", () => {
+        it("defaults to false", () => {
+            expect(parseCliArgs(argv()).enableMcp).to.equal(false);
+        });
+
+        it("is set by the flag", () => {
+            expect(parseCliArgs(argv("--enable-mcp")).enableMcp).to.equal(true);
+            expect(parseCliArgs(argv("--enable-mcp", "false")).enableMcp).to.equal(false);
+        });
+
+        it("is set by the environment", () => {
+            process.env.ENABLE_MCP = "true";
+            try {
+                expect(parseCliArgs(argv()).enableMcp).to.equal(true);
+            } finally {
+                delete process.env.ENABLE_MCP;
+            }
         });
     });
 
