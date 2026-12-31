@@ -11,6 +11,9 @@ import {
     commodityTariffInfo,
     formatMinutesOfDay,
     formatPowerThreshold,
+    formatRandomization,
+    formatTariffPrice,
+    type RandomizationInfo,
     type ScheduleRow,
     type TariffComponentInfo,
     type TariffRange,
@@ -46,6 +49,7 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
         if (!info.supported) return nothing;
 
         const { label, providerName } = info.tariffInfo ?? {};
+        const defaultRandomization = formatRandomization(info.defaultRandomization);
 
         return html`
             <details class="command-panel" open>
@@ -66,6 +70,7 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                             info.currentComponent,
                             info.currentComponents,
                             info.currentRange,
+                            info.currentRandomization,
                             info.tariffUnit,
                         )}
                         ${this._renderPriceLine(
@@ -73,6 +78,7 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                             info.nextComponent,
                             info.nextComponents,
                             info.nextRange,
+                            info.nextRandomization,
                             info.tariffUnit,
                         )}
                     </div>
@@ -84,8 +90,8 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                               </p>`
                             : nothing
                     }
-                    ${this._renderSchedule("Today", info.todaySchedule, info.todayType)}
-                    ${this._renderSchedule("Tomorrow", info.tomorrowSchedule, info.tomorrowType)}
+                    ${this._renderSchedule("Today", info.todaySchedule, info.todayType, info.tariffUnit)}
+                    ${this._renderSchedule("Tomorrow", info.tomorrowSchedule, info.tomorrowType, info.tariffUnit)}
 
                     <dl class="info-grid">
                         ${
@@ -108,6 +114,12 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                                       </dd>`
                                 : nothing
                         }
+                        ${
+                            defaultRandomization
+                                ? html`<dt>Default start shift</dt>
+                                      <dd>${defaultRandomization}</dd>`
+                                : nothing
+                        }
                     </dl>
                 </div>
             </details>
@@ -119,11 +131,12 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
         component: TariffComponentInfo | undefined,
         components: TariffComponentInfo[],
         range: TariffRange | undefined,
+        randomization: RandomizationInfo | undefined,
         tariffUnit: string | undefined,
     ): TemplateResult {
         if (!component && !range) return html``;
         const text = component?.label ?? component?.price?.priceType ?? "Unknown period";
-        const amount = component?.price?.amount;
+        const price = formatTariffPrice(component?.price);
         const rangeText = range
             ? range.end !== undefined
                 ? html`${formatEpochTime(range.start)}–${formatEpochTime(range.end)}`
@@ -132,19 +145,20 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
         return html`
             <div class="tariff-row ${kind}">
                 <span class="tag">${kind === "current" ? "Now" : "Next"}</span>
-                <span class="text">${text}${amount ? html` — ${amount}` : nothing}</span>
+                <span class="text">${text}${price ? html` — ${price}` : nothing}</span>
                 <span class="range">${rangeText}</span>
             </div>
-            ${this._renderComponentDetails(component, components, tariffUnit)}
+            ${this._renderBadges(this._badges(component, components, randomization, tariffUnit))}
         `;
     }
 
     /** Threshold and Predicted qualify the price, so only the priced component contributes them. */
-    private _renderComponentDetails(
+    private _badges(
         priced: TariffComponentInfo | undefined,
         components: TariffComponentInfo[],
+        randomization: RandomizationInfo | undefined,
         tariffUnit: string | undefined,
-    ): TemplateResult | typeof nothing {
+    ): string[] {
         const badges = new Array<string>();
         if (priced?.predicted) badges.push("Predicted");
         if (priced?.threshold !== undefined) {
@@ -166,6 +180,12 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                 if (parts.length > 0) badges.push(`Power threshold ${parts.join(", ")}`);
             }
         }
+        const startShift = formatRandomization(randomization);
+        if (startShift) badges.push(`Start shifted ${startShift}`);
+        return badges;
+    }
+
+    private _renderBadges(badges: string[]): TemplateResult | typeof nothing {
         if (badges.length === 0) return nothing;
         return html`<div class="component-badges">
             ${badges.map(badge => html`<span class="badge">${badge}</span>`)}
@@ -176,17 +196,20 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
         day: string,
         rows: ScheduleRow[],
         dayType: string | undefined,
+        tariffUnit: string | undefined,
     ): TemplateResult | typeof nothing {
         if (rows.length === 0) return nothing;
         return html`
             <details class="schedule">
                 <summary>${day}'s schedule${dayType ? html` — ${dayType}` : nothing}</summary>
-                ${this._renderScheduleTable(rows)}
+                ${this._renderScheduleTable(rows, tariffUnit)}
             </details>
         `;
     }
 
-    private _renderScheduleTable(rows: ScheduleRow[]): TemplateResult {
+    private _renderScheduleTable(rows: ScheduleRow[], tariffUnit: string | undefined): TemplateResult {
+        const badges = rows.map(row => this._badges(row.component, row.components, row.randomization, tariffUnit));
+        const showDetails = badges.some(rowBadges => rowBadges.length > 0);
         return html`
             <table class="tariff-schedule">
                 <thead>
@@ -194,15 +217,17 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                         <th>Time</th>
                         <th>Period</th>
                         <th>Price</th>
+                        ${showDetails ? html`<th>Details</th>` : nothing}
                     </tr>
                 </thead>
                 <tbody>
                     ${rows.map(
-                        row => html`
+                        (row, index) => html`
                             <tr>
                                 <td>${formatMinutesOfDay(row.startMinutes)}–${formatMinutesOfDay(row.endMinutes)}</td>
                                 <td>${row.label ?? "—"}</td>
-                                <td>${row.price?.amount ?? "—"}</td>
+                                <td>${formatTariffPrice(row.price) ?? "—"}</td>
+                                ${showDetails ? html`<td>${this._renderBadges(badges[index])}</td>` : nothing}
                             </tr>
                         `,
                     )}
@@ -250,6 +275,9 @@ export class CommodityTariffClusterCommands extends BaseClusterCommands {
                 flex-wrap: wrap;
                 gap: 4px;
                 margin: 0 0 4px 48px;
+            }
+            .tariff-schedule .component-badges {
+                margin: 0;
             }
             .component-badges .badge {
                 font-size: 12px;
